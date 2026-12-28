@@ -1,0 +1,22 @@
+namespace lienzo.diff_tests
+
+test "semantic diff detects tokens nodes and fields" {
+    let a = lienzo.model.blank("Demo")
+    let b = lienzo.model.set_token(a, "color.bg", "#000000")?
+    let b2 = lienzo.model.patch_node(b, "f_1", "{\"fill\":\"#111111\",\"w\":800}")?
+    let text = lienzo.model.parse_node_json("{\"id\":\"t_1\",\"type\":\"text\",\"text\":\"Hola\",\"size\":32,\"color\":\"#fff\"}")?
+    let b3 = lienzo.model.add_node(b2, "f_1", text)?
+    let out = lienzo.diff.doc_diff(a, b3)
+    assert out.count == 3
+    assert out.changes_json.contains("\"token_changed\"")
+    assert out.changes_json.contains("\"node_changed\"")
+    assert out.changes_json.contains("\"fields\":[\"w\",\"fill\"]")
+    assert out.changes_json.contains("\"node_added\"")
+}
+
+test "semantic diff identical is empty" {
+    let a = lienzo.model.blank("Demo")
+    let out = lienzo.diff.doc_diff(a, a)
+    assert out.count == 0
+    assert out.changes_json == "[]"
+}

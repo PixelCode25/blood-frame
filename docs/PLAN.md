@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`) y **F1 implementado** (`docs/ARQUITECTURA.md`). Próximo: F2.
+> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1 implementado**, **F2 implementado** y **F3 (núcleo: MCP + visor + export) implementado**. Próximo: extras de F3 y F4.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -25,7 +25,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - `inspect` básico: cajas, desbordes, estilos computados, imágenes faltantes.
 - Test mínimo: documento de ejemplo de 2 frames renderiza y el JSON de inspect coincide con las cajas esperadas.
 
-**Estado: HECHO (2026-12-28).** Implementado en `src/{model,html,backend,cli}.blood`, fixture en `fixtures/demo/` (1 página, 2 frames, 8 nodos, 0 alertas), 6 tests unitarios y `tests/integration.sh` (build + fixture + alertas forzadas + determinismo) pasando. Detalle del esquema y formatos en `docs/ARQUITECTURA.md`.
+**Estado: HECHO (2026-12-28).** Implementado en `src/{model,html,backend,cli}.blood`, fixture en `fixtures/demo/` (1 página, 2 frames, 8 nodos, 0 alertas), tests unitarios y `tests/integration.sh`. Detalle del esquema y formatos en `docs/ARQUITECTURA.md`.
 
 ## F2 — Edición por lotes, diff y snapshots
 
@@ -34,11 +34,15 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - `lint` básico (desbordes, solapamientos, contraste, fuentes).
 - Formato canónico del JSON y tests de determinismo (mismo hash).
 
+**Estado: HECHO (2026-12-28).** Implementado en `src/{batch,history,lint,png,diff}.blood` + CLI y tests (`batch_tests`, `png_tests`, `diff_tests`, `model_tests`). `batch` es transaccional con error `{kind:"batch",index,op}` (index base 1); `undo`/`redo` en `.lienzo/history`; `diff` de docs y de PNG (con `--diff`); `snapshot`/`verify` en `out/snapshots/<name>/` y `out/verify/` con tolerancia de píxeles; `lint` estático detecta contraste WCAG, texto vacío e imagen faltante (los desbordes siguen en `inspect`); `export --html` autocontenido; determinismo del JSON canónico verificado en integración. Tests: 17 unitarios y `tests/integration.sh` completo.
+
 ## F3 — Agentes y visor
 
 - Servidor MCP (stdio) con las herramientas de `docs/ARQUITECTURA.md`.
 - `render` por nodo/región/escala; `observe` (render + inspect juntos).
 - Visor local `serve` con auto-recarga; `export --html` estático.
+
+**Estado: HECHO el núcleo (2026-12-28); quedan extras.** Implementado: `src/mcp.blood` (JSON-RPC 2.0 por stdio, 18 herramientas que reutilizan la CLI), `src/serve.blood` (visor HTTP local con `/`, `/__state`, `/assets/*`, `/render/*`, auto-recarga por polling cada 600 ms, guard de rutas) y `export --html` (desde F2). Integración cubre handshake MCP, tools/call, errores JSON-RPC, serve con assets/render/auto-recarga y bloqueo de `..`. Pendiente de F3: `observe` (render + inspect juntos), `render` por nodo/región/escala (`--node`, `--region`, `--scale`) y sus herramientas MCP equivalentes.
 
 ## F4 — Fidelidad y caso real
 
@@ -60,5 +64,5 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 | Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
 | Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
 | Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
-| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. |
+| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F2/F3: binario ≈ 1,35 MB, `serve` ocioso ≈ 3 MB RSS, comandos comunes ≈ 1 ms. |
 | Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |

@@ -226,7 +226,7 @@ priv fn check_ref(value: str, tokens: Vec<Token>, what: str) fails { Invalid } {
     for t in tokens {
         if t.name == name { return }
     }
-    invalid("$what: unknown token reference '$$name'")?
+    invalid("$what: unknown token reference '$name'")?
 }
 
 priv fn check_node(n: Node, tokens: Vec<Token>) fails { Invalid } {
@@ -493,6 +493,60 @@ pub fn blank(move name: str) -> Doc {
         ]
         pages: [p]
     }
+}
+
+// ---------- Tokens ----------
+
+/// Create or replace a token (value is CSS-ready and validated).
+pub fn set_token(d: Doc, name: str, value: str) -> Doc fails { Invalid } {
+    if !valid_token_name(name) { invalid("token name '${name}' is invalid")? }
+    if value.is_empty() { invalid("token '${name}' has empty value")? }
+    if value.contains(";") || value.contains("{") || value.contains("}") || value.contains("\n") {
+        invalid("token '${name}' value cannot contain ';', '{', '}' or newlines")?
+    }
+    let out = d.clone()
+    let new_tokens = Vec.new<Token>()
+    let replaced = false
+    for t in out.tokens.clone() {
+        if t.name == name {
+            new_tokens.push(Token { name: name.clone(), value: value.clone() })
+            replaced = true
+        } else {
+            new_tokens.push(t.clone())
+        }
+    }
+    if !replaced { new_tokens.push(Token { name: name.clone(), value: value.clone() }) }
+    out.tokens = new_tokens
+    out
+}
+
+/// Remove a token by name. Fails if missing or if nodes still reference it (on validate).
+pub fn remove_token(d: Doc, name: str) -> Doc fails { Invalid } {
+    let out = d.clone()
+    let new_tokens = Vec.new<Token>()
+    let found = false
+    for t in out.tokens.clone() {
+        if t.name == name {
+            found = true
+        } else {
+            new_tokens.push(t.clone())
+        }
+    }
+    if !found { fail Invalid { message: "token '$name' not found" } }
+    out.tokens = new_tokens
+    out
+}
+
+/// Parse a node from a cursor at its JSON object.
+pub fn node_from_cursor(c: std.json.Cursor) -> Node fails { std.json.Bad, Invalid } {
+    parse_node(c)?
+}
+
+/// Apply a partial patch cursor onto the node with id (kept together for batch).
+pub fn patch_node_cursor(d: Doc, id: str, c: std.json.Cursor) -> Doc fails { Invalid, std.json.Bad } {
+    let existing = find_node(d, id)?
+    let patched = fill_node_fields(existing, c)?
+    update_node(d, id, patched)?
 }
 
 // ---------- Patch / add helpers ----------

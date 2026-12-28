@@ -1,0 +1,270 @@
+namespace lienzo.serve
+
+pub const DEFAULT_PORT: u16 = 4173
+
+priv fn fnv1a(text: str) -> u64 {
+    let h: u64 = 14695981039346656037u64
+    for i in 0..text.len() {
+        h = h ^ text.byte(i).to_u64()
+        h = std.u64.wrapping_mul(h, 1099511628211u64)
+    }
+    h
+}
+
+priv fn hex64(x: u64) -> str {
+    let digits = "0123456789abcdef"
+    let out = ""
+    let i: u64 = 16
+    while i > 0 {
+        i -= 1
+        let nib = (x >> (i * 4)) & 15u64
+        out.push(digits[nib..nib + 1])
+    }
+    out
+}
+
+priv fn safe_rel(rest: str) -> bool {
+    if rest.is_empty() { return false }
+    if rest.starts_with("/") { return false }
+    if rest.contains("..") { return false }
+    if rest.contains("\\") { return false }
+    true
+}
+
+priv fn content_type(path: str) -> str {
+    if path.ends_with(".html") || path.ends_with(".htm") { return "text/html; charset=utf-8" }
+    if path.ends_with(".css") { return "text/css; charset=utf-8" }
+    if path.ends_with(".js") { return "application/javascript; charset=utf-8" }
+    if path.ends_with(".json") { return "application/json; charset=utf-8" }
+    if path.ends_with(".png") { return "image/png" }
+    if path.ends_with(".jpg") || path.ends_with(".jpeg") { return "image/jpeg" }
+    if path.ends_with(".gif") { return "image/gif" }
+    if path.ends_with(".webp") { return "image/webp" }
+    if path.ends_with(".svg") { return "image/svg+xml" }
+    if path.ends_with(".ico") { return "image/x-icon" }
+    if path.ends_with(".woff2") { return "font/woff2" }
+    if path.ends_with(".woff") { return "font/woff" }
+    if path.ends_with(".ttf") { return "font/ttf" }
+    if path.ends_with(".txt") { return "text/plain; charset=utf-8" }
+    "application/octet-stream"
+}
+
+priv fn find_header_end(data: [u8]) -> bool {
+    if data.len() < 4 { return false }
+    let i: u64 = 0
+    while i + 3 < data.len() {
+        if data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10 { return true }
+        i += 1
+    }
+    false
+}
+
+priv fn parse_request(req: std.bytes.Bytes) -> (str, str) {
+    let raw = req.view_of()
+    let end: u64 = 0
+    while end < raw.len() && raw[end] != 13 && raw[end] != 10 { end += 1 }
+    let line = try {
+        std.bytes.to_str(raw[0..end])?
+    } catch {
+        std.Malformed { .. } => "",
+    }
+    let parts = line.split(" ")
+    if parts.len() < 2 { return ("", "") }
+    (parts[0].clone(), parts[1].clone())
+}
+
+priv fn strip_query(target: str) -> str {
+    let i: u64 = 0
+    while i < target.len() {
+        if target.byte(i) == '?' { return target[0..i] }
+        i += 1
+    }
+    target.clone()
+}
+
+priv fn respond(fd_raw: i32, status: str, ctype: str, body: [u8]) needs { std.sys.Net } {
+    let head = "HTTP/1.1 $status\r\nContent-Type: $ctype\r\nContent-Length: ${body.len()}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+    let tx = std.bytes.Bytes.with_capacity(head.len() + body.len())
+    tx.push_str(head)
+    tx.push_bytes(body)
+    let at: u64 = 0
+    let total = tx.len()
+    while at < total {
+        let f = std.os.from_raw(fd_raw)
+        let n: u64 = try {
+            std.sys.Net.send_from(f, tx, at)?
+        } catch {
+            _ => 0,
+        }
+        let _ = std.os.into_raw(move f)
+        if n == 0 { break }
+        at += n
+    }
+}
+
+priv fn text_body(msg: str) -> Vec<u8> {
+    std.bytes.of_str(msg)
+}
+
+priv fn load_doc() -> Option<lienzo.model.Doc> needs { std.sys.Fs } {
+    try {
+        let text = std.sys.Fs.read_text("doc.json")?
+        let d = lienzo.model.parse(text)?
+        lienzo.model.validate(d)?
+        .Some(d)
+    } catch {
+        _ => .None,
+    }
+}
+
+priv fn reload_script() -> str {
+    """
+<script>
+(function () {
+  var rev = null;
+  function tick() {
+    fetch('/__state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
+      if (rev === null) { rev = s.rev; }
+      else if (s.rev !== rev) { rev = s.rev; location.reload(); }
+    }).catch(function () {}).then(function () { setTimeout(tick, 600); });
+  }
+  tick();
+})();
+</script>
+"""
+}
+
+priv fn serve_file(fd_raw: i32, file: str, ctype_path: str) needs { std.sys.Fs, std.sys.Net } {
+    let loaded: Option<Vec<u8>> = try {
+        .Some(std.sys.Fs.read(file)?)
+    } catch {
+        _ => .None,
+    }
+    match loaded {
+        .Some(data) => respond(fd_raw, "200 OK", content_type(ctype_path), data),
+        .None => respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("no encontrado\n")),
+    }
+}
+
+priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
+    let req = std.bytes.Bytes.with_capacity(4096)
+    let complete = false
+    while !complete && req.len() < 65536 {
+        let f = std.os.from_raw(fd_raw)
+        let got: u64 = try {
+            std.sys.Net.recv_upto(f, mut req, 4096)?
+        } catch {
+            _ => 0,
+        }
+        let _ = std.os.into_raw(move f)
+        if got == 0 { break }
+        if find_header_end(req.view_of()) { complete = true }
+    }
+    if req.len() == 0 { return }
+    let (method, target) = parse_request(req)
+    if method.is_empty() {
+        respond(fd_raw, "400 Bad Request", "text/plain; charset=utf-8", text_body("pedido inválido\n"))
+        return
+    }
+    if method != "GET" {
+        respond(fd_raw, "405 Method Not Allowed", "text/plain; charset=utf-8", text_body("solo GET\n"))
+        return
+    }
+    let path = strip_query(target)
+    if path == "/" || path == "/index.html" {
+        match load_doc() {
+            .Some(d) => {
+                let doc = d
+                let page = ""
+                let html = lienzo.html.compile_with_prefix(doc, page, "/assets/")
+                html.push(reload_script())
+                respond(fd_raw, "200 OK", "text/html; charset=utf-8", std.bytes.of_str(html))
+            },
+            .None => respond(fd_raw, "500 Internal Server Error", "text/plain; charset=utf-8", text_body("doc.json no existe o no es válido\n")),
+        }
+        return
+    }
+    if path == "/__state" {
+        let text = try {
+            std.sys.Fs.read_text("doc.json")?
+        } catch {
+            std.sys.IoError { .. } => "",
+            std.Malformed { .. } => "",
+        }
+        let rev = hex64(fnv1a(text))
+        let body = "{\"rev\":\"$rev\"}\n"
+        respond(fd_raw, "200 OK", "application/json; charset=utf-8", std.bytes.of_str(body))
+        return
+    }
+    if path.starts_with("/assets/") {
+        let rest = path[8..].clone()
+        if !safe_rel(rest) {
+            respond(fd_raw, "403 Forbidden", "text/plain; charset=utf-8", text_body("ruta no permitida\n"))
+            return
+        }
+        let file = std.path.join("assets", rest)
+        serve_file(fd_raw, file, rest)
+        return
+    }
+    if path.starts_with("/render/") {
+        let rest = path[8..].clone()
+        if !safe_rel(rest) {
+            respond(fd_raw, "403 Forbidden", "text/plain; charset=utf-8", text_body("ruta no permitida\n"))
+            return
+        }
+        let file = std.path.join("out/render", rest)
+        serve_file(fd_raw, file, rest)
+        return
+    }
+    respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("no encontrado\n"))
+}
+
+/// Serve the current directory's Lienzo project over HTTP until interrupted.
+pub fn run(port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net } {
+    let listener = try {
+        std.sys.Net.listen(std.sys.SocketAddr.localhost(port), std.sys.ListenOptions {})?
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("lienzo serve: no se pudo escuchar en el puerto $port")
+            return 1
+        },
+    }
+    let lraw = std.os.into_raw(move listener)
+    loop {
+        let l = std.os.from_raw(lraw)
+        let client: Option<std.os.Fd> = try {
+            .Some(std.sys.Net.accept(l)?)
+        } catch {
+            _ => .None,
+        }
+        let _ = std.os.into_raw(move l)
+        match client {
+            .None => {
+                std.sys.Stdio.eprintln("lienzo serve: terminó el accept")
+                break
+            },
+            .Some(cfd) => {
+                let craw = std.os.into_raw(move cfd)
+                handle_conn(craw)
+                let cf = std.os.from_raw(craw)
+                std.sys.Net.close_quiet(move cf)
+            },
+        }
+    }
+    0
+}
+
+test "fnv1a y hex64 son deterministas" {
+    assert hex64(0u64) == "0000000000000000"
+    assert hex64(255u64) == "00000000000000ff"
+    assert fnv1a("") == 14695981039346656037u64
+    assert fnv1a("a") == fnv1a("a")
+}
+
+test "safe_rel rechaza escapes" {
+    assert safe_rel("logo.png") == true
+    assert safe_rel("../doc.json") == false
+    assert safe_rel("/etc/passwd") == false
+    assert safe_rel("a/../b") == false
+    assert safe_rel("") == false
+}

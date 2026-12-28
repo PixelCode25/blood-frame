@@ -102,14 +102,14 @@ priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>) -> str 
     s
 }
 
-priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, ind: str) {
+priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, ind: str, assets: str) {
     out.push(ind)
     if n.kind == "image" {
         out.push("<img class=\"n image\"")
         push_attr(mut out, "data-id", n.id)
         push_attr(mut out, "data-type", n.kind)
         if !n.name.is_empty() { push_attr(mut out, "data-name", n.name) }
-        push_attr(mut out, "src", "../../assets/${n.src}")
+        push_attr(mut out, "src", "${assets}${n.src}")
         push_attr(mut out, "alt", n.name)
         push_attr(mut out, "style", style_for(n, tokens))
         out.push(">\n")
@@ -133,27 +133,26 @@ priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.T
     }
     out.push("\n")
     for ch in n.children {
-        emit_node(mut out, ch, tokens, "${ind}  ")
+        emit_node(mut out, ch, tokens, "${ind}  ", assets)
     }
     out.push(ind)
     out.push("</div>\n")
 }
 
-priv fn emit_page(mut out: str, p: lienzo.model.Page, tokens: Vec<lienzo.model.Token>) {
+priv fn emit_page(mut out: str, p: lienzo.model.Page, tokens: Vec<lienzo.model.Token>, assets: str) {
     out.push("  <section class=\"page\"")
     push_attr(mut out, "data-id", p.id)
     push_attr(mut out, "data-type", "page")
     if !p.name.is_empty() { push_attr(mut out, "data-name", p.name) }
     out.push(">\n")
     for ch in p.children {
-        emit_node(mut out, ch, tokens, "    ")
+        emit_node(mut out, ch, tokens, "    ", assets)
     }
     out.push("  </section>\n")
 }
 
-/// Compile a document to a standalone HTML file (assets resolved relative to out/render/).
-/// only_page = "" renders every page; otherwise only the page with that id.
-pub fn compile(d: lienzo.model.Doc, only_page: str) -> str {
+/// Compile a document to a standalone HTML file using a custom asset URL prefix.
+pub fn compile_with_prefix(d: lienzo.model.Doc, only_page: str, assets: str) -> str {
     let out = ""
     out.push("<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n")
     out.push("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
@@ -180,9 +179,15 @@ pub fn compile(d: lienzo.model.Doc, only_page: str) -> str {
     out.push("</style>\n</head>\n<body>\n")
     for p in d.pages {
         if only_page.is_empty() || p.id == only_page {
-            emit_page(mut out, p, d.tokens)
+            emit_page(mut out, p, d.tokens, assets)
         }
     }
     out.push("</body>\n</html>\n")
     out
+}
+
+/// Compile a document to a standalone HTML file (assets resolved relative to out/render/).
+/// only_page = "" renders every page; otherwise only the page with that id.
+pub fn compile(d: lienzo.model.Doc, only_page: str) -> str {
+    compile_with_prefix(d, only_page, "../../assets/")
 }

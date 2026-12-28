@@ -7,7 +7,7 @@ Documento maestro de continuidad. Creado el 2026-12-28.
 - **Nombre provisional:** Lienzo (se puede renombrar en cualquier momento; el usuario no eligió nombre todavía).
 - **Ubicación:** `~/Documents/Programación/Otros Proyectos/Lienzo`.
 - **Origen:** conversación del 2026-12-28 en la sesión del proyecto «Trabajo Terrenos», a partir de una pregunta del usuario sobre un editor de diseño tipo Lunacy pero headless y orientado al control por agentes de IA. Es un proyecto **independiente**: no tiene relación con el cliente de terrenos, con su bot ni con sus pagos.
-- **Estado:** F1 (documento + render + inspect) implementado el 2026-12-28 sobre Blood 0.0.25. F0 (spike) había validado Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Sin remoto en git.
+- **Estado:** F0, F1, F2 y F3 (núcleo: MCP + visor + export) implementados el 2026-12-28 sobre Blood 0.0.25 y Blood Browser 0.1.10. F0 validó el render (ver `docs/notas/F0-spike.md`). Sin remoto en git.
 
 ## Qué se quiere
 
@@ -37,13 +37,15 @@ Un editor de diseño **headless** (sin ventana ni app de escritorio, sin navegad
 - **2026-12-28 — Instalación aprobada por el usuario:** Blood 0.0.25 en `~/.blood` y Blood Browser 0.1.10 vía npx; symlinks en `~/.local/bin`.
 - **2026-12-28 — Resultado de F0 y recomendación:** Blood Browser como subproceso rinde y es fiel en la página real (0,42 % de píxeles distintos a 1440, 0,12 % a 390; viewport 0,35 s y 64 MB; mini página 45 ms y 29 MB; full-page 1,9 s y 99,5 MB). Se recomienda usarlo detrás de `RenderBackend` y el camino documento → HTML/CSS → Blood Browser. **Confirmado por el usuario**; implementado así en F1.
 - **2026-12-28 — Esquema v1 y CLI de F1:** documento `doc.json` + `assets/` + `out/`; `version: 1`; números `u64` (px), `w=0/h=0` auto, tokens mapa `nombre → valor CSS` con refs `$nombre`, layout `mode` ∈ `none|stack`, `dir` ∈ `col|row`. JSON canónico (orden fijo, 2 espacios, UTF-8, `\n` final, tokens ordenados, defaults omitidos). CLI: `init`, `doc validate`, `node add/update/remove`, `render`, `inspect`; `--json` global; salida JSON de error uniforme; códigos 0/1/2. Renderizador detrás del módulo `lienzo.backend` (Blood Browser como subproceso). `render` compila `out/render/index.html` y captura `index.png` + `<page_id>.png`; `inspect` escribe `out/inspect.json` con cajas, estilos, overflow y alertas (`overflow_x`, `overflow_y`, `overflow`, `empty_text`, `image_missing`). Todo documentado en `docs/ARQUITECTURA.md`.
+- **2026-12-28 — F2 (esquema v1 sin cambios):** `token set/remove/list`; `batch` transaccional (un batch = un paso de undo; error `batch` con `index` base 1 y `op`, nada se guarda si falla); historial en `.lienzo/history/{undo,redo}` (`undo`/`redo`); `lint` estático sin Blood Browser (`empty_text`, `image_missing`, contraste WCAG 4.5:1 o 3.0:1 en texto grande, con herencia de fondo y tokens; exit 0 aunque haya issues); `diff` semántico de docs o de píxeles PNG con `--diff`; `snapshot`/`verify` en `out/snapshots/<name>/` y `out/verify/` (compara doc semántico, inspect exacto y PNG por píxeles con `--tolerance`, exit 1 si difiere; inspect normaliza el prefijo de assets para ser comparable); `export --html <dir>` autocontenido con prefijo `assets/` y copia de assets.
+- **2026-12-28 — F3 (núcleo):** MCP por stdio (`lienzo mcp`, JSON-RPC 2.0 por líneas, 18 herramientas que reutilizan la CLI vía `self_path`); visor HTTP local (`lienzo serve [--port N]`, por defecto 4173 en `127.0.0.1`) con `GET /` (HTML recompilado por request con script de auto-recarga), `/__state` (rev FNV-1a 64 en hex), `/assets/*`, `/render/*`, guard `..`, `no-store`; `export --html` ya listo desde F2. Se eligió polling cada 600 ms en vez de SSE por simplicidad y robustez. El MCP embebe `tools/list` estático y pasa `batch` con `ops` por `.lienzo/tmp/batch.json`.
+- **2026-12-28 — Mediciones al cerrar F2/F3:** binario CLI 1.346.856 bytes (≈ 1,35 MB; F1 era ≈ 766 KB); `serve` ocioso VmRSS ≈ 3,0 MB; `validate`/`lint`/`diff`/`token list`/`mcp tools/list` ≈ 0,7–1,0 ms y pico de RSS de hijos ≈ 12 MB. `blood test`: 17/17; `tests/integration.sh` en verde (F1 + F2 + F3).
 
 ### Propuestas (aún no aprobadas por el usuario)
 
-- Núcleo del editor en Blood; renderizado compilando el documento a HTML/CSS y pasándolo por **Blood Browser** (MIT, escrito en Blood) como subproceso o embebiendo sus paquetes de `raster`/`fonts`/`layout`/`paint`.
-- Documento en JSON (`.lienzo` o similar) con IDs estables; assets en carpeta aparte.
-- CLI `lienzo <comando> --json` + servidor **MCP por stdio**.
-- Visor local liviano (servidor HTTP + SSE de auto-recarga) y export a PNG/SVG/PDF/HTML.
+- Núcleo del editor en Blood; renderizado compilando el documento a HTML/CSS y pasándolo por **Blood Browser** (MIT, escrito en Blood) como subproceso o embebiendo sus paquetes de `raster`/`fonts`/`layout`/`paint`. (El subproceso ya está confirmado e implementado.)
+- Visor local liviano con **SSE** de auto-recarga: se resolvió con polling a `/__state` en F3.
+- Export SVG/PDF (F5).
 
 ## Estado actual (2026-12-28)
 
@@ -56,26 +58,37 @@ Un editor de diseño **headless** (sin ventana ni app de escritorio, sin navegad
 - `bloodmotion` sigue en `~/.local/bin` (HTML → video sin navegador; no es Blood Browser).
 - **F1 implementado y probado (2026-12-28):**
   - `package.blood` con toolchain fijada 0.0.25 y entry `lienzo.cli.main`; código en `src/{model,html,backend,cli,model_tests}.blood`. Binario de la CLI ≈ 766 KB.
-  - `init`, `doc validate`, `node add/update/remove`, `render` e `inspect` funcionando con `--json` y errores JSON uniformes. Escritura atómica de `doc.json`; JSON canónico con indentación de 2 espacios y UTF-8 correcto (escape por code points, control chars como `\u00XX`).
+  - `init`, `doc validate`, `node add/update/remove`, `render` e `inspect` funcionando con `--json` y errores JSON uniformes. Escritura atómica de `doc.json`; JSON canónico con indentación de 2 espacios y UTF-8 correcto.
   - Render: HTML/CSS autónomo (`out/render/index.html`), capturas `index.png` y por página con Blood Browser; `inspect.json` con cajas, estilos, overflow y alertas. Fixture `fixtures/demo/` (1 página, 2 frames, 8 nodos, 0 alertas; caja de página 960×780).
   - Tests: 6 tests unitarios en `src/model_tests.blood` y prueba de integración `tests/integration.sh` (build + fixture + alertas forzadas + determinismo). Ambos pasan.
-  - Pendiente de F1: nada funcional; quedan MCP/visor para F3 y edición de tokens para F2.
+- **F2 implementado y probado (2026-12-28):**
+  - Nuevos módulos `src/{batch,history,lint,png,diff}.blood` con tests (`batch_tests`, `png_tests`, `diff_tests`, más `model_tests` ampliado; 15 tests unitarios en ese momento).
+  - CLI: `token set/remove/list`, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (doc/PNG), `snapshot`/`verify`, `export --html`. Historial apilado en todas las mutaciones (batch = un paso). Prefijo de assets del HTML parametrizado (`compile_with_prefix`).
+  - Corregido mensaje de token referenciado inexistente (`unknown token reference '$name'`) y normalización del prefijo de assets en `inspect.json` de snapshot/verify para evitar falsos mismatches con imágenes faltantes.
+  - Probado a mano y en integración: tokens, batch OK/rollback/error con index, undo/redo, lint (contraste/texto vacío/imagen faltante), snapshot match/mismatch, diff PNG con 1916 píxeles de barra, export con assets.
+- **F3 implementado (2026-12-28):**
+  - `src/mcp.blood`: servidor MCP stdio (JSON-RPC por líneas) con `initialize`, `ping`, `tools/list` (18 herramientas) y `tools/call`; reutiliza la CLI vía `self_path`; probado handshake, validate, get_document, add_node, batch, error de update y método desconocido. Corregido `??` y el multiline de `tools/list` (ahora JSON en una línea).
+  - `src/serve.blood`: visor HTTP local con `/`, `/__state`, `/assets/*`, `/render/*`, script de auto-recarga, content-types, `no-store` y guard `..`/`%2f`/absolutas (403). Probado con peticiones reales y cambio de `rev` al editar el doc. Ocioso ≈ 3 MB RSS.
+  - `src/cli.blood`: dispatch `mcp` y `serve [--port N]`, `usage_text` actualizado, `needs { std.sys.Net }` en dispatch/main; `cmd_serve` valida doc y puerto.
+  - `tests/integration.sh` ampliado (298 líneas) con secciones F2 (tokens/batch/undo, lint, snapshot/verify/diff/export) y F3 (MCP por stdin, serve con auto-recarga, assets, render y traversal). Pasa completo.
+  - Tests unitarios totales: 17/17 (`blood test`). Binario ≈ 1,35 MB.
+  - Pendientes menores de F3 según plan: `observe` (render + inspect juntos), `render` por nodo/región/escala (blood-browser soporta `--selector` y `--scale`) y sus herramientas MCP; el resto de F3 está cerrado.
 - Quartz 0.2 está en `~/Documents/Programación/Otros Proyectos/Quartz` (proyecto aparte; no se usa para este proyecto).
 
 ## Preguntas abiertas / pendientes de decisión
 
 - Nombre definitivo del proyecto y del comando (sigue provisional «Lienzo»).
 - Alcance inicial: por ahora solo diseño web (HTML/CSS); carteles/presentaciones/otros quedan para definir.
-- Visor: servidor local con auto-recarga vs. export estático vs. los dos (F3).
 - ¿Este repo tendrá remoto en GitHub? El usuario no lo pidió.
 - Fidelidad CSS de Blood Browser sobre los diseños propios: falta armar el fixture de terrenos en F4 y comparar.
+- Si conviene agregar `observe` y render por nodo/región/escala antes o durante F4 (ver «Próximos pasos»).
 
 ## Próximos pasos
 
-1. F2: `batch` transaccional con rollback, historial/undo, `diff` semántico y de píxeles, `snapshot`/`verify`, `lint` básico y edición de tokens por CLI.
-2. F3: servidor MCP por stdio con las mismas herramientas; `observe` (render + inspect); visor `serve` y `export --html`.
-3. Medir cuándo conviene reusar el proceso de Blood Browser (`serve --cdp`) cuando haya comandos encadenados.
-4. F4: fixture con parte del diseño de terrenos y comparación contra las vistas previas de Lunacy.
+1. F3 extras (opcional, corto): `observe` (render + inspect juntos), `render --node/--region/--scale` y sus tools MCP.
+2. Medir cuándo conviene reusar el proceso de Blood Browser (`serve --cdp`) cuando haya comandos encadenados.
+3. F4: fixture con parte del diseño de terrenos, grid/restricciones, estilos reutilizables, fuentes propias y comparación contra las vistas previas de Lunacy.
+4. F5: export SVG/PDF, iconos/SVG, más tipos de nodo, plantillas, integración con `bloodmotion`.
 
 ## Relación con otros proyectos
 
@@ -93,3 +106,5 @@ Un editor de diseño **headless** (sin ventana ni app de escritorio, sin navegad
 - 2026-12-28 — Se crea el proyecto en `~/Documents/Programación/Otros Proyectos/Lienzo` a pedido del usuario, como carpeta separada con todo el contexto. Decisión registrada: el proyecto se hará en **Blood** en vez de Rust. Se investigan Blood y Blood Browser (web, GitHub, blog y arquitectura) y se dejan los hallazgos, la arquitectura propuesta y el plan en `docs/`. Sin código y sin instalar nada.
 - 2026-12-28 — Con permiso del usuario se instalan Blood 0.0.25 y Blood Browser 0.1.10 y se corre el spike F0 completo con la página de terrenos. Resultado en `docs/notas/F0-spike.md` y capturas en `docs/notas/f0/`: render fiel y liviano; recomendado Blood Browser como subproceso detrás de `RenderBackend`. Sin código de Lienzo todavía.
 - 2026-12-28 — **F1 implementado**: modelo y esquema v1, compilador HTML/CSS, backend Blood Browser, CLI (`init`, `doc validate`, `node add/update/remove`, `render`, `inspect`), fixture `fixtures/demo/`, tests unitarios e integración. Corregidos bugs de UTF-8 en escapes, eliminación de nodos anidados y sangría del JSON canónico. Documentación actualizada (`docs/ARQUITECTURA.md`, `README.md`, `docs/PLAN.md`).
+- 2026-12-28 — **F2 implementado**: tokens por CLI, `batch` transaccional con rollback e `index`/`op` en el error, historial undo/redo en `.lienzo/history`, `lint` estático (contraste WCAG, texto vacío, imagen faltante), `diff` semántico y de píxeles PNG con imagen de diferencias, `snapshot`/`verify` con comparación de doc/inspect/PNG y tolerancia, `export --html` con assets. Tests unitarios (15) e integración ampliada. Corregidos mensaje de token inexistente y comparación de inspect entre snapshot/verify.
+- 2026-12-28 — **F3 núcleo implementado**: MCP por stdio con 18 herramientas que reutilizan la CLI; visor `serve` con auto-recarga por polling a `/__state`, assets, render y guard de rutas; `export --html`. Tests unitarios 17/17 e integración completa (MCP y serve incluidos) en verde. Medido: binario ≈ 1,35 MB, `serve` ocioso ≈ 3 MB RSS, comandos comunes ≈ 1 ms. Documentación actualizada (`docs/ARQUITECTURA.md`, `README.md`, `docs/PLAN.md`, este archivo).

@@ -1,0 +1,253 @@
+namespace lienzo.png
+
+/// Error de PNG o de comparación de imágenes.
+pub struct PngError { pub message: str }
+
+pub struct Png { pub w: u64, pub h: u64, pub rgba: Vec<u8> }
+
+pub struct DiffStats {
+    pub w: u64
+    pub h: u64
+    pub pixels: u64
+    pub total: u64
+    pub min_x: u64
+    pub min_y: u64
+    pub max_x: u64
+    pub max_y: u64
+    pub has_diff: bool
+}
+
+priv fn rd_u32(d: [u8], at: u64) -> u64 {
+    (d[at].to_u64() << 24) | (d[at + 1].to_u64() << 16) | (d[at + 2].to_u64() << 8) | d[at + 3].to_u64()
+}
+
+priv fn paeth(a: u64, b: u64, c: u64) -> u64 {
+    let p = a + b - c
+    let pa = if p >= a { p - a } else { a - p }
+    let pb = if p >= b { p - b } else { b - p }
+    let pc = if p >= c { p - c } else { c - p }
+    if pa <= pb && pa <= pc { return a }
+    if pb <= pc { return b }
+    c
+}
+
+/// Decode an 8-bit non-interlaced RGB/RGBA/grayscale PNG into RGBA bytes.
+pub fn decode(data: [u8]) -> Png fails { PngError } {
+    if data.len() < 8 { fail PngError { message: "PNG truncado" } }
+    if !(data[0] == 137 && data[1] == 80 && data[2] == 78 && data[3] == 71 && data[4] == 13 && data[5] == 10 && data[6] == 26 && data[7] == 10) {
+        fail PngError { message: "no es un PNG válido" }
+    }
+    let w: u64 = 0
+    let h: u64 = 0
+    let channels: u64 = 0
+    let got_ihdr = false
+    let idat = Vec.new<u8>()
+    let pos: u64 = 8
+    while pos + 12 <= data.len() {
+        let len = rd_u32(data, pos)
+        let typ0 = data[pos + 4]
+        let typ1 = data[pos + 5]
+        let typ2 = data[pos + 6]
+        let typ3 = data[pos + 7]
+        if pos + 12 + len > data.len() { fail PngError { message: "PNG con chunk incompleto" } }
+        let dstart = pos + 8
+        if typ0 == 73 && typ1 == 72 && typ2 == 68 && typ3 == 82 {
+            if len < 13 { fail PngError { message: "IHDR inválido" } }
+            w = rd_u32(data, dstart)
+            h = rd_u32(data, dstart + 4)
+            let depth = data[dstart + 8].to_u64()
+            let ctype = data[dstart + 9].to_u64()
+            let comp = data[dstart + 10].to_u64()
+            let filt = data[dstart + 11].to_u64()
+            let inter = data[dstart + 12].to_u64()
+            if w == 0 || h == 0 { fail PngError { message: "PNG con dimensiones inválidas" } }
+            if depth != 8 { fail PngError { message: "PNG: solo se soporta profundidad de 8 bits" } }
+            if comp != 0 || filt != 0 { fail PngError { message: "PNG: compresión/filtro no soportados" } }
+            if inter != 0 { fail PngError { message: "PNG: no se soporta entrelazado" } }
+            if ctype == 2 { channels = 3 }
+            else if ctype == 6 { channels = 4 }
+            else if ctype == 0 { channels = 1 }
+            else { fail PngError { message: "PNG: solo se soportan RGB, RGBA o gris de 8 bits" } }
+            got_ihdr = true
+        } else if typ0 == 73 && typ1 == 68 && typ2 == 65 && typ3 == 84 {
+            for i in 0..len { idat.push(data[dstart + i]) }
+        } else if typ0 == 73 && typ1 == 69 && typ2 == 78 && typ3 == 68 {
+            break
+        }
+        pos += 12 + len
+    }
+    if !got_ihdr { fail PngError { message: "PNG sin IHDR" } }
+    let inflated = try {
+        std.compress.deflate.inflate_zlib(idat, std.compress.deflate.Options {})?
+    } catch {
+        _ => fail PngError { message: "PNG: no se pudo descomprimir IDAT" },
+    }
+    let stride = w * channels
+    let expected = h * (stride + 1)
+    if inflated.len() < expected { fail PngError { message: "PNG: datos descomprimidos incompletos" } }
+    let rgba = Vec.new<u8>()
+    let prev = Vec.new<u8>()
+    for _ in 0..stride { prev.push(0) }
+    let bpp = channels
+    for y in 0..h {
+        let row_start = y * (stride + 1)
+        let ft = inflated[row_start].to_u64()
+        if ft > 4 { fail PngError { message: "PNG: filtro de fila desconocido" } }
+        let cur = Vec.new<u8>()
+        for x in 0..stride {
+            let raw = inflated[row_start + 1 + x].to_u64()
+            let a = if x >= bpp { cur[x - bpp].to_u64() } else { 0 }
+            let b = if y > 0 { prev[x].to_u64() } else { 0 }
+            let c = if y > 0 && x >= bpp { prev[x - bpp].to_u64() } else { 0 }
+            let pred = if ft == 0 { 0 }
+                else if ft == 1 { a }
+                else if ft == 2 { b }
+                else if ft == 3 { (a + b) / 2 }
+                else { paeth(a, b, c) }
+            let val = ((raw + pred) & 255).to_u8()
+            cur.push(val)
+        }
+        for px in 0..w {
+            let base = px * channels
+            if channels == 4 {
+                rgba.push(cur[base])
+                rgba.push(cur[base + 1])
+                rgba.push(cur[base + 2])
+                rgba.push(cur[base + 3])
+            } else if channels == 3 {
+                rgba.push(cur[base])
+                rgba.push(cur[base + 1])
+                rgba.push(cur[base + 2])
+                rgba.push(255)
+            } else {
+                let g = cur[base]
+                rgba.push(g)
+                rgba.push(g)
+                rgba.push(g)
+                rgba.push(255)
+            }
+        }
+        prev = cur
+    }
+    Png { w: w, h: h, rgba: rgba }
+}
+
+priv fn crc32(d: [u8]) -> u32 {
+    let c: u32 = 4294967295
+    for i in 0..d.len() {
+        c = c ^ d[i].to_u32()
+        for _ in 0..8 {
+            if (c & 1) == 1 { c = (c >> 1) ^ 3988292384 } else { c = c >> 1 }
+        }
+    }
+    c ^ 4294967295
+}
+
+priv fn push_chunk(mut out: std.bytes.Bytes, typ: [u8], data: [u8]) {
+    out.push_u32_be(data.len().to_u32())
+    let payload = std.bytes.Bytes.with_capacity(4 + data.len())
+    payload.push_bytes(typ)
+    payload.push_bytes(data)
+    out.push_bytes(payload.view_of())
+    out.push_u32_be(crc32(payload.view_of()))
+}
+
+/// Encode RGBA bytes into a valid 8-bit RGBA PNG.
+pub fn encode(w: u64, h: u64, rgba: Vec<u8>) -> Vec<u8> {
+    let raw = Vec.new<u8>()
+    for y in 0..h {
+        raw.push(0)
+        let start = y * w * 4
+        for i in 0..(w * 4) { raw.push(rgba[start + i]) }
+    }
+    let compressed = std.compress.deflate.deflate_zlib_level(raw, 6)
+    let out = std.bytes.Bytes.with_capacity(128 + compressed.len())
+    out.push_bytes([137, 80, 78, 71, 13, 10, 26, 10])
+    let ihdr = Vec.new<u8>()
+    ihdr.push((w >> 24).to_u8())
+    ihdr.push((w >> 16).to_u8())
+    ihdr.push((w >> 8).to_u8())
+    ihdr.push(w.to_u8())
+    ihdr.push((h >> 24).to_u8())
+    ihdr.push((h >> 16).to_u8())
+    ihdr.push((h >> 8).to_u8())
+    ihdr.push(h.to_u8())
+    ihdr.push(8)
+    ihdr.push(6)
+    ihdr.push(0)
+    ihdr.push(0)
+    ihdr.push(0)
+    push_chunk(mut out, [73, 72, 68, 82], ihdr)
+    push_chunk(mut out, [73, 68, 65, 84], compressed)
+    push_chunk(mut out, [73, 69, 78, 68], [])
+    out.into_vec()
+}
+
+/// Decode two PNG files, count differing pixels and optionally write a red diff image.
+pub fn diff_files(a_path: str, b_path: str, diff_out: str) -> DiffStats needs { std.sys.Fs } fails { std.sys.IoError, PngError } {
+    let da = std.sys.Fs.read(a_path)?
+    let db = std.sys.Fs.read(b_path)?
+    let pa = decode(da)?
+    let pb = decode(db)?
+    if pa.w != pb.w || pa.h != pb.h {
+        fail PngError { message: "dimensiones distintas: ${pa.w}x${pa.h} vs ${pb.w}x${pb.h}" }
+    }
+    let total = pa.w * pa.h
+    let pixels: u64 = 0
+    let min_x: u64 = 0
+    let min_y: u64 = 0
+    let max_x: u64 = 0
+    let max_y: u64 = 0
+    let has_diff = false
+    let out_img = Vec.new<u8>()
+    let want_img = !diff_out.is_empty()
+    for y in 0..pa.h {
+        for x in 0..pa.w {
+            let base = (y * pa.w + x) * 4
+            let same = pa.rgba[base] == pb.rgba[base] && pa.rgba[base + 1] == pb.rgba[base + 1] && pa.rgba[base + 2] == pb.rgba[base + 2] && pa.rgba[base + 3] == pb.rgba[base + 3]
+            if !same {
+                if !has_diff {
+                    has_diff = true
+                    min_x = x
+                    min_y = y
+                    max_x = x
+                    max_y = y
+                } else {
+                    if x < min_x { min_x = x }
+                    if y < min_y { min_y = y }
+                    if x > max_x { max_x = x }
+                    if y > max_y { max_y = y }
+                }
+                pixels += 1
+            }
+            if want_img {
+                if same {
+                    out_img.push(pa.rgba[base] / 4)
+                    out_img.push(pa.rgba[base + 1] / 4)
+                    out_img.push(pa.rgba[base + 2] / 4)
+                    out_img.push(255)
+                } else {
+                    out_img.push(255)
+                    out_img.push(0)
+                    out_img.push(0)
+                    out_img.push(255)
+                }
+            }
+        }
+    }
+    if want_img {
+        let png_bytes = encode(pa.w, pa.h, out_img)
+        std.sys.Fs.write(diff_out, png_bytes)?
+    }
+    DiffStats {
+        w: pa.w
+        h: pa.h
+        pixels: pixels
+        total: total
+        min_x: min_x
+        min_y: min_y
+        max_x: max_x
+        max_y: max_y
+        has_diff: has_diff
+    }
+}

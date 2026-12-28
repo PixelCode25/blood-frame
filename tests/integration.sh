@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prueba de integración de Lienzo: compila la CLI, corre el fixture demo y
-# verifica validate, render, inspect, alertas y determinismo del JSON.
+# verifica F1 (validate, render, inspect, alertas, determinismo), F2 (tokens,
+# batch, undo/redo, lint, diff, snapshot/verify, export) y F3 (MCP, serve).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,12 +9,20 @@ export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
 export TMPDIR="${TMPDIR:-$HOME/.cache/lienzo-tmp}"
 mkdir -p "$TMPDIR"
 WORK="$(mktemp -d "${TMPDIR%/}/lienzo-it.XXXXXX")"
-cleanup() { rm -rf "$WORK"; }
+SERVER_PID=""
+cleanup() {
+    if [ -n "${SERVER_PID:-}" ]; then
+        kill "$SERVER_PID" 2>/dev/null || true
+        wait "$SERVER_PID" 2>/dev/null || true
+    fi
+    rm -rf "$WORK"
+}
 trap cleanup EXIT
 
 BIN="$WORK/lienzo"
 echo "== build"
 blood build -o "$BIN" 2>&1 | tail -1
+export BIN
 
 echo "== fixtures/demo: flujo base"
 cp -r "$ROOT/fixtures/demo" "$WORK/demo"
@@ -65,5 +74,226 @@ assert 'overflow' in nodes['f_tight']['alerts'], nodes['f_tight']
 assert nodes['f_tight']['overflow'] == {'x': True, 'y': False}, nodes['f_tight']
 print('ok: alertas esperadas', kinds)
 PY
+
+echo "== F2: tokens, batch, undo/redo"
+cp -r "$ROOT/fixtures/demo" "$WORK/f2"
+cd "$WORK/f2"
+"$BIN" token set color.accent '#3366ff' --json | grep -q '"command":"token set"'
+"$BIN" token list --json | grep -q '"name":"color.accent".*"count":4'
+if "$BIN" token remove color.bg --json > token_err.json; then
+    echo "token remove de un token usado debió fallar"; exit 1
+fi
+grep -q '"kind":"invalid"' token_err.json
+
+cat > batch.json <<'JSON'
+{"ops":[
+  {"op":"add","parent":"f_home","node":{"type":"rect","w":40,"h":40,"fill":"#ff0000"}},
+  {"op":"update","id":"f_home","patch":{"radius":12}}
+]}
+JSON
+"$BIN" batch batch.json --json | grep -q '"ops":2.*"nodes":9'
+"$BIN" undo --json | grep -q '"nodes":8'
+"$BIN" redo --json | grep -q '"nodes":9'
+
+cat > batch_bad.json <<'JSON'
+{"ops":[
+  {"op":"add","parent":"f_home","node":{"type":"rect","w":10,"h":10,"fill":"#00ff00"}},
+  {"op":"update","id":"nope","patch":{"w":1}}
+]}
+JSON
+H1="$(sha256sum doc.json | cut -d' ' -f1)"
+if "$BIN" batch batch_bad.json --json > batch_err.json; then
+    echo "batch inválido debió fallar"; exit 1
+fi
+grep -q '"kind":"batch"' batch_err.json
+grep -q '"index":2' batch_err.json
+grep -q '"op":"update nope"' batch_err.json
+H2="$(sha256sum doc.json | cut -d' ' -f1)"
+[ "$H1" = "$H2" ] || { echo "batch fallido no fue transaccional"; exit 1; }
+
+printf '%s' '{"ops":[{"op":"token_set","name":"color.extra","value":"#123456"}]}' | "$BIN" batch - --json | grep -q '"ops":1'
+"$BIN" doc validate --json | grep -q '"valid":true'
+echo "ok: tokens, batch transaccional, undo/redo y stdin"
+
+echo "== F2: lint estático"
+cp -r "$ROOT/fixtures/demo" "$WORK/f2-lint"
+cd "$WORK/f2-lint"
+"$BIN" lint --json | grep -q '"clean":true'
+cat > lint_batch.json <<'JSON'
+{"ops":[
+  {"op":"add","parent":"p_1","node":{"id":"t_empty2","type":"text","text":"","size":16,"color":"#000000"}},
+  {"op":"add","parent":"p_1","node":{"id":"i_missing2","type":"image","w":32,"h":32,"src":"no-existe.png","fit":"cover"}},
+  {"op":"update","id":"t_title","patch":{"color":"#d8d2c4"}}
+]}
+JSON
+"$BIN" batch lint_batch.json --json >/dev/null
+"$BIN" lint --json > lint.json
+python3 - <<'PY'
+import json
+d = json.load(open('lint.json'))
+assert d['ok'] and d['clean'] is False and d['count'] == 3, d
+kinds = sorted(i['kind'] for i in d['issues'])
+assert kinds == ['contrast', 'empty_text', 'image_missing'], kinds
+ids = {i['id'] for i in d['issues']}
+assert ids == {'t_title', 't_empty2', 'i_missing2'}, ids
+print('ok: lint detectó contraste, texto vacío e imagen faltante')
+PY
+"$BIN" undo --json >/dev/null
+"$BIN" lint --json | grep -q '"clean":true'
+echo "ok: lint"
+
+echo "== F2: snapshot, verify, diff y export"
+cp -r "$ROOT/fixtures/demo" "$WORK/f2-snap"
+cd "$WORK/f2-snap"
+"$BIN" snapshot base --json | grep -q '"ok":true.*"name":"base"'
+for f in doc.json index.html index.png p_1.png inspect.json snapshot.json; do
+    [ -f "out/snapshots/base/$f" ] || { echo "falta snapshot/$f"; exit 1; }
+done
+"$BIN" verify base --json | grep -q '"match":true.*"doc_changes":0.*"inspect_match":true'
+
+"$BIN" node update r_bar '{"fill":"#00ff00"}' --json >/dev/null
+if "$BIN" verify base --json > verify_bad.json; then
+    echo "verify debió fallar tras cambiar el doc"; exit 1
+fi
+grep -q '"match":false' verify_bad.json
+grep -q '"doc_changes":1' verify_bad.json
+"$BIN" diff out/snapshots/base/index.png out/verify/index.png --diff diff.png --json > diff_png.json
+python3 - <<'PY'
+import json, os
+d = json.load(open('diff_png.json'))
+assert d['kind'] == 'png' and d['has_diff'] is True and d['pixels'] > 0, d
+assert os.path.exists('diff.png') and os.path.getsize('diff.png') > 0
+print('ok: diff PNG detectó', d['pixels'], 'píxeles')
+PY
+"$BIN" diff doc.json doc.json --json | grep -q '"count":0'
+"$BIN" undo --json >/dev/null
+"$BIN" verify base --json | grep -q '"match":true'
+
+"$BIN" export --html exp --json | grep -q '"ok":true.*"html":"exp/index.html"'
+grep -q 'assets/logo.png' exp/index.html
+[ -f exp/assets/logo.png ] || { echo "export no copió assets"; exit 1; }
+echo "ok: snapshot/verify, diff y export"
+
+echo "== F3: MCP por stdio"
+cp -r "$ROOT/fixtures/demo" "$WORK/mcp"
+cd "$WORK/mcp"
+python3 - <<'PY'
+import json, os, subprocess
+bin_path = os.environ['BIN']
+msgs = [
+    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"it","version":"1"}}},
+    {"jsonrpc":"2.0","method":"notifications/initialized"},
+    {"jsonrpc":"2.0","id":2,"method":"tools/list"},
+    {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate","arguments":{}}},
+    {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_document","arguments":{}}},
+    {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"add_node","arguments":{"parent":"f_home","node":{"type":"rect","w":30,"h":30,"fill":"#ff0000"}}}},
+    {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"batch","arguments":{"ops":[{"op":"update","id":"f_home","patch":{"radius":8}},{"op":"update","id":"f_mobile","patch":{"radius":8}}]}}},
+    {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"update_node","arguments":{"id":"nope","patch":{"w":1}}}},
+    {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"undo","arguments":{}}},
+    {"jsonrpc":"2.0","id":9,"method":"bogus"},
+]
+inp = "\n".join(json.dumps(m) for m in msgs) + "\n"
+p = subprocess.run([bin_path, "mcp"], input=inp, text=True, capture_output=True, timeout=120)
+assert p.returncode == 0, p.stderr
+lines = [l for l in p.stdout.splitlines() if l.strip()]
+out = {}
+for l in lines:
+    m = json.loads(l)
+    if "id" in m:
+        out[m["id"]] = m
+assert out[1]["result"]["serverInfo"]["name"] == "lienzo", out[1]
+tools = [t["name"] for t in out[2]["result"]["tools"]]
+assert len(tools) == 18 and "get_document" in tools and "verify" in tools, tools
+v = out[3]["result"]
+assert v["isError"] is False and '"valid":true' in v["content"][0]["text"], v
+doc = json.loads(out[4]["result"]["content"][0]["text"])
+assert doc["pages"][0]["children"][0]["id"] == "f_home", doc["name"]
+add = out[5]["result"]["content"][0]["text"]
+assert out[5]["result"]["isError"] is False and '"id":"r_1"' in add, add
+bat = out[6]["result"]["content"][0]["text"]
+assert out[6]["result"]["isError"] is False and '"ops":2' in bat, bat
+bad = out[7]["result"]
+assert bad["isError"] is True and "nope" in bad["content"][0]["text"], bad
+undo = out[8]["result"]
+assert undo["isError"] is False and '"nodes":9' in undo["content"][0]["text"], undo
+assert out[9]["error"]["code"] == -32601, out[9]
+print('ok: MCP initialize/list/call/errores')
+PY
+
+echo "== F3: serve HTTP"
+cp -r "$ROOT/fixtures/demo" "$WORK/serve"
+cd "$WORK/serve"
+"$BIN" render --json >/dev/null
+PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+export PORT
+"$BIN" serve --port "$PORT" --json > serve.log 2>&1 &
+SERVER_PID=$!
+python3 - <<'PY'
+import json, os, socket, subprocess, time, urllib.request, urllib.error
+port = int(os.environ['PORT'])
+base = 'http://127.0.0.1:%d' % port
+
+def get(path):
+    r = urllib.request.urlopen(base + path, timeout=5)
+    return r.status, r.headers, r.read()
+
+ready = False
+for _ in range(50):
+    try:
+        get('/__state')
+        ready = True
+        break
+    except Exception:
+        time.sleep(0.1)
+assert ready, 'el servidor no respondió'
+
+st, h, body = get('/')
+html = body.decode()
+assert st == 200 and 'no-store' in (h.get('Cache-Control') or ''), h
+assert 'location.reload' in html and '/__state' in html, 'falta auto-recarga'
+assert '/assets/logo.png' in html
+
+st, h, body = get('/__state')
+assert st == 200 and 'application/json' in (h.get('Content-Type') or '')
+s1 = json.loads(body)
+assert isinstance(s1.get('rev'), str) and len(s1['rev']) == 16, s1
+
+st, h, body = get('/assets/logo.png')
+assert st == 200 and body[:4] == b'\x89PNG' and h.get('Content-Type') == 'image/png'
+st, h, body = get('/render/index.png')
+assert st == 200 and body[:4] == b'\x89PNG'
+
+# Cambiar el doc cambia la revisión que usa la auto-recarga.
+subprocess.run([os.environ['BIN'], 'token', 'set', 'color.accent', '#112233', '--json'],
+               check=True, capture_output=True)
+st, h, body = get('/__state')
+s2 = json.loads(body)
+assert s2['rev'] != s1['rev'], (s1, s2)
+
+try:
+    get('/no-existe')
+    raise AssertionError('404 esperado')
+except urllib.error.HTTPError as e:
+    assert e.code == 404, e.code
+
+def raw(path):
+    s = socket.create_connection(('127.0.0.1', port), timeout=5)
+    s.sendall(('GET %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n' % path).encode())
+    data = b''
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    s.close()
+    return data.split(b'\r\n', 1)[0]
+
+assert raw('/assets/../doc.json') == b'HTTP/1.1 403 Forbidden'
+assert raw('/assets/..%2fdoc.json') == b'HTTP/1.1 403 Forbidden'
+print('ok: serve, auto-recarga, assets, render y guard de rutas')
+PY
+kill "$SERVER_PID" 2>/dev/null || true
+wait "$SERVER_PID" 2>/dev/null || true
+SERVER_PID=""
 
 echo "ok: integración completa"

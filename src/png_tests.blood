@@ -1,0 +1,16 @@
+namespace lienzo.png_tests
+
+test "png encode and decode round trip rgba" {
+    let src = [255u8, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 10, 20, 30, 128]
+    let rgba = Vec.new<u8>()
+    for b in src { rgba.push(b) }
+    let png_bytes = lienzo.png.encode(2, 2, rgba.clone())
+    let p = lienzo.png.decode(png_bytes)?
+    assert p.w == 2 && p.h == 2
+    for i in 0..16 { assert p.rgba[i] == rgba[i] }
+}
+
+test "png decode rejects garbage" {
+    let caught = try { let _ = lienzo.png.decode([1, 2, 3, 4, 5, 6, 7, 8])?; false } catch { lienzo.png.PngError { .. } => true }
+    assert caught
+}

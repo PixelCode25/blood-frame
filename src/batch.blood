@@ -1,0 +1,127 @@
+namespace lienzo.batch
+
+/// Error from a batch operation, pointing at the offending op (1-based).
+pub struct BatchError { pub index: u64, pub op: str, pub message: str }
+
+/// Result of applying a batch.
+pub struct BatchOut { pub doc: lienzo.model.Doc, pub ops: u64 }
+
+priv fn prefix_for(kind: str) -> str {
+    if kind == "frame" { return "f" }
+    if kind == "group" { return "g" }
+    if kind == "text" { return "t" }
+    if kind == "image" { return "i" }
+    if kind == "rect" { return "r" }
+    "n"
+}
+
+priv fn op_label(op: str) -> str {
+    if op.is_empty() { "?" } else { op.clone() }
+}
+
+priv fn apply_op(d: lienzo.model.Doc, el: std.json.Cursor, index: u64) -> lienzo.model.Doc fails { BatchError } {
+    let label = "?"
+    try {
+        let op_name = ""
+        let parent = ""
+        let id = ""
+        let name = ""
+        let value = ""
+        let oc = el
+        while oc.next_field()? is .Some(f) {
+            if std.json.Field.key_eq(f, "op") { op_name = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "parent") { parent = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "id") { id = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "name") { name = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "value") { value = f.value.as_str()? }
+            else {
+                let v = f.value
+                v.skip_value()?
+            }
+        }
+        label = op_label(op_name)
+        if op_name == "add" {
+            if parent == "" { fail BatchError { index: index, op: label.clone(), message: "add necesita 'parent'" } }
+            let oc2 = el
+            while oc2.next_field()? is .Some(f) {
+                if std.json.Field.key_eq(f, "node") {
+                    let node = lienzo.model.node_from_cursor(f.value)?
+                    if node.id == "" { node.id = lienzo.model.next_id(d, prefix_for(node.kind)) }
+                    label = "add ${node.id}"
+                    return lienzo.model.add_node(d, parent, node)?
+                } else {
+                    let v = f.value
+                    v.skip_value()?
+                }
+            }
+            fail BatchError { index: index, op: label.clone(), message: "add necesita 'node'" }
+        } else if op_name == "update" {
+            if id == "" { fail BatchError { index: index, op: label.clone(), message: "update necesita 'id'" } }
+            label = "update $id"
+            let oc2 = el
+            while oc2.next_field()? is .Some(f) {
+                if std.json.Field.key_eq(f, "patch") {
+                    return lienzo.model.patch_node_cursor(d, id, f.value)?
+                } else {
+                    let v = f.value
+                    v.skip_value()?
+                }
+            }
+            fail BatchError { index: index, op: label.clone(), message: "update necesita 'patch'" }
+        } else if op_name == "remove" {
+            if id == "" { fail BatchError { index: index, op: label.clone(), message: "remove necesita 'id'" } }
+            label = "remove $id"
+            return lienzo.model.remove_node(d, id)?
+        } else if op_name == "token_set" {
+            label = "token_set"
+            if name == "" { fail BatchError { index: index, op: label.clone(), message: "token_set necesita 'name'" } }
+            return lienzo.model.set_token(d, name, value)?
+        } else if op_name == "token_remove" {
+            label = "token_remove"
+            if name == "" { fail BatchError { index: index, op: label.clone(), message: "token_remove necesita 'name'" } }
+            return lienzo.model.remove_token(d, name)?
+        } else {
+            fail BatchError { index: index, op: label.clone(), message: "operación desconocida '${op_name}' (usá add, update, remove, token_set o token_remove)" }
+        }
+    } catch {
+        BatchError { index, op, message } => fail BatchError { index: index, op: op, message: message },
+        std.json.Bad { .. } => fail BatchError { index: index, op: label.clone(), message: "la operación no es JSON válido" },
+        lienzo.model.Invalid { message } => fail BatchError { index: index, op: label.clone(), message: message },
+    }
+}
+
+/// Apply all ops from a JSON payload {"ops":[...]} to a copy of the document.
+/// If any op or final validation fails, returns BatchError and no doc is produced.
+pub fn apply_text(d: lienzo.model.Doc, text: str) -> BatchOut fails { BatchError, std.json.Bad } {
+    let bytes = std.bytes.of_str(text)
+    let c = std.json.Cursor.new(bytes)
+    let current = d.clone()
+    let ops_count: u64 = 0
+    let saw_ops = false
+    try {
+        let fc = c
+        while fc.next_field()? is .Some(f) {
+            if std.json.Field.key_eq(f, "ops") {
+                saw_ops = true
+                let ec = f.value
+                while ec.next_elem()? is .Some(el) {
+                    ops_count += 1
+                    current = apply_op(current, el, ops_count)?
+                }
+            } else {
+                let v = f.value
+                v.skip_value()?
+            }
+        }
+    } catch {
+        std.json.Bad { .. } => fail BatchError { index: ops_count, op: "batch", message: "el lote no es JSON válido" },
+        BatchError { index, op, message } => fail BatchError { index: index, op: op, message: message },
+    }
+    if !saw_ops { fail BatchError { index: 0, op: "batch", message: "falta la lista 'ops'" } }
+    try {
+        lienzo.model.validate(current)?
+    } catch {
+        lienzo.model.Invalid { message } => fail BatchError { index: ops_count, op: "validate", message: message },
+    }
+    BatchOut { doc: current, ops: ops_count }
+}

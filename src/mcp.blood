@@ -1,0 +1,346 @@
+namespace lienzo.mcp
+
+const VERSION: str = "0.1.0"
+
+priv fn jstr(s: str) -> str { std.json.encode(s) }
+
+struct ArgBag {
+    parent: str = ""
+    id: str = ""
+    name: str = ""
+    value: str = ""
+    node_raw: str = ""
+    patch_raw: str = ""
+    ops_raw: str = ""
+    has_ops: bool = false
+    file: str = ""
+    page: str = ""
+    viewport: str = ""
+    out: str = ""
+    diff: str = ""
+    tolerance: str = ""
+    dir: str = ""
+    a: str = ""
+    b: str = ""
+}
+
+priv fn parse_args(text: str) -> ArgBag fails { std.json.Bad, std.Malformed } {
+    let bag = ArgBag {}
+    if text.trim().is_empty() { return bag }
+    let bytes = std.bytes.of_str(text)
+    let c = std.json.Cursor.new(bytes)
+    while c.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "parent") { bag.parent = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "id") { bag.id = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "name") { bag.name = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "value") { bag.value = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "file") { bag.file = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "page") { bag.page = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "viewport") { bag.viewport = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "out") { bag.out = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "diff") { bag.diff = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "tolerance") { bag.tolerance = "${f.value.as_u64()?}" }
+        else if std.json.Field.key_eq(f, "dir") { bag.dir = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "a") { bag.a = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "b") { bag.b = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "node") { bag.node_raw = std.bytes.to_str(f.value.raw()?)? }
+        else if std.json.Field.key_eq(f, "patch") { bag.patch_raw = std.bytes.to_str(f.value.raw()?)? }
+        else if std.json.Field.key_eq(f, "ops") {
+            bag.has_ops = true
+            bag.ops_raw = std.bytes.to_str(f.value.raw()?)? 
+        } else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    bag
+}
+
+pub struct ToolOut { pub text: str, pub is_error: bool }
+
+priv fn tool_err(message: str) -> ToolOut {
+    ToolOut { text: message.clone(), is_error: true }
+}
+
+priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs } {
+    let exe = try {
+        std.sys.Process.self_path()?
+    } catch {
+        std.sys.IoError { .. } => return tool_err("no se pudo resolver el binario de lienzo"),
+    }
+    let cmd = std.sys.command(exe)
+    for a in args {
+        std.sys.arg(mut cmd, a.clone())
+    }
+    std.sys.timeout(mut cmd, 180_000_000_000)
+    let out = try {
+        std.sys.Process.run_status(cmd)?
+    } catch {
+        std.sys.IoError { .. } => return tool_err("no se pudo ejecutar lienzo"),
+    }
+    let code: u8 = match out.status {
+        .Code { code } => code,
+        _ => 1,
+    }
+    let ok = code == 0 && !out.timed_out
+    if ok {
+        let t = out.stdout.trim()
+        ToolOut { text: if t.is_empty() { "{\"ok\":true}".clone() } else { t.clone() }, is_error: false }
+    } else {
+        let o = out.stdout.trim()
+        let e = out.stderr.trim()
+        let msg = if !o.is_empty() { o.clone() } else if !e.is_empty() { e.clone() } else { "lienzo terminó con código $code" }
+        ToolOut { text: msg, is_error: true }
+    }
+}
+
+priv fn tool_get_document() -> ToolOut needs { std.sys.Fs } {
+    try {
+        let text = std.sys.Fs.read_text("doc.json")?
+        ToolOut { text: text, is_error: false }
+    } catch {
+        std.sys.IoError { .. } => tool_err("no se pudo leer doc.json"),
+        std.Malformed { .. } => tool_err("doc.json no está en UTF-8 válido"),
+    }
+}
+
+priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, std.sys.Process } {
+    if name == "get_document" { return tool_get_document() }
+    let bag = try {
+        parse_args(args_raw)?
+    } catch {
+        _ => return tool_err("argumentos inválidos (tiene que ser un objeto JSON)"),
+    }
+    if name == "validate" { return run_cli(["doc", "validate", "--json"]) }
+    if name == "add_node" {
+        if bag.parent.is_empty() || bag.node_raw.is_empty() { return tool_err("add_node necesita 'parent' y 'node'") }
+        return run_cli(["node", "add", bag.parent, bag.node_raw, "--json"])
+    }
+    if name == "update_node" {
+        if bag.id.is_empty() || bag.patch_raw.is_empty() { return tool_err("update_node necesita 'id' y 'patch'") }
+        return run_cli(["node", "update", bag.id, bag.patch_raw, "--json"])
+    }
+    if name == "remove_node" {
+        if bag.id.is_empty() { return tool_err("remove_node necesita 'id'") }
+        return run_cli(["node", "remove", bag.id, "--json"])
+    }
+    if name == "token_set" {
+        if bag.name.is_empty() || bag.value.is_empty() { return tool_err("token_set necesita 'name' y 'value'") }
+        return run_cli(["token", "set", bag.name, bag.value, "--json"])
+    }
+    if name == "token_remove" {
+        if bag.name.is_empty() { return tool_err("token_remove necesita 'name'") }
+        return run_cli(["token", "remove", bag.name, "--json"])
+    }
+    if name == "list_tokens" { return run_cli(["token", "list", "--json"]) }
+    if name == "batch" {
+        if !bag.file.is_empty() {
+            return run_cli(["batch", bag.file, "--json"])
+        }
+        if !bag.has_ops { return tool_err("batch necesita 'ops' (array) o 'file'") }
+        let payload = "{\"ops\":${bag.ops_raw}}"
+        std.sys.Fs.make_dir_all(".lienzo/tmp") ?? return tool_err("no se pudo crear .lienzo/tmp")
+        std.sys.write_text(".lienzo/tmp/batch.json", payload) ?? return tool_err("no se pudo escribir el lote temporal")
+        let res = run_cli(["batch", ".lienzo/tmp/batch.json", "--json"])
+        try { std.sys.Fs.remove(".lienzo/tmp/batch.json")? } catch { std.sys.IoError { .. } => () }
+        return res
+    }
+    if name == "undo" { return run_cli(["undo", "--json"]) }
+    if name == "redo" { return run_cli(["redo", "--json"]) }
+    if name == "render" {
+        let a: Vec<str> = ["render", "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        if !bag.viewport.is_empty() { a.push("--viewport".clone()); a.push(bag.viewport.clone()) }
+        if !bag.out.is_empty() { a.push("--out".clone()); a.push(bag.out.clone()) }
+        return run_cli(a)
+    }
+    if name == "inspect" {
+        let a: Vec<str> = ["inspect", "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        if !bag.viewport.is_empty() { a.push("--viewport".clone()); a.push(bag.viewport.clone()) }
+        if !bag.out.is_empty() { a.push("--out".clone()); a.push(bag.out.clone()) }
+        return run_cli(a)
+    }
+    if name == "diff" {
+        if bag.a.is_empty() || bag.b.is_empty() { return tool_err("diff necesita 'a' y 'b'") }
+        let a: Vec<str> = ["diff", bag.a, bag.b, "--json"]
+        if !bag.diff.is_empty() { a.push("--diff".clone()); a.push(bag.diff.clone()) }
+        return run_cli(a)
+    }
+    if name == "lint" { return run_cli(["lint", "--json"]) }
+    if name == "snapshot" {
+        if bag.name.is_empty() { return tool_err("snapshot necesita 'name'") }
+        let a: Vec<str> = ["snapshot", bag.name, "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        if !bag.viewport.is_empty() { a.push("--viewport".clone()); a.push(bag.viewport.clone()) }
+        return run_cli(a)
+    }
+    if name == "verify" {
+        if bag.name.is_empty() { return tool_err("verify necesita 'name'") }
+        let a: Vec<str> = ["verify", bag.name, "--json"]
+        if !bag.tolerance.is_empty() { a.push("--tolerance".clone()); a.push(bag.tolerance.clone()) }
+        return run_cli(a)
+    }
+    if name == "export_html" {
+        if bag.dir.is_empty() { return tool_err("export_html necesita 'dir'") }
+        let a: Vec<str> = ["export", "--html", bag.dir, "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        return run_cli(a)
+    }
+    tool_err("herramienta desconocida '$name'")
+}
+
+priv fn tools_json() -> str {
+    """
+[
+  {"name":"get_document","description":"Devuelve doc.json completo.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"validate","description":"Valida doc.json.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"add_node","description":"Agrega un nodo hijo a un padre.","inputSchema":{"type":"object","properties":{"parent":{"type":"string"},"node":{"type":"object"}},"required":["parent","node"]}},
+  {"name":"update_node","description":"Aplica un parche JSON a un nodo.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"patch":{"type":"object"}},"required":["id","patch"]}},
+  {"name":"remove_node","description":"Elimina un nodo y su subárbol.","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},
+  {"name":"token_set","description":"Crea o actualiza un token de diseño.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}},
+  {"name":"token_remove","description":"Elimina un token.","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}},
+  {"name":"list_tokens","description":"Lista los tokens ordenados por nombre.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"batch","description":"Aplica un lote transaccional de operaciones (ops o file).","inputSchema":{"type":"object","properties":{"ops":{"type":"array"},"file":{"type":"string"}}}},
+  {"name":"undo","description":"Deshace el último cambio.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"redo","description":"Rehace el último cambio deshecho.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"render","description":"Compila y captura screenshots.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
+  {"name":"inspect","description":"Inspecciona cajas y alertas de layout.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
+  {"name":"diff","description":"Diff semántico de documentos o de píxeles PNG.","inputSchema":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"diff":{"type":"string"}},"required":["a","b"]}},
+  {"name":"lint","description":"Lint estático: contraste WCAG, imágenes faltantes y textos vacíos.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"snapshot","description":"Guarda un snapshot de referencia (doc, inspect y PNGs).","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string"},"viewport":{"type":"string"}},"required":["name"]}},
+  {"name":"verify","description":"Compara el estado actual contra un snapshot.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"tolerance":{"type":"integer"}},"required":["name"]}},
+  {"name":"export_html","description":"Exporta HTML estático y assets a un directorio.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}}
+]
+"""
+}
+
+priv fn tool_result(id_json: str, out: ToolOut) -> str {
+    let err_field = if out.is_error { "true" } else { "false" }
+    "{\"jsonrpc\":\"2.0\",\"id\":${id_json},\"result\":{\"content\":[{\"type\":\"text\",\"text\":${jstr(out.text)}}],\"isError\":${err_field}}}\n"
+}
+
+priv fn rpc_result(id_json: str, result_json: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"id\":${id_json},\"result\":${result_json}}\n"
+}
+
+priv fn rpc_error(id_json: str, code: i64, message: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"id\":${id_json},\"error\":{\"code\":${code},\"message\":${jstr(message)}}}\n"
+}
+
+priv fn handle_line(line: str) -> Option<str> needs { std.sys.Fs, std.sys.Process } {
+    let trimmed = line.trim()
+    if trimmed.is_empty() { return .None }
+    let id_json = "null"
+    let has_id = false
+    let method = ""
+    let params_raw = ""
+    let parse_ok = try {
+        let bytes = std.bytes.of_str(trimmed)
+        let c = std.json.Cursor.new(bytes)
+        while c.next_field()? is .Some(f) {
+            if std.json.Field.key_eq(f, "id") {
+                id_json = std.bytes.to_str(f.value.raw()?)?
+                has_id = true
+            } else if std.json.Field.key_eq(f, "method") {
+                method = f.value.as_str()?
+            } else if std.json.Field.key_eq(f, "params") {
+                params_raw = std.bytes.to_str(f.value.raw()?)?
+            } else {
+                let v = f.value
+                v.skip_value()?
+            }
+        }
+        true
+    } catch {
+        std.json.Bad { .. } => false,
+        std.Malformed { .. } => false,
+    }
+    if !parse_ok {
+        return .Some(rpc_error("null", -32700, "JSON inválido"))
+    }
+    if method.is_empty() {
+        if has_id { return .Some(rpc_error(id_json, -32600, "falta 'method'")) }
+        return .None
+    }
+    if method.starts_with("notifications/") {
+        return .None
+    }
+    if !has_id {
+        return .None
+    }
+    if method == "initialize" {
+        let proto = "2024-11-05"
+        try {
+            let pc = std.json.Cursor.new(std.bytes.of_str(params_raw))
+            if pc.opt_str("protocolVersion")? is .Some(v) {
+                if !v.is_empty() { proto = v.clone() }
+            }
+        } catch {
+            _ => (),
+        }
+        let result = "{\"protocolVersion\":${jstr(proto)},\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"lienzo\",\"version\":${jstr(VERSION)}}}"
+        return .Some(rpc_result(id_json, result))
+    }
+    if method == "ping" {
+        return .Some(rpc_result(id_json, "{}"))
+    }
+    if method == "tools/list" {
+        let raw = tools_json()
+        let flat = ""
+        for part in raw.split("\n") {
+            flat.push(part)
+        }
+        return .Some(rpc_result(id_json, "{\"tools\":$flat}"))
+    }
+    if method == "tools/call" {
+        let tool_name = ""
+        let arguments_raw = ""
+        let ok = try {
+            let pc = std.json.Cursor.new(std.bytes.of_str(params_raw))
+            while pc.next_field()? is .Some(f) {
+                if std.json.Field.key_eq(f, "name") { tool_name = f.value.as_str()? }
+                else if std.json.Field.key_eq(f, "arguments") { arguments_raw = std.bytes.to_str(f.value.raw()?)? }
+                else {
+                    let v = f.value
+                    v.skip_value()?
+                }
+            }
+            true
+        } catch {
+            _ => false,
+        }
+        if !ok || tool_name.is_empty() {
+            return .Some(rpc_error(id_json, -32602, "params inválidos para tools/call"))
+        }
+        let out = dispatch_tool(tool_name, arguments_raw)
+        return .Some(tool_result(id_json, out))
+    }
+    .Some(rpc_error(id_json, -32601, "método desconocido: $method"))
+}
+
+/// Run the MCP server over stdin/stdout, one JSON-RPC message per line.
+pub fn run() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Process } {
+    let reader = std.io.StdinLineReader.new(std.io.Options.default())
+    while true {
+        let line = try {
+            reader.next_line()?
+        } catch {
+            std.sys.IoError { .. } => return 0,
+            std.Malformed { .. } => return 0,
+            std.io.TooLong { .. } => return 0,
+        }
+        match line {
+            .Some(text) => {
+                match handle_line(text) {
+                    .Some(resp) => {
+                        try { std.sys.Stdio.write_out(resp)? } catch { std.sys.IoError { .. } => return 0 }
+                    },
+                    .None => (),
+                }
+            },
+            .None => return 0,
+        }
+    }
+    0
+}

@@ -78,3 +78,20 @@ test "handles utf8 names and tokens" {
 test "html escapes attributes keeping utf8" {
     assert lienzo.html.escape_attr("a<b> & \"ñ\"") == "a&lt;b&gt; &amp; &quot;ñ&quot;"
 }
+
+test "sets and removes tokens" {
+    let d = lienzo.model.blank("Tokens")
+    let d2 = lienzo.model.set_token(d, "color.accent", "#ff3366")?
+    assert d2.tokens.len() == 4
+    let d3 = lienzo.model.set_token(d2, "color.accent", "#00aa88")?
+    assert d3.tokens.len() == 4
+    let d4 = lienzo.model.remove_token(d3, "color.accent")?
+    assert d4.tokens.len() == 3
+}
+
+test "rejects bad token names and values" {
+    let d = lienzo.model.blank("Tokens")
+    assert (try { lienzo.model.set_token(d, "bad name", "#fff")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
+    assert (try { lienzo.model.set_token(d, "ok", "a;b")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
+    assert (try { lienzo.model.remove_token(d, "nope")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
+}

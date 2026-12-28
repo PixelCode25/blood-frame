@@ -1,0 +1,93 @@
+namespace lienzo.history
+
+const UNDO_DIR: str = ".lienzo/history/undo"
+const REDO_DIR: str = ".lienzo/history/redo"
+
+priv fn pad6(n: u64) -> str {
+    let s = "${n}"
+    while s.len() < 6 { s = "0$s" }
+    s
+}
+
+priv fn parse_index(name: str) -> u64 {
+    let end = 0
+    while end < name.len() && name.byte(end) >= 48 && name.byte(end) <= 57 { end += 1 }
+    if end == 0 { return 0 }
+    let v: u64 = 0
+    for i in 0..end {
+        v = v * 10 + (name.byte(i) - 48).to_u64()
+    }
+    v
+}
+
+priv fn max_index(dir: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(dir)? { return 0 }
+    let entries = std.sys.Fs.list(dir)?
+    let mx: u64 = 0
+    for e in entries {
+        let idx = parse_index(e.name)
+        if idx > mx { mx = idx }
+    }
+    mx
+}
+
+priv fn clear_dir(dir: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(dir)? { std.sys.Fs.remove_tree(dir)? }
+    std.sys.Fs.make_dir_all(dir)?
+}
+
+priv fn push_to(dir: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir)?
+    let next = max_index(dir)? + 1
+    let path = "${dir}/${pad6(next)}.json"
+    std.sys.write_text(path, text)?
+}
+
+priv fn pop_from(dir: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let mx = max_index(dir)?
+    if mx == 0 { return .None }
+    let path = "${dir}/${pad6(mx)}.json"
+    if !std.sys.Fs.exists(path)? { return .None }
+    let text = std.sys.Fs.read_text(path)?
+    std.sys.Fs.remove(path)?
+    .Some(text)
+}
+
+/// Record the previous document text before a mutation and clear the redo stack.
+pub fn push_undo(prev_text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(UNDO_DIR)?
+    push_to(UNDO_DIR, prev_text)?
+    clear_dir(REDO_DIR)?
+}
+
+/// Undo: return the previous document text (and push current onto redo), or None.
+pub fn undo(current_text: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    match pop_from(UNDO_DIR)? {
+        .Some(prev) => {
+            push_to(REDO_DIR, current_text)?
+            .Some(prev)
+        },
+        .None => .None,
+    }
+}
+
+/// Redo: return the next document text (and push current onto undo), or None.
+pub fn redo(current_text: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    match pop_from(REDO_DIR)? {
+        .Some(next) => {
+            push_to(UNDO_DIR, current_text)?
+            .Some(next)
+        },
+        .None => .None,
+    }
+}
+
+/// How many undo steps are available.
+pub fn undo_depth() -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    max_index(UNDO_DIR)?
+}
+
+/// How many redo steps are available.
+pub fn redo_depth() -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    max_index(REDO_DIR)?
+}

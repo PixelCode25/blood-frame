@@ -8,7 +8,7 @@ Proyecto independiente del resto (no forma parte de «Trabajo Terrenos» ni de Q
 
 ## Estado
 
-**F1 (documento + render + inspect) implementado** en Blood 0.0.25; F0 validó Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json`, esquema v1 documentado en `docs/ARQUITECTURA.md`, fixture `fixtures/demo/` y tests. Sin MCP, visor ni remoto en git todavía.
+**F0, F1, F2 y F3 (núcleo: MCP + visor + export) implementados** en Blood 0.0.25; render con Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json` y errores uniformes, esquema v1 documentado en `docs/ARQUITECTURA.md`, edición de tokens, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (docs y PNG), `snapshot`/`verify`, `export --html`, servidor **MCP por stdio** (18 herramientas) y visor local `serve` con auto-recarga. Fixture `fixtures/demo/`, 17 tests unitarios y prueba de integración completa. Binario de la CLI ≈ 1,35 MB; `serve` ocioso ≈ 3 MB de RSS. Sin remoto en git todavía. Pendientes menores de F3: `observe` y `render` por nodo/región/escala.
 
 ## Uso rápido
 
@@ -19,11 +19,17 @@ blood build -o lienzo                       # compila la CLI
 ./lienzo doc validate --json
 ./lienzo render --json                      # out/render/index.html + PNGs
 ./lienzo inspect --json                     # out/inspect.json con cajas y alertas
-blood test                                  # tests unitarios
-bash tests/integration.sh                   # integración con fixtures/demo
+./lienzo lint --json                        # contraste, texto vacío, imagen faltante
+./lienzo snapshot base --json               # out/snapshots/base/...
+./lienzo verify base --json                 # compara doc + inspect + PNG
+./lienzo export --html dist --json          # index.html + assets/ autocontenido
+./lienzo serve --port 4173                  # visor con auto-recarga
+./lienzo mcp                                # servidor MCP por stdio
+blood test                                  # tests unitarios (17)
+bash tests/integration.sh                   # integración F1 + F2 + F3
 ```
 
-El documento (`doc.json`), el esquema v1, los comandos y el formato de `inspect.json` están descritos en `docs/ARQUITECTURA.md`.
+El documento (`doc.json`), el esquema v1, los comandos, los formatos de `inspect.json`, `batch`, `lint`, `diff`, `snapshot`/`verify`, MCP y `serve` están descritos en `docs/ARQUITECTURA.md`.
 
 ## Documentos
 
@@ -32,6 +38,6 @@ El documento (`doc.json`), el esquema v1, los comandos y el formato de `inspect.
 | `AGENTS.md` | Reglas para agentes que trabajen en este repo (leer antes de tocar nada). |
 | `CONTEXTO.md` | Documento maestro: origen, requisitos, decisiones, estado, pendientes y registro de novedades. |
 | `docs/INVESTIGACION-BLOOD.md` | Lo investigado sobre Blood y Blood Browser (con fuentes y límites). |
-| `docs/ARQUITECTURA.md` | Esquema v1 implementado, módulos, comandos, formatos de `render` e `inspect` y decisiones técnicas. |
-| `docs/PLAN.md` | Fases, criterios de aceptación, riesgos y lista del spike inicial. |
+| `docs/ARQUITECTURA.md` | Esquema v1 implementado, módulos, comandos F1/F2/F3, formatos y decisiones técnicas. |
+| `docs/PLAN.md` | Fases, criterios de aceptación, riesgos y estado del plan. |
 | `docs/notas/F0-spike.md` | Resultado del spike F0: versiones instaladas, mediciones de tiempo/RAM/peso y fidelidad contra Brave. |

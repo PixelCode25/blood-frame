@@ -1,0 +1,181 @@
+namespace lienzo.diff
+
+pub struct DiffOut { pub changes_json: str, pub count: u64 }
+
+priv struct NEntry { id: str, kind: str, parent: str, node: lienzo.model.Node }
+
+priv fn jstr(s: str) -> str {
+    std.json.encode(s)
+}
+
+priv fn layout_changed(a: lienzo.model.Layout, b: lienzo.model.Layout) -> bool {
+    a.mode != b.mode || a.dir != b.dir || a.gap != b.gap || a.pad != b.pad || a.align != b.align || a.justify != b.justify || a.wrap != b.wrap
+}
+
+priv fn collect_nodes(xs: Vec<lienzo.model.Node>, parent: str, mut out: Vec<NEntry>) {
+    for n in xs {
+        out.push(NEntry { id: n.id.clone(), kind: n.kind.clone(), parent: parent.clone(), node: n.clone() })
+        collect_nodes(n.children.clone(), n.id.clone(), mut out)
+    }
+}
+
+priv fn flatten(d: lienzo.model.Doc) -> Vec<NEntry> {
+    let out = Vec.new<NEntry>()
+    for p in d.pages {
+        collect_nodes(p.children.clone(), p.id.clone(), mut out)
+    }
+    out
+}
+
+priv fn index_of(xs: Vec<NEntry>, id: str) -> Option<u64> {
+    for i in 0..xs.len() {
+        if xs[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+priv fn changed_fields(a: NEntry, b: NEntry, mut fields: Vec<str>) {
+    let na = a.node
+    let nb = b.node
+    if a.kind != b.kind { fields.push("type".clone()) }
+    if a.parent != b.parent { fields.push("parent".clone()) }
+    if na.name != nb.name { fields.push("name".clone()) }
+    if na.w != nb.w { fields.push("w".clone()) }
+    if na.h != nb.h { fields.push("h".clone()) }
+    if na.fill != nb.fill { fields.push("fill".clone()) }
+    if na.radius != nb.radius { fields.push("radius".clone()) }
+    if na.grow != nb.grow { fields.push("grow".clone()) }
+    if layout_changed(na.layout, nb.layout) { fields.push("layout".clone()) }
+    if na.text != nb.text { fields.push("text".clone()) }
+    if na.font != nb.font { fields.push("font".clone()) }
+    if na.size != nb.size { fields.push("size".clone()) }
+    if na.weight != nb.weight { fields.push("weight".clone()) }
+    if na.color != nb.color { fields.push("color".clone()) }
+    if na.line_height != nb.line_height { fields.push("line_height".clone()) }
+    if na.align != nb.align { fields.push("align".clone()) }
+    if na.src != nb.src { fields.push("src".clone()) }
+    if na.fit != nb.fit { fields.push("fit".clone()) }
+}
+
+priv fn token_value(d: lienzo.model.Doc, name: str) -> str {
+    for t in d.tokens {
+        if t.name == name { return t.value.clone() }
+    }
+    ""
+}
+
+priv fn has_token(d: lienzo.model.Doc, name: str) -> bool {
+    for t in d.tokens {
+        if t.name == name { return true }
+    }
+    false
+}
+
+priv fn page_name(d: lienzo.model.Doc, id: str) -> str {
+    for p in d.pages {
+        if p.id == id { return p.name.clone() }
+    }
+    ""
+}
+
+priv fn has_page(d: lienzo.model.Doc, id: str) -> bool {
+    for p in d.pages {
+        if p.id == id { return true }
+    }
+    false
+}
+
+/// Semantic diff between two documents as a JSON array of changes.
+pub fn doc_diff(a: lienzo.model.Doc, b: lienzo.model.Doc) -> DiffOut {
+    let items = Vec.new<str>()
+    if a.name != b.name {
+        let s = "{\"kind\":\"name\",\"from\":${jstr(a.name)},\"to\":${jstr(b.name)}}"
+        items.push(s)
+    }
+    let names = Vec.new<str>()
+    for t in a.tokens { names.push(t.name.clone()) }
+    for t in b.tokens {
+        let seen = false
+        for n in names { if n == t.name { seen = true } }
+        if !seen { names.push(t.name.clone()) }
+    }
+    names.sort_by { x, y => x.cmp(y) }
+    for name in names {
+        let ina = has_token(a, name)
+        let inb = has_token(b, name)
+        if ina && !inb {
+            items.push("{\"kind\":\"token_removed\",\"name\":${jstr(name)},\"value\":${jstr(token_value(a, name))}}")
+        } else if !ina && inb {
+            items.push("{\"kind\":\"token_added\",\"name\":${jstr(name)},\"value\":${jstr(token_value(b, name))}}")
+        } else if ina && inb {
+            let va = token_value(a, name)
+            let vb = token_value(b, name)
+            if va != vb {
+                items.push("{\"kind\":\"token_changed\",\"name\":${jstr(name)},\"from\":${jstr(va)},\"to\":${jstr(vb)}}")
+            }
+        }
+    }
+    for p in a.pages.clone() {
+        if !has_page(b, p.id) {
+            let pid = p.id.clone()
+            items.push("{\"kind\":\"page_removed\",\"id\":${jstr(pid)},\"name\":${jstr(p.name)}}")
+        } else {
+            let nb = page_name(b, p.id)
+            if p.name != nb {
+                let pid = p.id.clone()
+                items.push("{\"kind\":\"page_renamed\",\"id\":${jstr(pid)},\"from\":${jstr(p.name)},\"to\":${jstr(nb)}}")
+            }
+        }
+    }
+    for p in b.pages.clone() {
+        if !has_page(a, p.id) {
+            let pid = p.id.clone()
+            items.push("{\"kind\":\"page_added\",\"id\":${jstr(pid)},\"name\":${jstr(p.name)}}")
+        }
+    }
+    let ea = flatten(a)
+    let eb = flatten(b)
+    for x in ea.clone() {
+        if index_of(eb.clone(), x.id) is .None {
+            let xid = x.id.clone()
+            let xk = x.kind.clone()
+            items.push("{\"kind\":\"node_removed\",\"id\":${jstr(xid)},\"type\":${jstr(xk)}}")
+        }
+    }
+    for y in eb.clone() {
+        if index_of(ea.clone(), y.id) is .None {
+            let yid = y.id.clone()
+            let yk = y.kind.clone()
+            let yp = y.parent.clone()
+            items.push("{\"kind\":\"node_added\",\"id\":${jstr(yid)},\"type\":${jstr(yk)},\"parent\":${jstr(yp)}}")
+        }
+    }
+    for x in ea.clone() {
+        match index_of(eb.clone(), x.id) {
+            .Some(i) => {
+                let y = eb[i]
+                let fields = Vec.new<str>()
+                changed_fields(x, y, mut fields)
+                if !fields.is_empty() {
+                    let xid = x.id.clone()
+                    let xk = y.kind.clone()
+                    let arr = "["
+                    for fi in 0..fields.len() {
+                        if fi > 0 { arr.push(",") }
+                        arr.push(jstr(fields[fi]))
+                    }
+                    arr.push("]")
+                    items.push("{\"kind\":\"node_changed\",\"id\":${jstr(xid)},\"type\":${jstr(xk)},\"fields\":$arr}")
+                }
+            },
+            .None => (),
+        }
+    }
+    let out = "["
+    for i in 0..items.len() {
+        if i > 0 { out.push(",") }
+        out.push(items[i])
+    }
+    out.push("]")
+    DiffOut { changes_json: out, count: items.len() }
+}
