@@ -40,7 +40,7 @@ Un editor de diseño **headless** (sin ventana ni app de escritorio, sin navegad
 - Núcleo del editor en Blood; renderizado compilando el documento a HTML/CSS y pasándolo por **Blood Browser** (MIT, escrito en Blood) como subproceso o embebiendo sus paquetes de `raster`/`fonts`/`layout`/`paint`.
 - Documento en JSON (`.lienzo` o similar) con IDs estables; assets en carpeta aparte.
 - CLI `lienzo <comando> --json` + servidor **MCP por stdio**.
-- Visor local liviano (servidor HTTP + SSE de auto-recore) y export a PNG/SVG/PDF/HTML.
+- Visor local liviano (servidor HTTP + SSE de auto-recarga) y export a PNG/SVG/PDF/HTML.
 
 ## Estado actual (2026-12-28)
 
@@ -57,7 +57,7 @@ Un editor de diseño **headless** (sin ventana ni app de escritorio, sin navegad
 - Nivel de fidelidad CSS aceptable (Blood Browser avisa que «muchas páginas todavía difieren de Chrome»). Hay que medirlo en el spike F0.
 - Formato y extensión del documento; versión inicial del esquema.
 - Alcance inicial: ¿solo diseño web (HTML/CSS) o también carteles/presentaciones/otros?
-- Visor: servidor local con auto-recore vs. export estático vs. los dos.
+- Visor: servidor local con auto-recarga vs. export estático vs. los dos.
 - ¿Instalar Blood y Blood Browser? Requiere permiso del usuario (no se instaló nada).
 - ¿Este repo tendrá remoto en GitHub? El usuario no lo pidió.
 

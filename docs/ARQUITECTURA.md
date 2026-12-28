@@ -87,7 +87,7 @@ Salida: JSON con lista de nodos + resumen (páginas, frames, nodos, alertas). Op
 
 ### 8. Visor para el usuario
 
-- `lienzo serve` levanta un servidor local mínimo (en Blood, `http`) que sirve `out/render/index.html` + los PNG generados, con **auto-recore por SSE** (o polling simple) cuando cambia el documento.
+- `lienzo serve` levanta un servidor local mínimo (en Blood, `http`) que sirve `out/render/index.html` + los PNG generados, con **auto-recarga por SSE** (o polling simple) cuando cambia el documento.
 - También `lienzo export --html` deja una carpeta estática para abrir o compartir sin servidor.
 - No requiere instalar nada visible: el usuario lo abre en su navegador.
 
