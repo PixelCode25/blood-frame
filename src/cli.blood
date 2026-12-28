@@ -45,10 +45,13 @@ uso:
   lienzo snapshot <nombre> [--page ID] [--viewport WxH]
   lienzo verify <nombre> [--tolerance N]
   lienzo export --html|--pdf|--svg|--film <dir> [--page ID] [--duration N]
+  lienzo export --video <archivo.mp4> [--page ID] [--duration N] [--fps N] [--quality Q]
   lienzo mcp
   lienzo serve [--port N]
 
 --json devuelve resultados en JSON.
+Para reutilizar un `blood-browser serve` ya corriendo en comandos encadenados:
+  LIENZO_RENDERER=http://127.0.0.1:9333 lienzo observe --json
 "
 }
 
@@ -311,6 +314,9 @@ priv fn prefix_for(kind: str) -> str {
     if kind == "text" { return "t" }
     if kind == "image" { return "i" }
     if kind == "rect" { return "r" }
+    if kind == "ellipse" { return "e" }
+    if kind == "icon" { return "ic" }
+    if kind == "path" { return "p" }
     "n"
 }
 
@@ -424,11 +430,11 @@ priv fn cmd_node_remove(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.F
 // ---------- render / inspect ----------
 
 priv fn page_width(p: lienzo.model.Page, fallback: u64) -> u64 {
-    let w: u64 = 0
+    let w: f64 = 0.0
     for ch in p.children {
         if ch.w > w { w = ch.w }
     }
-    if w == 0 { fallback } else { w }
+    if w == 0.0 { fallback } else { lienzo.model.ceil_f64(w) }
 }
 
 priv fn count_occurrences(text: str, needle: str) -> u64 {
@@ -437,7 +443,7 @@ priv fn count_occurrences(text: str, needle: str) -> u64 {
     parts.len() - 1
 }
 
-priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env, std.sys.Net} {
     try {
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
@@ -559,7 +565,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
     }
 }
 
-priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env, std.sys.Net} {
     try {
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
@@ -633,7 +639,7 @@ priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, s
     }
 }
 
-priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env, std.sys.Net} {
     try {
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
@@ -975,21 +981,49 @@ priv fn copy_dir(src: str, dst: str) needs { std.sys.Fs } fails { std.sys.IoErro
     }
 }
 
-priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+priv fn parent_dir(path: str) -> str {
+    let last: Option<u64> = .None
+    for i in 0..path.len() {
+        if path.byte(i) == 47 { last = .Some(i) }
+    }
+    match last {
+        .Some(i) => if i == 0 { "/".clone() } else { path[0..i].clone() },
+        .None => "".clone(),
+    }
+}
+
+priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env, std.sys.Net} {
     try {
         let rest = strip_json_flag(args)
         let target = ""
         let dir = ""
         let page = ""
         let duration: u64 = 2
+        let fps: u64 = 30
+        let quality = "standard"
         let i: u64 = 1
         while i < rest.len() {
             let a = rest[i]
-            if a == "--html" || a == "--pdf" || a == "--svg" || a == "--film" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "$a necesita un directorio" } }
-                if !target.is_empty() { fail CliError { kind: "usage", message: "elegí un solo destino (--html, --pdf, --svg o --film)" } }
+            if a == "--html" || a == "--pdf" || a == "--svg" || a == "--film" || a == "--video" {
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "$a necesita un archivo o directorio" } }
+                if !target.is_empty() { fail CliError { kind: "usage", message: "elegí un solo destino (--html, --pdf, --svg, --film o --video)" } }
                 target = a[2..].clone()
                 dir = rest[i + 1].clone()
+                i += 2
+            } else if a == "--fps" {
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--fps necesita un número (1..120)" } }
+                let raw = rest[i + 1]
+                if !valid_uint(raw) { fail CliError { kind: "usage", message: "fps inválido '$raw'" } }
+                fps = parse_dim(raw)
+                if fps < 1 || fps > 120 { fail CliError { kind: "usage", message: "fps fuera de rango (1..120)" } }
+                i += 2
+            } else if a == "--quality" {
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--quality necesita un valor" } }
+                let q = rest[i + 1]
+                if !(q == "draft" || q == "looks" || q == "standard" || q == "high" || q == "delivery") {
+                    fail CliError { kind: "usage", message: "calidad inválida '$q' (draft, looks, standard, high, delivery)" }
+                }
+                quality = q.clone()
                 i += 2
             } else if a == "--page" {
                 if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page necesita un id" } }
@@ -1008,13 +1042,13 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
             }
         }
         if target.is_empty() {
-            fail CliError { kind: "usage", message: "uso: lienzo export --html|--pdf|--svg|--film <dir> [--page ID] [--duration N]" }
+            fail CliError { kind: "usage", message: "uso: lienzo export --html|--pdf|--svg|--film <dir> | --video <archivo.mp4> [--page ID] [--duration N] [--fps N] [--quality Q]" }
         }
         let d = read_doc()?
         if !page.is_empty() && !lienzo.model.has_page(d, page) {
             fail CliError { kind: "not_found", message: "no existe la página '${page}'" }
         }
-        std.sys.Fs.make_dir_all(dir)?
+        if target != "video" { std.sys.Fs.make_dir_all(dir)? }
         let assets_dst = std.path.join(dir, "assets")
         if target == "html" {
             let html = lienzo.html.compile_with_prefix(d, page, "assets/")
@@ -1040,7 +1074,7 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
         let url = "file://${tmp_path}"
         let def_w = lienzo.model.default_viewport_w(d)
         let files = Vec.new<str>()
-        if target == "film" {
+        if target == "film" || target == "video" {
             let probe = lienzo.html.compile_with_prefix(d.clone(), page, "../../assets/")
             std.sys.write_text(tmp_path, probe)?
             let ev = lienzo.backend.eval_json(url, lienzo.backend.svg_script(), def_w, 900)
@@ -1051,21 +1085,69 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
             if fw == 0 || fh == 0 {
                 fail CliError { kind: "export", message: "no se pudo medir la página para el film" }
             }
-            let film_html = lienzo.html.compile_film(d.clone(), page, fw, fh, duration, "assets/")
-            let html_path = std.path.join(dir, "index.html")
-            std.sys.write_text(html_path, film_html)?
+            let need = lienzo.model.ceil_f64(lienzo.model.animations_end(d.clone()))
+            let eff_duration = if need > duration { need } else { duration }
+            if target == "film" {
+                let film_html = lienzo.html.compile_film(d.clone(), page, fw, fh, eff_duration, "assets/")
+                let html_path = std.path.join(dir, "index.html")
+                std.sys.write_text(html_path, film_html)?
+                let assets_src = "assets"
+                if std.sys.Fs.exists(assets_src)? {
+                    copy_dir(assets_src, assets_dst)?
+                } else {
+                    std.sys.Fs.make_dir_all(assets_dst)?
+                }
+                files.push(html_path.clone())
+                try { std.sys.Fs.remove(tmp_path)? } catch { std.sys.IoError { .. } => () }
+                if json_mode {
+                    say("{\"ok\":true,\"command\":\"export\",\"target\":\"film\",\"dir\":${jstr(dir)},\"html\":${jstr(html_path)},\"assets\":${jstr(assets_dst)},\"page\":${jstr(page)},\"duration\":$eff_duration,\"files\":[${jstr(html_path)}]}\n")
+                } else {
+                    say("ok: film listo en $dir\n")
+                }
+                return 0
+            }
+            // Video: compile the film into .lienzo/tmp/video, render with bloodmotion, remove temp.
+            let film_dir = std.path.join(tmp_dir, "video")
+            if std.sys.Fs.exists(film_dir)? { std.sys.Fs.remove_tree(film_dir)? }
+            std.sys.Fs.make_dir_all(film_dir)?
+            let film_html = lienzo.html.compile_film(d.clone(), page, fw, fh, eff_duration, "assets/")
+            std.sys.write_text(std.path.join(film_dir, "index.html"), film_html)?
             let assets_src = "assets"
             if std.sys.Fs.exists(assets_src)? {
-                copy_dir(assets_src, assets_dst)?
-            } else {
-                std.sys.Fs.make_dir_all(assets_dst)?
+                copy_dir(assets_src, std.path.join(film_dir, "assets"))?
             }
-            files.push(html_path.clone())
             try { std.sys.Fs.remove(tmp_path)? } catch { std.sys.IoError { .. } => () }
+            let parent = parent_dir(dir)
+            if !parent.is_empty() && parent != "." { std.sys.Fs.make_dir_all(parent)? }
+            let out_abs = std.path.join(cwd, dir)
+            let film_abs = std.path.join(cwd, film_dir)
+            let cmd = std.sys.command("bloodmotion")
+            std.sys.arg(mut cmd, "render")
+            std.sys.arg(mut cmd, film_abs)
+            std.sys.arg(mut cmd, "-o")
+            std.sys.arg(mut cmd, out_abs)
+            std.sys.arg(mut cmd, "--fps")
+            std.sys.arg(mut cmd, "${fps}")
+            std.sys.arg(mut cmd, "--quality")
+            std.sys.arg(mut cmd, quality.clone())
+            std.sys.timeout(mut cmd, 600_000_000_000)
+            let run = try {
+                std.sys.Process.run_status(cmd)?
+            } catch {
+                std.sys.IoError { .. } => fail CliError { kind: "export", message: "no se pudo lanzar bloodmotion (¿está instalado?)" },
+            }
+            let ok_cmd = match run.status { .Code { code } => code == 0, _ => false }
+            if !ok_cmd || run.timed_out {
+                let e = run.stderr.trim()
+                let o = run.stdout.trim()
+                let detail = if !e.is_empty() { e.clone() } else if !o.is_empty() { o.clone() } else { "bloodmotion falló" }
+                fail CliError { kind: "export", message: "no se pudo renderizar el video: $detail" }
+            }
+            try { std.sys.Fs.remove_tree(film_dir)? } catch { std.sys.IoError { .. } => () }
             if json_mode {
-                say("{\"ok\":true,\"command\":\"export\",\"target\":\"film\",\"dir\":${jstr(dir)},\"html\":${jstr(html_path)},\"assets\":${jstr(assets_dst)},\"page\":${jstr(page)},\"duration\":$duration,\"files\":[${jstr(html_path)}]}\n")
+                say("{\"ok\":true,\"command\":\"export\",\"target\":\"video\",\"file\":${jstr(dir)},\"page\":${jstr(page)},\"duration\":$eff_duration,\"fps\":$fps,\"quality\":${jstr(quality)},\"width\":$fw,\"height\":$fh}\n")
             } else {
-                say("ok: film listo en $dir\n")
+                say("ok: video listo en $dir\n")
             }
             return 0
         }
@@ -1206,7 +1288,7 @@ priv fn replace_all(s: str, needle: str, repl: str) -> str {
     out
 }
 
-priv fn render_bundle(d: lienzo.model.Doc, dir: str, assets_prefix: str, vw: u64, vh: u64, page: str, def_w: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.Malformed, CliError } {
+priv fn render_bundle(d: lienzo.model.Doc, dir: str, assets_prefix: str, vw: u64, vh: u64, page: str, def_w: u64) -> Vec<str> needs {std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Net} fails { std.sys.IoError, std.Malformed, CliError } {
     std.sys.Fs.make_dir_all(dir)?
     let html = lienzo.html.compile_with_prefix(d.clone(), page, assets_prefix)
     let html_path = std.path.join(dir, "index.html")
@@ -1245,7 +1327,7 @@ priv fn render_bundle(d: lienzo.model.Doc, dir: str, assets_prefix: str, vw: u64
     files
 }
 
-priv fn cmd_snapshot(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+priv fn cmd_snapshot(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env, std.sys.Net} {
     try {
         let rest = strip_json_flag(args)
         if rest.len() < 2 {
@@ -1305,7 +1387,7 @@ priv fn cmd_snapshot(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, 
     }
 }
 
-priv fn cmd_verify(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+priv fn cmd_verify(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env, std.sys.Net} {
     try {
         let rest = strip_json_flag(args)
         if rest.len() < 2 {

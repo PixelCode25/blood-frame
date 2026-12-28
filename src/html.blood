@@ -61,26 +61,26 @@ priv fn font_css(font: str, tokens: Vec<lienzo.model.Token>) -> str {
 }
 
 priv fn push_size(mut style: str, n: lienzo.model.Node) {
-    if n.w != 0 { style.push("width: ${n.w}px;") }
-    if n.h != 0 { style.push("height: ${n.h}px;") }
-    if n.min_w != 0 { style.push("min-width: ${n.min_w}px;") }
-    if n.max_w != 0 { style.push("max-width: ${n.max_w}px;") }
-    if n.min_h != 0 { style.push("min-height: ${n.min_h}px;") }
-    if n.max_h != 0 { style.push("max-height: ${n.max_h}px;") }
+    if n.w != 0.0 { style.push("width: ${lienzo.model.fmt_num(n.w)}px;") }
+    if n.h != 0.0 { style.push("height: ${lienzo.model.fmt_num(n.h)}px;") }
+    if n.min_w != 0.0 { style.push("min-width: ${lienzo.model.fmt_num(n.min_w)}px;") }
+    if n.max_w != 0.0 { style.push("max-width: ${lienzo.model.fmt_num(n.max_w)}px;") }
+    if n.min_h != 0.0 { style.push("min-height: ${lienzo.model.fmt_num(n.min_h)}px;") }
+    if n.max_h != 0.0 { style.push("max-height: ${lienzo.model.fmt_num(n.max_h)}px;") }
     if n.has_pos {
-        style.push("position: absolute; left: ${n.pos_x}px; top: ${n.pos_y}px;")
+        style.push("position: absolute; left: ${lienzo.model.fmt_num(n.pos_x)}px; top: ${lienzo.model.fmt_num(n.pos_y)}px;")
     }
     if n.grow { style.push("flex: 1 1 0%; min-width: 0; min-height: 0;") }
     else { style.push("flex-shrink: 0;") }
 }
 
 priv fn push_padding(mut style: str, l: lienzo.model.Layout) {
-    if l.pad_x != 0 || l.pad_y != 0 {
-        let px = if l.pad_x != 0 { l.pad_x } else { l.pad }
-        let py = if l.pad_y != 0 { l.pad_y } else { l.pad }
-        style.push("padding: ${py}px ${px}px;")
-    } else if l.pad != 0 {
-        style.push("padding: ${l.pad}px;")
+    if l.pad_x != 0.0 || l.pad_y != 0.0 {
+        let px = if l.pad_x != 0.0 { l.pad_x } else { l.pad }
+        let py = if l.pad_y != 0.0 { l.pad_y } else { l.pad }
+        style.push("padding: ${lienzo.model.fmt_num(py)}px ${lienzo.model.fmt_num(px)}px;")
+    } else if l.pad != 0.0 {
+        style.push("padding: ${lienzo.model.fmt_num(l.pad)}px;")
     }
 }
 
@@ -108,28 +108,33 @@ pub fn fmt_em(v: i64) -> str {
 
 priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, assets: str) -> str {
     let s = ""
-    if !n.fill.is_empty() {
+    let path_node = n.kind == "path"
+    if !n.fill.is_empty() && !path_node {
         s.push("background: ${resolve(n.fill, tokens)};")
     }
     if n.kind == "ellipse" { s.push("border-radius: 50%;") }
-    else if n.radius != 0 { s.push("border-radius: ${n.radius}px;") }
+    else if n.radius != 0.0 { s.push("border-radius: ${lienzo.model.fmt_num(n.radius)}px;") }
     if n.kind == "icon" {
         s.push("-webkit-mask: url(\"${assets}${n.src}\") center / contain no-repeat;")
         s.push("mask: url(\"${assets}${n.src}\") center / contain no-repeat;")
     }
-    if !n.stroke.is_empty() {
-        let sw = if n.stroke_w != 0 { n.stroke_w } else { 1 }
-        s.push("border: ${sw}px solid ${resolve(n.stroke, tokens)};")
+    if !n.stroke.is_empty() && !path_node {
+        let sw = if n.stroke_w != 0.0 { n.stroke_w } else { 1.0 }
+        s.push("border: ${lienzo.model.fmt_num(sw)}px solid ${resolve(n.stroke, tokens)};")
     }
     if !n.shadow.is_empty() { s.push("box-shadow: ${n.shadow};") }
     push_size(mut s, n)
+    if path_node {
+        s.push("display: block;")
+        s.push("overflow: visible;")
+    }
     if n.kind == "text" {
         s.push("font-family: ${font_css(n.font, tokens)};")
-        if n.size != 0 { s.push("font-size: ${n.size}px;") }
+        if n.size != 0.0 { s.push("font-size: ${lienzo.model.fmt_num(n.size)}px;") }
         if n.weight != 0 { s.push("font-weight: ${n.weight};") }
         if n.italic { s.push("font-style: italic;") }
         if !n.color.is_empty() { s.push("color: ${resolve(n.color, tokens)};") }
-        if n.line_height != 0 { s.push("line-height: ${n.line_height}px;") }
+        if n.line_height != 0.0 { s.push("line-height: ${lienzo.model.fmt_num(n.line_height)}px;") }
         if n.letter_spacing != 0 { s.push("letter-spacing: ${fmt_em(n.letter_spacing)}em;") }
         s.push("font-optical-sizing: none;")
         s.push("text-align: ${n.align};")
@@ -145,7 +150,7 @@ priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, assets:
         s.push("display: flex;")
         if n.layout.dir == "row" { s.push("flex-direction: row;") }
         else { s.push("flex-direction: column;") }
-        if n.layout.gap != 0 { s.push("gap: ${n.layout.gap}px;") }
+        if n.layout.gap != 0.0 { s.push("gap: ${lienzo.model.fmt_num(n.layout.gap)}px;") }
         push_padding(mut s, n.layout)
         s.push("align-items: ${align_css(n.layout.align)};")
         s.push("justify-content: ${justify_css(n.layout.justify)};")
@@ -154,7 +159,7 @@ priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, assets:
     if n.layout.mode == "grid" {
         s.push("display: grid;")
         s.push("grid-template-columns: repeat(${n.layout.cols}, 1fr);")
-        if n.layout.gap != 0 { s.push("gap: ${n.layout.gap}px;") }
+        if n.layout.gap != 0.0 { s.push("gap: ${lienzo.model.fmt_num(n.layout.gap)}px;") }
         push_padding(mut s, n.layout)
         s.push("align-items: ${align_css(n.layout.align)};")
         s.push("justify-content: ${justify_css(n.layout.justify)};")
@@ -189,6 +194,26 @@ priv fn emit_fonts(mut out: str, fonts: Vec<lienzo.model.FontFace>, assets: str)
 
 priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, ind: str, assets: str) {
     out.push(ind)
+    if n.kind == "path" {
+        out.push("<svg class=\"n path\"")
+        push_attr(mut out, "data-id", n.id)
+        push_attr(mut out, "data-type", n.kind)
+        if !n.name.is_empty() { push_attr(mut out, "data-name", n.name) }
+        push_attr(mut out, "viewBox", "0 0 ${lienzo.model.fmt_num(n.w)} ${lienzo.model.fmt_num(n.h)}")
+        push_attr(mut out, "preserveAspectRatio", "none")
+        push_attr(mut out, "aria-hidden", "true")
+        push_attr(mut out, "style", style_for(n, tokens, assets))
+        out.push("><path")
+        push_attr(mut out, "d", n.d)
+        let pstyle = "fill: ${resolve(n.fill, tokens)};"
+        if !n.stroke.is_empty() {
+            let sw = if n.stroke_w != 0.0 { n.stroke_w } else { 1.0 }
+            pstyle.push("stroke: ${resolve(n.stroke, tokens)}; stroke-width: ${lienzo.model.fmt_num(sw)};")
+        }
+        push_attr(mut out, "style", pstyle)
+        out.push("/></svg>\n")
+        return
+    }
     if n.kind == "image" {
         out.push("<img class=\"n image\"")
         push_attr(mut out, "data-id", n.id)
@@ -318,7 +343,68 @@ pub fn compile_film(d: lienzo.model.Doc, only_page: str, w: u64, h: u64, secs: u
             idx += 1
         }
     }
-    out.push("</div>\n</body>\n</html>\n")
+    out.push("</div>\n")
+    if !d.animations.is_empty() {
+        out.push("<script>\n(function () {\n")
+        out.push("var tracks = [")
+        for ai in 0..d.animations.len() {
+            if ai > 0 { out.push(",") }
+            let a = d.animations[ai]
+            out.push("{\"node\":")
+            out.push(std.json.encode(a.node))
+            out.push(",\"property\":")
+            out.push(std.json.encode(a.property))
+            out.push(",\"keys\":[")
+            for ki in 0..a.keys.len() {
+                if ki > 0 { out.push(",") }
+                out.push(lienzo.model.fmt_num(a.keys[ki]))
+            }
+            out.push("],\"start\":")
+            out.push(lienzo.model.fmt_num(a.start))
+            out.push(",\"duration\":")
+            out.push(lienzo.model.fmt_num(a.duration))
+            out.push(",\"ease\":")
+            out.push(std.json.encode(a.ease))
+            out.push("}")
+        }
+        out.push("];\n")
+        out.push("function ease(name, p) {\n")
+        out.push("  if (name === 'in') { return p * p; }\n")
+        out.push("  if (name === 'out') { return 1 - (1 - p) * (1 - p); }\n")
+        out.push("  if (name === 'in_out') { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }\n")
+        out.push("  return p;\n")
+        out.push("}\n")
+        out.push("function sample(a, t) {\n")
+        out.push("  var segs = a.keys.length - 1;\n")
+        out.push("  var p = Math.max(0, Math.min(1, (t - a.start) / a.duration));\n")
+        out.push("  var pos = p * segs; var i = Math.floor(pos); if (i >= segs) { i = segs - 1; }\n")
+        out.push("  var f = ease(a.ease, pos - i);\n")
+        out.push("  return a.keys[i] + (a.keys[i + 1] - a.keys[i]) * f;\n")
+        out.push("}\n")
+        out.push("function apply(t) {\n")
+        out.push("  var states = {};\n")
+        out.push("  tracks.forEach(function (a) {\n")
+        out.push("    var el = document.querySelector('[data-id=\"' + a.node + '\"]');\n")
+        out.push("    if (!el) { return; }\n")
+        out.push("    var clip = el.closest('.clip');\n")
+        out.push("    var start = clip ? parseFloat(clip.getAttribute('data-start') || '0') : 0;\n")
+        out.push("    var local = t - start;\n")
+        out.push("    if (!states[a.node]) { states[a.node] = { opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }; }\n")
+        out.push("    states[a.node][a.property] = sample(a, local);\n")
+        out.push("  });\n")
+        out.push("  Object.keys(states).forEach(function (id) {\n")
+        out.push("    var el = document.querySelector('[data-id=\"' + id + '\"]');\n")
+        out.push("    if (!el) { return; }\n")
+        out.push("    var s = states[id];\n")
+        out.push("    el.style.transform = 'translate(' + s.x + 'px,' + s.y + 'px) scale(' + s.scale + ') rotate(' + s.rotate + 'deg)';\n")
+        out.push("    el.style.opacity = String(s.opacity);\n")
+        out.push("  });\n")
+        out.push("}\n")
+        out.push("window.__timelines = { main: { totalTime: function (t) { apply(t); return this; }, duration: function () { return ${total}; } } };\n")
+        out.push("apply(0);\n")
+        out.push("})();\n</script>\n")
+    }
+    out.push("</body>\n</html>\n")
     out
 }
 

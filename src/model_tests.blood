@@ -36,8 +36,8 @@ test "parses fields in any order and nested children" {
     assert d.name == "Otro"
     assert d.pages[0].id == "p_a"
     let f = d.pages[0].children[0]
-    assert f.kind == "frame" && f.w == 400 && f.h == 300
-    assert f.layout.mode == "stack" && f.layout.dir == "row" && f.layout.gap == 8 && f.layout.pad == 16
+    assert f.kind == "frame" && f.w == 400.0 && f.h == 300.0
+    assert f.layout.mode == "stack" && f.layout.dir == "row" && f.layout.gap == 8.0 && f.layout.pad == 16.0
     assert f.children[0].kind == "text"
     assert f.children[0].text == "Hola mundo"
     assert d.tokens.len() == 1 && d.tokens[0].name == "color.brand"
@@ -96,13 +96,13 @@ test "rejects bad token names and values" {
     assert (try { lienzo.model.remove_token(d, "nope")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
 }
 
-test "v1 documents parse and save as v3" {
+test "v1 documents parse and save as v4" {
     let text = "{ \"version\": 1, \"name\": \"Viejo\", \"pages\": [ { \"id\": \"p_1\" } ] }"
     let d = lienzo.model.parse(text)?
-    assert d.version == 3
+    assert d.version == 4
     lienzo.model.validate(d)?
     let canon = lienzo.model.to_json(d)
-    assert canon.contains("\"version\": 3")
+    assert canon.contains("\"version\": 4")
 }
 
 test "v2 styles, fonts, grid and geometry round trip and resolve" {
@@ -208,17 +208,17 @@ test "v2 styles, fonts, grid and geometry round trip and resolve" {
     assert d.styles.len() == 2
     let card = lienzo.model.find_node(d, "c")?
     let rc = lienzo.model.apply_style(d, card)
-    assert rc.radius == 22
+    assert rc.radius == 22.0
     assert rc.fill == "$$color.ink"
-    assert rc.stroke == "$$color.ink" && rc.stroke_w == 1
+    assert rc.stroke == "$$color.ink" && rc.stroke_w == 1.0
     assert rc.shadow == "0 18px 40px rgba(20,35,27,0.10)"
-    assert rc.layout.mode == "stack" && rc.layout.pad_x == 26 && rc.layout.pad_y == 24
+    assert rc.layout.mode == "stack" && rc.layout.pad_x == 26.0 && rc.layout.pad_y == 24.0
     let t = lienzo.model.find_node(d, "t")?
     let rt = lienzo.model.apply_style(d, t)
-    assert rt.font == "Inter" && rt.size == 14 && rt.weight == 600 && rt.line_height == 18 && rt.italic
+    assert rt.font == "Inter" && rt.size == 14.0 && rt.weight == 600 && rt.line_height == 18.0 && rt.italic
     let abs = lienzo.model.find_node(d, "abs")?
-    assert abs.has_pos && abs.pos_x == 12 && abs.pos_y == -4
-    assert abs.min_w == 5 && abs.max_w == 20
+    assert abs.has_pos && abs.pos_x == 12.0 && abs.pos_y == -4.0
+    assert abs.min_w == 5.0 && abs.max_w == 20.0
     let grid = lienzo.model.find_node(d, "grid")?
     assert grid.layout.mode == "grid" && grid.layout.cols == 3
     let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
@@ -258,7 +258,7 @@ test "v2 validation rejects bad fonts, styles and grids" {
     assert e5.contains("not grid")
 }
 
-test "v3 parses v2 and round-trips ellipse, icon and letter_spacing" {
+test "v2 parses to v4 and round-trips ellipse, icon and letter_spacing" {
     let text = """
 {
   "version": 2,
@@ -281,10 +281,10 @@ test "v3 parses v2 and round-trips ellipse, icon and letter_spacing" {
 }
 """
     let d = lienzo.model.parse(text)?
-    assert d.version == 3
+    assert d.version == 4
     lienzo.model.validate(d)?
     let canon = lienzo.model.to_json(d)
-    assert canon.contains("\"version\": 3")
+    assert canon.contains("\"version\": 4")
     assert canon.contains("\"type\": \"ellipse\"")
     assert canon.contains("\"type\": \"icon\"")
     assert canon.contains("\"src\": \"icons/wa.svg\"")
@@ -333,4 +333,89 @@ test "v3 validation rejects bad icons and letter_spacing ranges" {
     let d5 = lienzo.model.parse(bad_style_ls)?
     let e5 = try { lienzo.model.validate(d5)?; "" } catch { lienzo.model.Invalid { message } => message }
     assert e5.contains("letter_spacing")
+}
+
+test "v4 decimals, gradient, path and animations round trip" {
+    let text = """
+{
+  "version": 4,
+  "name": "V4",
+  "tokens": { "grad.warm": "linear-gradient(135deg, #ff7a18 0%, #af002d 100%)", "color.ink": "#111111" },
+  "animations": [
+    { "node": "title", "property": "opacity", "keys": [0, 1], "start": 0.1, "duration": 0.7, "ease": "out" },
+    { "node": "title", "property": "y", "keys": [40, 0], "start": 0.1, "duration": 0.7, "ease": "in_out" }
+  ],
+  "pages": [
+    {
+      "id": "p_1",
+      "children": [
+        {
+          "id": "card", "type": "frame", "w": 320.5, "h": 180.25, "radius": 12.5,
+          "fill": "$$grad.warm",
+          "children": [
+            { "id": "title", "type": "text", "text": "Hola", "font": "Inter", "size": 12.5, "line_height": 16.5, "color": "$$color.ink" },
+            { "id": "curve", "type": "path", "w": 100.5, "h": 50.25, "d": "M 0 50 C 25 0, 75 0, 100 50 Z", "fill": "$$color.ink", "stroke": "$$color.ink", "stroke_w": 1.5 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+"""
+    let d = lienzo.model.parse(text)?
+    assert d.version == 4
+    lienzo.model.validate(d)?
+    let canon = lienzo.model.to_json(d)
+    assert canon.contains("\"version\": 4")
+    assert canon.contains("\"w\": 320.5")
+    assert canon.contains("\"h\": 180.25")
+    assert canon.contains("\"radius\": 12.5")
+    assert canon.contains("\"size\": 12.5")
+    assert canon.contains("\"line_height\": 16.5")
+    assert canon.contains("\"stroke_w\": 1.5")
+    assert canon.contains("\"type\": \"path\"")
+    assert canon.contains("\"d\": \"M 0 50 C 25 0, 75 0, 100 50 Z\"")
+    assert canon.contains("\"property\": \"opacity\"")
+    assert canon.contains("\"keys\": [0, 1]")
+    assert canon.contains("\"start\": 0.1")
+    assert canon.contains("\"ease\": \"in_out\"")
+    let d2 = lienzo.model.parse(canon)?
+    assert lienzo.model.to_json(d2) == canon
+    assert d.animations.len() == 2
+    assert d.animations[0].duration == 0.7
+    let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
+    assert html.contains("width: 320.5px")
+    assert html.contains("background: var(--grad-warm)")
+    assert html.contains("font-size: 12.5px")
+    assert html.contains("line-height: 16.5px")
+    assert html.contains("<svg class=\"n path\"")
+    assert html.contains("viewBox=\"0 0 100.5 50.25\"")
+    assert html.contains("stroke-width: 1.5")
+    assert lienzo.model.fmt_num(96.0) == "96"
+    assert lienzo.model.fmt_num(-0.0) == "0"
+    assert lienzo.model.fmt_num(12.5) == "12.5"
+    let film = lienzo.html.compile_film(d, "", 320, 240, 2, "assets/")
+    assert film.contains("window.__timelines")
+    assert film.contains("\"node\":\"title\"")
+    assert film.contains("\"property\":\"y\"")
+    assert film.contains("data-duration=\"2\"")
+}
+
+test "v4 rejects bad path and animation tracks" {
+    let bad_path = "{ \"version\": 4, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"c\", \"type\": \"path\", \"w\": 10, \"h\": 10 } ] } ] }"
+    let d1 = lienzo.model.parse(bad_path)?
+    let e1 = try { lienzo.model.validate(d1)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e1.contains("needs d")
+    let bad_prop = "{ \"version\": 4, \"name\": \"X\", \"animations\": [ { \"node\": \"t\", \"property\": \"z\", \"keys\": [0, 1] } ], \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"rect\" } ] } ] }"
+    let d2 = lienzo.model.parse(bad_prop)?
+    let e2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e2.contains("unknown property")
+    let bad_op = "{ \"version\": 4, \"name\": \"X\", \"animations\": [ { \"node\": \"t\", \"property\": \"opacity\", \"keys\": [0, 2] } ], \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"rect\" } ] } ] }"
+    let d3 = lienzo.model.parse(bad_op)?
+    let e3 = try { lienzo.model.validate(d3)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e3.contains("0..1")
+    let dup = "{ \"version\": 4, \"name\": \"X\", \"animations\": [ { \"node\": \"t\", \"property\": \"x\", \"keys\": [0, 1] }, { \"node\": \"t\", \"property\": \"x\", \"keys\": [0, 2] } ], \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"rect\" } ] } ] }"
+    let d4 = lienzo.model.parse(dup)?
+    let e4 = try { lienzo.model.validate(d4)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e4.contains("duplicate animation")
 }

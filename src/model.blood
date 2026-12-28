@@ -1,7 +1,7 @@
 namespace lienzo.model
 
 /// Document format version understood by this build.
-pub const VERSION: u64 = 3
+pub const VERSION: u64 = 4
 
 /// A design token: CSS-ready value referenced from nodes as $name.
 pub struct Token {
@@ -23,52 +23,65 @@ pub struct FontFace {
 pub struct Layout {
     pub mode: str = "none"
     pub dir: str = "col"
-    pub gap: u64 = 0
-    pub pad: u64 = 0
-    pub pad_x: u64 = 0
-    pub pad_y: u64 = 0
+    pub gap: f64 = 0.0
+    pub pad: f64 = 0.0
+    pub pad_x: f64 = 0.0
+    pub pad_y: f64 = 0.0
     pub cols: u64 = 0
     pub align: str = "start"
     pub justify: str = "start"
     pub wrap: bool = false
 }
 
-/// One design node. kind is frame, rect, ellipse, text, image, icon or group.
-/// w/h = 0 means automatic (hug content or natural size).
+/// One design node. kind is frame, rect, ellipse, text, image, icon, path or group.
+/// w/h = 0 means automatic (hug content or natural size). Measures are f64 px.
 /// letter_spacing (text only) is in thousandths of an em: -30 = -0.03em.
+/// d is the SVG path data for kind "path" (coordinates use the node's w x h viewBox).
 pub struct Node {
     pub id: str
     pub kind: str
     pub name: str = ""
-    pub w: u64 = 0
-    pub h: u64 = 0
+    pub w: f64 = 0.0
+    pub h: f64 = 0.0
     pub fill: str = ""
-    pub radius: u64 = 0
+    pub radius: f64 = 0.0
     pub grow: bool = false
     pub layout: Layout = Layout {}
     pub text: str = ""
     pub font: str = ""
-    pub size: u64 = 0
+    pub size: f64 = 0.0
     pub weight: u64 = 0
     pub color: str = ""
-    pub line_height: u64 = 0
+    pub line_height: f64 = 0.0
     pub letter_spacing: i64 = 0
     pub align: str = "left"
     pub src: str = ""
     pub fit: str = "cover"
     pub stroke: str = ""
-    pub stroke_w: u64 = 0
+    pub stroke_w: f64 = 0.0
     pub shadow: str = ""
     pub italic: bool = false
-    pub min_w: u64 = 0
-    pub max_w: u64 = 0
-    pub min_h: u64 = 0
-    pub max_h: u64 = 0
-    pub pos_x: i64 = 0
-    pub pos_y: i64 = 0
+    pub min_w: f64 = 0.0
+    pub max_w: f64 = 0.0
+    pub min_h: f64 = 0.0
+    pub max_h: f64 = 0.0
+    pub pos_x: f64 = 0.0
+    pub pos_y: f64 = 0.0
     pub has_pos: bool = false
     pub style: str = ""
+    pub d: str = ""
     pub children: Vec<Node> = []
+}
+
+/// One film animation track. Times are seconds relative to the page's clip.
+/// property is opacity, x, y, scale or rotate; keys are evenly spaced values.
+pub struct Animation {
+    pub node: str
+    pub property: str
+    pub keys: Vec<f64> = []
+    pub start: f64 = 0.0
+    pub duration: f64 = 1.0
+    pub ease: str = "out"
 }
 
 /// A named reusable style. node holds the fields a node inherits from it.
@@ -91,6 +104,7 @@ pub struct Doc {
     pub tokens: Vec<Token> = []
     pub fonts: Vec<FontFace> = []
     pub styles: Vec<StyleDef> = []
+    pub animations: Vec<Animation> = []
     pub pages: Vec<Page> = []
 }
 
@@ -128,7 +142,32 @@ priv fn valid_token_name(s: str) -> bool {
 }
 
 priv fn is_kind(k: str) -> bool {
-    k == "frame" || k == "rect" || k == "ellipse" || k == "text" || k == "image" || k == "icon" || k == "group"
+    k == "frame" || k == "rect" || k == "ellipse" || k == "text" || k == "image" || k == "icon" || k == "path" || k == "group"
+}
+
+/// Whether a CSS value is a gradient paint accepted in fill.
+pub fn is_gradient(v: str) -> bool {
+    v.starts_with("linear-gradient(") || v.starts_with("radial-gradient(") || v.starts_with("conic-gradient(")
+}
+
+/// Compact decimal for canonical JSON and CSS: 96 -> "96", 12.5 -> "12.5".
+pub fn fmt_num(v: f64) -> str {
+    if v == 0.0 { return "0" }
+    let s = "${v}"
+    if s.ends_with(".0") { return s[0..s.len() - 2].clone() }
+    s
+}
+
+priv fn fmt_opt(mut out: str, key: str, v: f64, ind: str) {
+    if v != 0.0 {
+        out.push(",\n")
+        push_key(mut out, key, ind)
+        out.push(fmt_num(v))
+    }
+}
+
+priv fn finite_nonneg(v: f64) -> bool {
+    v >= 0.0 && std.f64.is_finite(v)
 }
 
 priv fn is_align(a: str) -> bool {
@@ -147,10 +186,10 @@ priv fn parse_layout(c: std.json.Cursor) -> Layout fails { std.json.Bad, Invalid
     while fc.next_field()? is .Some(f) {
         if std.json.Field.key_eq(f, "mode") { l.mode = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "dir") { l.dir = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "gap") { l.gap = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "pad") { l.pad = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "pad_x") { l.pad_x = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "pad_y") { l.pad_y = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "gap") { l.gap = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "pad") { l.pad = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "pad_x") { l.pad_x = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "pad_y") { l.pad_y = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "cols") { l.cols = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "align") { l.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "justify") { l.justify = f.value.as_str()? }
@@ -163,13 +202,13 @@ priv fn parse_layout(c: std.json.Cursor) -> Layout fails { std.json.Bad, Invalid
     l
 }
 
-priv fn parse_pos(c: std.json.Cursor) -> (i64, i64) fails { std.json.Bad, Invalid } {
-    let x: i64 = 0
-    let y: i64 = 0
+priv fn parse_pos(c: std.json.Cursor) -> (f64, f64) fails { std.json.Bad, Invalid } {
+    let x: f64 = 0.0
+    let y: f64 = 0.0
     let fc = c
     while fc.next_field()? is .Some(f) {
-        if std.json.Field.key_eq(f, "x") { x = f.value.as_i64()? }
-        else if std.json.Field.key_eq(f, "y") { y = f.value.as_i64()? }
+        if std.json.Field.key_eq(f, "x") { x = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "y") { y = f.value.as_f64()? }
         else {
             let v = f.value
             v.skip_value()?
@@ -200,31 +239,32 @@ priv fn parse_node(c: std.json.Cursor) -> Node fails { std.json.Bad, Invalid } {
         if std.json.Field.key_eq(f, "id") { n.id = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "type") { n.kind = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "name") { n.name = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "fill") { n.fill = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "grow") { n.grow = f.value.as_bool()? }
         else if std.json.Field.key_eq(f, "layout") { n.layout = parse_layout(f.value)? }
         else if std.json.Field.key_eq(f, "text") { n.text = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "font") { n.font = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "letter_spacing") { n.letter_spacing = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "stroke") { n.stroke = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "stroke_w") { n.stroke_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "stroke_w") { n.stroke_w = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "shadow") { n.shadow = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "italic") { n.italic = f.value.as_bool()? }
-        else if std.json.Field.key_eq(f, "min_w") { n.min_w = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "max_w") { n.max_w = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "min_h") { n.min_h = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "max_h") { n.max_h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "min_w") { n.min_w = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "max_w") { n.max_w = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "min_h") { n.min_h = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "max_h") { n.max_h = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "style") { n.style = strip_style_ref(f.value.as_str()?) }
+        else if std.json.Field.key_eq(f, "d") { n.d = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "pos") {
             let pair = parse_pos(f.value)?
             n.pos_x = pair.0
@@ -283,6 +323,36 @@ priv fn parse_styles(c: std.json.Cursor) -> Vec<StyleDef> fails { std.json.Bad, 
     out
 }
 
+priv fn parse_animation(c: std.json.Cursor) -> Animation fails { std.json.Bad, Invalid } {
+    let a = Animation { node: "", property: "" }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "node") { a.node = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "property") { a.property = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "start") { a.start = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "duration") { a.duration = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "ease") { a.ease = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "keys") {
+            let ec = f.value
+            let kc = ec
+            while kc.next_elem()? is .Some(el) {
+                a.keys.push(el.as_f64()?)
+            }
+        }
+        else { let v = f.value; v.skip_value()? }
+    }
+    a
+}
+
+priv fn parse_animations(c: std.json.Cursor) -> Vec<Animation> fails { std.json.Bad, Invalid } {
+    let out = Vec.new<Animation>()
+    let ec = c
+    while ec.next_elem()? is .Some(el) {
+        out.push(parse_animation(el)?)
+    }
+    out
+}
+
 priv fn parse_page(c: std.json.Cursor) -> Page fails { std.json.Bad, Invalid } {
     let p = Page { id: "" }
     let fc = c
@@ -313,6 +383,7 @@ pub fn parse(text: str) -> Doc fails { std.json.Bad, Invalid, std.Malformed } {
         else if std.json.Field.key_eq(f, "tokens") { d.tokens = parse_tokens(f.value)? }
         else if std.json.Field.key_eq(f, "fonts") { d.fonts = parse_fonts(f.value)? }
         else if std.json.Field.key_eq(f, "styles") { d.styles = parse_styles(f.value)? }
+        else if std.json.Field.key_eq(f, "animations") { d.animations = parse_animations(f.value)? }
         else if std.json.Field.key_eq(f, "pages") {
             let pages = Vec.new<Page>()
             let ec = f.value
@@ -389,7 +460,10 @@ priv fn check_layout(l: Layout, what: str) fails { Invalid } {
     } else if l.cols != 0 {
         invalid("$what sets cols but layout mode is not grid")?
     }
-    if l.gap > 2000 || l.pad > 2000 || l.pad_x > 2000 || l.pad_y > 2000 { invalid("$what layout spacing is too large (max 2000)")? }
+    if !finite_nonneg(l.gap) || !finite_nonneg(l.pad) || !finite_nonneg(l.pad_x) || !finite_nonneg(l.pad_y) {
+        invalid("$what layout spacing must be finite and >= 0")?
+    }
+    if l.gap > 2000.0 || l.pad > 2000.0 || l.pad_x > 2000.0 || l.pad_y > 2000.0 { invalid("$what layout spacing is too large (max 2000)")? }
 }
 
 priv fn styles_has(xs: Vec<StyleDef>, name: str) -> bool {
@@ -413,6 +487,9 @@ priv fn check_style(st: StyleDef, tokens: Vec<Token>) fails { Invalid } {
     check_ref(n.stroke, tokens, "style '${st.name}' stroke")?
     check_ref(n.font, tokens, "style '${st.name}' font")?
     check_ref(n.color, tokens, "style '${st.name}' color")?
+    if has_css_break(n.fill) || has_css_break(n.stroke) || has_css_break(n.font) || has_css_break(n.color) {
+        invalid("style '${st.name}' has a forbidden character in a CSS value")?
+    }
     if n.letter_spacing < -200 || n.letter_spacing > 1000 {
         invalid("style '${st.name}' letter_spacing is out of range (-200..1000)")?
     }
@@ -422,14 +499,19 @@ priv fn check_style(st: StyleDef, tokens: Vec<Token>) fails { Invalid } {
 priv fn check_node(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>) fails { Invalid } {
     if !valid_id(n.id) { invalid("node id '${n.id}' is invalid (use lowercase letter, digits, underscore)")? }
     if !is_kind(n.kind) { invalid("node '${n.id}' has unknown type '${n.kind}'")? }
+    if !finite_nonneg(n.w) || !finite_nonneg(n.h) || !finite_nonneg(n.radius) || !finite_nonneg(n.size) || !finite_nonneg(n.line_height) || !finite_nonneg(n.stroke_w) || !finite_nonneg(n.min_w) || !finite_nonneg(n.max_w) || !finite_nonneg(n.min_h) || !finite_nonneg(n.max_h) {
+        invalid("node '${n.id}' has a negative or non-finite measure")?
+    }
+    if !std.f64.is_finite(n.pos_x) || !std.f64.is_finite(n.pos_y) { invalid("node '${n.id}' pos must be finite")? }
+    if has_css_break(n.fill) || has_css_break(n.stroke) { invalid("node '${n.id}' fill/stroke cannot contain ';', '{', '}' or newlines")? }
     if !n.style.is_empty() && !styles_has(styles, n.style) {
         invalid("node '${n.id}' references unknown style '${n.style}'")?
     }
     check_ref(n.stroke, tokens, "node '${n.id}' stroke")?
-    if n.stroke_w > 64 { invalid("node '${n.id}' stroke_w is too large (max 64)")? }
+    if n.stroke_w > 64.0 { invalid("node '${n.id}' stroke_w is too large (max 64)")? }
     if !n.shadow.is_empty() && has_css_break(n.shadow) { invalid("node '${n.id}' shadow cannot contain ';', '{', '}' or newlines")? }
-    if n.max_w != 0 && n.min_w > n.max_w { invalid("node '${n.id}' has min_w > max_w")? }
-    if n.max_h != 0 && n.min_h > n.max_h { invalid("node '${n.id}' has min_h > max_h")? }
+    if n.max_w != 0.0 && n.min_w > n.max_w { invalid("node '${n.id}' has min_w > max_w")? }
+    if n.max_h != 0.0 && n.min_h > n.max_h { invalid("node '${n.id}' has min_h > max_h")? }
     if n.kind != "frame" && n.kind != "group" && !n.children.is_empty() {
         invalid("node '${n.id}' of type '${n.kind}' cannot have children")?
     }
@@ -443,10 +525,15 @@ priv fn check_node(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>) fails { I
         if n.src.starts_with("/") || n.src.contains("..") { invalid("icon '${n.id}' src must be relative to assets/ and stay inside it")? }
         if !n.src.ends_with(".svg") { invalid("icon '${n.id}' src must be an .svg file")? }
     }
+    if n.kind == "path" {
+        if n.d.trim().is_empty() { invalid("path '${n.id}' needs d (SVG path data)")? }
+        if n.w <= 0.0 || n.h <= 0.0 { invalid("path '${n.id}' needs w and h greater than 0")? }
+        if n.d.len() > 4000 { invalid("path '${n.id}' d is too long (max 4000 bytes)")? }
+    }
     let eff = if n.style.is_empty() { n.clone() } else { merge_style(style_fields(styles.clone(), n.style.clone()), n) }
     if eff.kind == "text" {
         if !(eff.align == "left" || eff.align == "center" || eff.align == "right") { invalid("text '${n.id}' has unknown align '${eff.align}'")? }
-        if eff.size == 0 { invalid("text '${n.id}' needs size")? }
+        if eff.size == 0.0 { invalid("text '${n.id}' needs size")? }
         if eff.color.is_empty() { invalid("text '${n.id}' needs color")? }
         if eff.font.starts_with("$") { check_ref(eff.font, tokens, "text '${n.id}' font")? }
         check_ref(eff.color, tokens, "text '${n.id}' color")?
@@ -454,7 +541,7 @@ priv fn check_node(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>) fails { I
             invalid("text '${n.id}' letter_spacing is out of range (-200..1000)")?
         }
     }
-    if n.kind == "frame" || n.kind == "group" || n.kind == "rect" || n.kind == "ellipse" || n.kind == "icon" {
+    if n.kind == "frame" || n.kind == "group" || n.kind == "rect" || n.kind == "ellipse" || n.kind == "icon" || n.kind == "path" {
         check_ref(n.fill, tokens, "node '${n.id}' fill")?
     }
     check_layout(eff.layout, "node '${n.id}' layout")?
@@ -526,6 +613,35 @@ pub fn validate(d: Doc) fails { Invalid } {
             validate_tree(ch, d.tokens, d.styles.clone(), mut ids)?
         }
     }
+    let anim_seen = Set.new<str>()
+    for a in d.animations {
+        if a.node.is_empty() { invalid("animation needs a node id")? }
+        let akey = "${a.node}|${a.property}"
+        if anim_seen.contains(akey.clone()) { invalid("duplicate animation for '${a.node}' property '${a.property}'")? }
+        anim_seen.insert(akey)
+        if !ids.contains(a.node) { invalid("animation references unknown node '${a.node}'")? }
+        if !(a.property == "opacity" || a.property == "x" || a.property == "y" || a.property == "scale" || a.property == "rotate") {
+            invalid("animation on '${a.node}' has unknown property '${a.property}'")?
+        }
+        if a.keys.len() < 2 { invalid("animation on '${a.node}' needs at least 2 keys")? }
+        let k_bad = false
+        for k in a.keys {
+            if !std.f64.is_finite(k) { k_bad = true }
+        }
+        if k_bad { invalid("animation on '${a.node}' has a non-finite key")? }
+        if a.property == "opacity" {
+            for k in a.keys {
+                if k < 0.0 || k > 1.0 { invalid("opacity animation on '${a.node}' must stay in 0..1")? }
+            }
+        }
+        if !std.f64.is_finite(a.start) || !std.f64.is_finite(a.duration) || a.start < 0.0 || a.duration <= 0.0 {
+            invalid("animation on '${a.node}' needs start >= 0 and duration > 0")?
+        }
+        if a.start + a.duration > 3600.0 { invalid("animation on '${a.node}' ends after 3600s")? }
+        if !(a.ease == "linear" || a.ease == "in" || a.ease == "out" || a.ease == "in_out") {
+            invalid("animation on '${a.node}' has unknown ease '${a.ease}'")?
+        }
+    }
 }
 
 // ---------- Canonical JSON emission ----------
@@ -569,10 +685,10 @@ priv fn emit_layout(mut out: str, l: Layout, ind: str) {
     out.push(escape(l.mode))
     out.push("\"")
     if l.dir != "col" { out.push(",\n"); push_key(mut out, "dir", inner); out.push("\"${l.dir}\"") }
-    if l.gap != 0 { out.push(",\n"); push_key(mut out, "gap", inner); out.push("${l.gap}") }
-    if l.pad != 0 { out.push(",\n"); push_key(mut out, "pad", inner); out.push("${l.pad}") }
-    if l.pad_x != 0 { out.push(",\n"); push_key(mut out, "pad_x", inner); out.push("${l.pad_x}") }
-    if l.pad_y != 0 { out.push(",\n"); push_key(mut out, "pad_y", inner); out.push("${l.pad_y}") }
+    if l.gap != 0.0 { out.push(",\n"); push_key(mut out, "gap", inner); out.push(fmt_num(l.gap)) }
+    if l.pad != 0.0 { out.push(",\n"); push_key(mut out, "pad", inner); out.push(fmt_num(l.pad)) }
+    if l.pad_x != 0.0 { out.push(",\n"); push_key(mut out, "pad_x", inner); out.push(fmt_num(l.pad_x)) }
+    if l.pad_y != 0.0 { out.push(",\n"); push_key(mut out, "pad_y", inner); out.push(fmt_num(l.pad_y)) }
     if l.mode == "grid" { out.push(",\n"); push_key(mut out, "cols", inner); out.push("${l.cols}") }
     if l.align != "start" { out.push(",\n"); push_key(mut out, "align", inner); out.push("\"${l.align}\"") }
     if l.justify != "start" { out.push(",\n"); push_key(mut out, "justify", inner); out.push("\"${l.justify}\"") }
@@ -600,8 +716,8 @@ priv fn emit_node(mut out: str, n: Node, ind: str) {
         out.push(escape(n.name))
         out.push("\"")
     }
-    if n.w != 0 { out.push(",\n"); push_key(mut out, "w", inner); out.push("${n.w}") }
-    if n.h != 0 { out.push(",\n"); push_key(mut out, "h", inner); out.push("${n.h}") }
+    if n.w != 0.0 { out.push(",\n"); push_key(mut out, "w", inner); out.push(fmt_num(n.w)) }
+    if n.h != 0.0 { out.push(",\n"); push_key(mut out, "h", inner); out.push(fmt_num(n.h)) }
     if n.kind == "text" {
         out.push(",\n")
         push_key(mut out, "text", inner)
@@ -611,24 +727,24 @@ priv fn emit_node(mut out: str, n: Node, ind: str) {
         if !n.font.is_empty() { out.push(",\n"); push_key(mut out, "font", inner); out.push("\"${n.font}\"") }
     }
     if !n.fill.is_empty() { out.push(",\n"); push_key(mut out, "fill", inner); out.push("\"${n.fill}\"") }
-    if n.radius != 0 { out.push(",\n"); push_key(mut out, "radius", inner); out.push("${n.radius}") }
+    if n.radius != 0.0 { out.push(",\n"); push_key(mut out, "radius", inner); out.push(fmt_num(n.radius)) }
     if n.grow { out.push(",\n"); push_key(mut out, "grow", inner); out.push("true") }
     if !n.stroke.is_empty() { out.push(",\n"); push_key(mut out, "stroke", inner); out.push("\"${n.stroke}\"") }
-    if n.stroke_w != 0 { out.push(",\n"); push_key(mut out, "stroke_w", inner); out.push("${n.stroke_w}") }
+    if n.stroke_w != 0.0 { out.push(",\n"); push_key(mut out, "stroke_w", inner); out.push(fmt_num(n.stroke_w)) }
     if !n.shadow.is_empty() { out.push(",\n"); push_key(mut out, "shadow", inner); out.push("\"${escape(n.shadow)}\"") }
     if n.italic { out.push(",\n"); push_key(mut out, "italic", inner); out.push("true") }
-    if n.min_w != 0 { out.push(",\n"); push_key(mut out, "min_w", inner); out.push("${n.min_w}") }
-    if n.max_w != 0 { out.push(",\n"); push_key(mut out, "max_w", inner); out.push("${n.max_w}") }
-    if n.min_h != 0 { out.push(",\n"); push_key(mut out, "min_h", inner); out.push("${n.min_h}") }
-    if n.max_h != 0 { out.push(",\n"); push_key(mut out, "max_h", inner); out.push("${n.max_h}") }
+    if n.min_w != 0.0 { out.push(",\n"); push_key(mut out, "min_w", inner); out.push(fmt_num(n.min_w)) }
+    if n.max_w != 0.0 { out.push(",\n"); push_key(mut out, "max_w", inner); out.push(fmt_num(n.max_w)) }
+    if n.min_h != 0.0 { out.push(",\n"); push_key(mut out, "min_h", inner); out.push(fmt_num(n.min_h)) }
+    if n.max_h != 0.0 { out.push(",\n"); push_key(mut out, "max_h", inner); out.push(fmt_num(n.max_h)) }
     if n.has_pos {
         out.push(",\n")
         push_key(mut out, "pos", inner)
         out.push("{\n")
         push_key(mut out, "x", "$inner  ")
-        out.push("${n.pos_x},\n")
+        out.push("${fmt_num(n.pos_x)},\n")
         push_key(mut out, "y", "$inner  ")
-        out.push("${n.pos_y}\n")
+        out.push("${fmt_num(n.pos_y)}\n")
         out.push("$inner}")
     }
     if !n.style.is_empty() {
@@ -638,11 +754,18 @@ priv fn emit_node(mut out: str, n: Node, ind: str) {
         out.push(n.style)
         out.push("\"")
     }
+    if !n.d.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "d", inner)
+        out.push("\"")
+        out.push(escape(n.d))
+        out.push("\"")
+    }
     if n.kind == "text" {
-        if n.size != 0 { out.push(",\n"); push_key(mut out, "size", inner); out.push("${n.size}") }
+        if n.size != 0.0 { out.push(",\n"); push_key(mut out, "size", inner); out.push(fmt_num(n.size)) }
         if n.weight != 0 { out.push(",\n"); push_key(mut out, "weight", inner); out.push("${n.weight}") }
         if !n.color.is_empty() { out.push(",\n"); push_key(mut out, "color", inner); out.push("\"${n.color}\"") }
-        if n.line_height != 0 { out.push(",\n"); push_key(mut out, "line_height", inner); out.push("${n.line_height}") }
+        if n.line_height != 0.0 { out.push(",\n"); push_key(mut out, "line_height", inner); out.push(fmt_num(n.line_height)) }
         if n.letter_spacing != 0 { out.push(",\n"); push_key(mut out, "letter_spacing", inner); out.push("${n.letter_spacing}") }
         if n.align != "left" { out.push(",\n"); push_key(mut out, "align", inner); out.push("\"${n.align}\"") }
     }
@@ -729,18 +852,18 @@ priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
     let inner = "$ind  "
     out.push("{\n")
     let first = true
-    if n.w != 0 { push_key(mut out, "w", inner); out.push("${n.w}"); first = false }
-    if n.h != 0 {
+    if n.w != 0.0 { push_key(mut out, "w", inner); out.push(fmt_num(n.w)); first = false }
+    if n.h != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "h", inner); out.push("${n.h}"); first = false
+        push_key(mut out, "h", inner); out.push(fmt_num(n.h)); first = false
     }
     if !n.fill.is_empty() {
         if !first { out.push(",\n") }
         push_key(mut out, "fill", inner); out.push("\"${escape(n.fill)}\""); first = false
     }
-    if n.radius != 0 {
+    if n.radius != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "radius", inner); out.push("${n.radius}"); first = false
+        push_key(mut out, "radius", inner); out.push(fmt_num(n.radius)); first = false
     }
     if n.grow {
         if !first { out.push(",\n") }
@@ -750,9 +873,9 @@ priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
         if !first { out.push(",\n") }
         push_key(mut out, "stroke", inner); out.push("\"${escape(n.stroke)}\""); first = false
     }
-    if n.stroke_w != 0 {
+    if n.stroke_w != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "stroke_w", inner); out.push("${n.stroke_w}"); first = false
+        push_key(mut out, "stroke_w", inner); out.push(fmt_num(n.stroke_w)); first = false
     }
     if !n.shadow.is_empty() {
         if !first { out.push(",\n") }
@@ -762,29 +885,29 @@ priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
         if !first { out.push(",\n") }
         push_key(mut out, "italic", inner); out.push("true"); first = false
     }
-    if n.min_w != 0 {
+    if n.min_w != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "min_w", inner); out.push("${n.min_w}"); first = false
+        push_key(mut out, "min_w", inner); out.push(fmt_num(n.min_w)); first = false
     }
-    if n.max_w != 0 {
+    if n.max_w != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "max_w", inner); out.push("${n.max_w}"); first = false
+        push_key(mut out, "max_w", inner); out.push(fmt_num(n.max_w)); first = false
     }
-    if n.min_h != 0 {
+    if n.min_h != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "min_h", inner); out.push("${n.min_h}"); first = false
+        push_key(mut out, "min_h", inner); out.push(fmt_num(n.min_h)); first = false
     }
-    if n.max_h != 0 {
+    if n.max_h != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "max_h", inner); out.push("${n.max_h}"); first = false
+        push_key(mut out, "max_h", inner); out.push(fmt_num(n.max_h)); first = false
     }
     if !n.font.is_empty() {
         if !first { out.push(",\n") }
         push_key(mut out, "font", inner); out.push("\"${escape(n.font)}\""); first = false
     }
-    if n.size != 0 {
+    if n.size != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "size", inner); out.push("${n.size}"); first = false
+        push_key(mut out, "size", inner); out.push(fmt_num(n.size)); first = false
     }
     if n.weight != 0 {
         if !first { out.push(",\n") }
@@ -794,9 +917,9 @@ priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
         if !first { out.push(",\n") }
         push_key(mut out, "color", inner); out.push("\"${escape(n.color)}\""); first = false
     }
-    if n.line_height != 0 {
+    if n.line_height != 0.0 {
         if !first { out.push(",\n") }
-        push_key(mut out, "line_height", inner); out.push("${n.line_height}"); first = false
+        push_key(mut out, "line_height", inner); out.push(fmt_num(n.line_height)); first = false
     }
     if n.letter_spacing != 0 {
         if !first { out.push(",\n") }
@@ -811,6 +934,39 @@ priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
         push_key(mut out, "layout", inner)
         emit_layout(mut out, n.layout, inner)
         first = false
+    }
+    out.push("\n$ind}")
+}
+
+priv fn emit_animation(mut out: str, a: Animation, ind: str) {
+    let inner = "$ind  "
+    out.push(ind)
+    out.push("{\n")
+    push_key(mut out, "node", inner)
+    out.push("\"${escape(a.node)}\",\n")
+    push_key(mut out, "property", inner)
+    out.push("\"${escape(a.property)}\",\n")
+    push_key(mut out, "keys", inner)
+    out.push("[")
+    for i in 0..a.keys.len() {
+        if i > 0 { out.push(", ") }
+        out.push(fmt_num(a.keys[i]))
+    }
+    out.push("]")
+    if a.start != 0.0 {
+        out.push(",\n")
+        push_key(mut out, "start", inner)
+        out.push(fmt_num(a.start))
+    }
+    if a.duration != 1.0 {
+        out.push(",\n")
+        push_key(mut out, "duration", inner)
+        out.push(fmt_num(a.duration))
+    }
+    if a.ease != "out" {
+        out.push(",\n")
+        push_key(mut out, "ease", inner)
+        out.push("\"${escape(a.ease)}\"")
     }
     out.push("\n$ind}")
 }
@@ -866,6 +1022,16 @@ pub fn to_json(d: Doc) -> str {
         }
         out.push("\n  }")
     }
+    if !d.animations.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "animations", "  ")
+        out.push("[\n")
+        for i in 0..d.animations.len() {
+            if i > 0 { out.push(",\n") }
+            emit_animation(mut out, d.animations[i], "    ")
+        }
+        out.push("\n  ]")
+    }
     out.push(",\n")
     push_key(mut out, "pages", "  ")
     out.push("[\n")
@@ -877,16 +1043,26 @@ pub fn to_json(d: Doc) -> str {
     out
 }
 
+/// End time in seconds of the last animation track (0 when there are none).
+pub fn animations_end(d: Doc) -> f64 {
+    let end: f64 = 0.0
+    for a in d.animations {
+        let e = a.start + a.duration
+        if e > end { end = e }
+    }
+    end
+}
+
 /// Skeleton document for init.
 pub fn blank(move name: str) -> Doc {
     let frame = Node {
         id: "f_1"
         kind: "frame"
         name: "Frame"
-        w: 1440
-        h: 900
+        w: 1440.0
+        h: 900.0
         fill: "#ffffff"
-        layout: Layout { mode: "stack", dir: "col", gap: 24, pad: 64 }
+        layout: Layout { mode: "stack", dir: "col", gap: 24.0, pad: 64.0 }
     }
     let p = Page { id: "p_1", name: "Pagina 1", children: [frame] }
     Doc {
@@ -978,31 +1154,32 @@ priv fn fill_node_fields(move n: Node, c: std.json.Cursor) -> Node fails { std.j
         if std.json.Field.key_eq(f, "id") { n.id = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "type") { n.kind = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "name") { n.name = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "fill") { n.fill = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "grow") { n.grow = f.value.as_bool()? }
         else if std.json.Field.key_eq(f, "layout") { n.layout = parse_layout(f.value)? }
         else if std.json.Field.key_eq(f, "text") { n.text = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "font") { n.font = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "letter_spacing") { n.letter_spacing = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "stroke") { n.stroke = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "stroke_w") { n.stroke_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "stroke_w") { n.stroke_w = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "shadow") { n.shadow = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "italic") { n.italic = f.value.as_bool()? }
-        else if std.json.Field.key_eq(f, "min_w") { n.min_w = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "max_w") { n.max_w = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "min_h") { n.min_h = f.value.as_u64()? }
-        else if std.json.Field.key_eq(f, "max_h") { n.max_h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "min_w") { n.min_w = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "max_w") { n.max_w = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "min_h") { n.min_h = f.value.as_f64()? }
+        else if std.json.Field.key_eq(f, "max_h") { n.max_h = f.value.as_f64()? }
         else if std.json.Field.key_eq(f, "style") { n.style = strip_style_ref(f.value.as_str()?) }
+        else if std.json.Field.key_eq(f, "d") { n.d = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "pos") {
             let pair = parse_pos(f.value)?
             n.pos_x = pair.0
@@ -1121,13 +1298,19 @@ priv fn tree_find(n: Node, id: str) -> Node fails { Invalid } {
 
 /// Max width among top-level fixed frames, for the default render viewport.
 pub fn default_viewport_w(d: Doc) -> u64 {
-    let w = 0
+    let w: f64 = 0.0
     for p in d.pages {
         for ch in p.children {
             if ch.w > w { w = ch.w }
         }
     }
-    if w == 0 { 1280 } else { w }
+    if w == 0.0 { 1280 } else { ceil_f64(w) }
+}
+
+/// Smallest integer >= v.
+pub fn ceil_f64(v: f64) -> u64 {
+    let t = v.to_u64()
+    if v > t.to_f64() { t + 1 } else { t }
 }
 
 // ---------- Styles ----------
@@ -1151,25 +1334,25 @@ pub fn has_style(d: Doc, name: str) -> bool {
 /// Merge style fields (st) onto a node: fields the node leaves at their default adopt the style's value.
 pub fn merge_style(st: Node, n: Node) -> Node {
     let out = n.clone()
-    if out.w == 0 { out.w = st.w }
-    if out.h == 0 { out.h = st.h }
+    if out.w == 0.0 { out.w = st.w }
+    if out.h == 0.0 { out.h = st.h }
     if out.fill.is_empty() { out.fill = st.fill.clone() }
-    if out.radius == 0 { out.radius = st.radius }
+    if out.radius == 0.0 { out.radius = st.radius }
     if !out.grow { out.grow = st.grow }
     if out.stroke.is_empty() { out.stroke = st.stroke.clone() }
-    if out.stroke_w == 0 { out.stroke_w = st.stroke_w }
+    if out.stroke_w == 0.0 { out.stroke_w = st.stroke_w }
     if out.shadow.is_empty() { out.shadow = st.shadow.clone() }
-    if out.min_w == 0 { out.min_w = st.min_w }
-    if out.max_w == 0 { out.max_w = st.max_w }
-    if out.min_h == 0 { out.min_h = st.min_h }
-    if out.max_h == 0 { out.max_h = st.max_h }
+    if out.min_w == 0.0 { out.min_w = st.min_w }
+    if out.max_w == 0.0 { out.max_w = st.max_w }
+    if out.min_h == 0.0 { out.min_h = st.min_h }
+    if out.max_h == 0.0 { out.max_h = st.max_h }
     if out.layout.mode == "none" { out.layout = st.layout.clone() }
     if out.kind == "text" {
         if out.font.is_empty() { out.font = st.font.clone() }
-        if out.size == 0 { out.size = st.size }
+        if out.size == 0.0 { out.size = st.size }
         if out.weight == 0 { out.weight = st.weight }
         if out.color.is_empty() { out.color = st.color.clone() }
-        if out.line_height == 0 { out.line_height = st.line_height }
+        if out.line_height == 0.0 { out.line_height = st.line_height }
         if out.letter_spacing == 0 { out.letter_spacing = st.letter_spacing }
         if !out.italic { out.italic = st.italic }
         if out.align == "left" { out.align = st.align.clone() }
@@ -1301,6 +1484,7 @@ priv fn tree_update(n: Node, id: str, patch: Node) -> (Node, bool) fails { Inval
         merged.weight = patch.weight
         merged.color = patch.color.clone()
         merged.line_height = patch.line_height
+        merged.letter_spacing = patch.letter_spacing
         merged.align = patch.align.clone()
         merged.src = patch.src.clone()
         merged.fit = patch.fit.clone()
@@ -1316,6 +1500,7 @@ priv fn tree_update(n: Node, id: str, patch: Node) -> (Node, bool) fails { Inval
         merged.pos_x = patch.pos_x
         merged.pos_y = patch.pos_y
         merged.style = patch.style.clone()
+        merged.d = patch.d.clone()
         if !patch.children.is_empty() { merged.children = patch.children.clone() }
         return (merged, true)
     }

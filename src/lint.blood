@@ -83,7 +83,7 @@ priv fn family_declared(fonts: Vec<lienzo.model.FontFace>, family: str) -> bool 
 
 priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>, fonts: Vec<lienzo.model.FontFace>, bg: (u64, u64, u64), mut items: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let own_bg = bg
-    if !n.fill.is_empty() {
+    if !n.fill.is_empty() && !lienzo.model.is_gradient(n.fill) {
         let fv = resolve_color(n.fill, tokens.clone())
         match parse_hex(fv) {
             .Some(c) => { own_bg = c },
@@ -102,7 +102,7 @@ priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>
             match parse_hex(cv) {
                 .Some(fg) => {
                     let ratio = contrast_ratio(fg, own_bg)
-                    let large = n.size >= 24 || (n.size >= 19 && n.weight >= 700)
+                    let large = n.size >= 24.0 || (n.size >= 19.0 && n.weight >= 700)
                     let min_ratio = if large { 3.0 } else { 4.5 }
                     if ratio < min_ratio {
                         let msg = "contraste ${fmt2(ratio)}:1 menor a ${fmt2(min_ratio)}:1"

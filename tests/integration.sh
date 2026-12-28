@@ -10,10 +10,15 @@ export TMPDIR="${TMPDIR:-$HOME/.cache/lienzo-tmp}"
 mkdir -p "$TMPDIR"
 WORK="$(mktemp -d "${TMPDIR%/}/lienzo-it.XXXXXX")"
 SERVER_PID=""
+POOL_PID=""
 cleanup() {
     if [ -n "${SERVER_PID:-}" ]; then
         kill "$SERVER_PID" 2>/dev/null || true
         wait "$SERVER_PID" 2>/dev/null || true
+    fi
+    if [ -n "${POOL_PID:-}" ]; then
+        kill "$POOL_PID" 2>/dev/null || true
+        wait "$POOL_PID" 2>/dev/null || true
     fi
     rm -rf "$WORK"
 }
@@ -203,7 +208,7 @@ for l in lines:
         out[m["id"]] = m
 assert out[1]["result"]["serverInfo"]["name"] == "lienzo", out[1]
 tools = [t["name"] for t in out[2]["result"]["tools"]]
-assert len(tools) == 23 and "get_document" in tools and "verify" in tools and "observe" in tools and "export_svg" in tools, tools
+assert len(tools) == 24 and "get_document" in tools and "verify" in tools and "observe" in tools and "export_svg" in tools and "export_video" in tools, tools
 v = out[3]["result"]
 assert v["isError"] is False and '"valid":true' in v["content"][0]["text"], v
 doc = json.loads(out[4]["result"]["content"][0]["text"])
@@ -269,7 +274,7 @@ assert rp['mode'] == 'region' and rp['screenshots'] == ['out/render/region.png']
 assert dims('regp.png') == (40, 30)
 lines = [json.loads(l) for l in open('mcp_extras.jsonl')]
 tools = [t['name'] for t in lines[0]['result']['tools']]
-assert len(tools) == 23 and 'observe' in tools and 'list_templates' in tools, tools
+assert len(tools) == 24 and 'observe' in tools and 'list_templates' in tools and 'export_video' in tools, tools
 for ln in lines[1:]:
     assert ln['result']['isError'] is False, ln
     assert '"ok":true' in ln['result']['content'][0]['text'], ln
@@ -396,7 +401,7 @@ H1="$(sha256sum doc.json | cut -d' ' -f1)"
 "$BIN" node update brand_dot '{}' --json >/dev/null
 H2="$(sha256sum doc.json | cut -d' ' -f1)"
 [ "$H1" = "$H2" ] || { echo "doc.json terrenos no es determinista"; exit 1; }
-grep -q '"version": 3' doc.json
+grep -q '"version": 4' doc.json
 echo "ok: snapshot/verify y v3 determinista en terrenos"
 
 echo "== F5: export PDF/SVG/film, plantillas, iconos y MCP"
@@ -405,7 +410,7 @@ python3 - <<'PY'
 import json
 d = json.load(open('tpl.json'))
 names = [t['name'] for t in d['templates']]
-assert d['ok'] and names == ['blank', 'landing', 'slide'], d
+assert d['ok'] and names == ['blank', 'landing', 'slide', 'poster'], d
 assert d['templates'][1]['width'] == 1440 and d['templates'][2]['height'] == 1080, d
 print('ok: template list devuelve blank, landing y slide')
 PY
@@ -481,14 +486,129 @@ python3 - <<'PY'
 import json, os
 lines = [json.loads(l) for l in open('mcp_f5.jsonl')]
 tools = [t['name'] for t in lines[0]['result']['tools']]
-assert len(tools) == 23, tools
+assert len(tools) == 24, tools
 for name in ('export_pdf', 'export_svg', 'export_film', 'list_templates'):
     assert name in tools, name
 for ln in lines[1:]:
     assert ln['result']['isError'] is False, ln
 tpl = json.loads(lines[1]['result']['content'][0]['text'])
-assert [t['name'] for t in tpl['templates']] == ['blank', 'landing', 'slide'], tpl
+assert [t['name'] for t in tpl['templates']] == ['blank', 'landing', 'slide', 'poster'], tpl
 assert os.path.exists('mcp-svg/p_1.svg') and os.path.exists('mcp-pdf/p_1.pdf') and os.path.exists('mcp-film/index.html')
 print('ok: MCP con export_pdf, export_svg, export_film y list_templates')
 PY
+
+echo "== F6: esquema v4, fidelidad, animación, video y renderer compartido"
+"$BIN" init "$WORK/tpl-poster" --template poster --json | grep -q '"ok":true.*"template":"poster"'
+cd "$WORK/tpl-poster"
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":8'
+"$BIN" lint --json | grep -q '"clean":true'
+python3 - <<'PY'
+import json
+d = json.load(open('doc.json'))
+assert d['version'] == 4, d['version']
+text = open('doc.json').read()
+for needle in ('"w": 1080', '"size": 112.5', '"radius": 28', '"type": "path"', 'linear-gradient(135deg',
+               '"animations"', '"property": "opacity"', '"keys": [0.82, 1]', '"duration": 0.7'):
+    assert needle in text, (needle, text[:400])
+print('ok: doc v4 con decimales, gradiente, path y timeline')
+PY
+"$BIN" render --json >/dev/null
+"$BIN" inspect --json | grep -q '"alerts":0'
+"$BIN" export --svg svg-out --json > svg4.json
+"$BIN" export --pdf pdf-out --json > pdf4.json
+"$BIN" export --film film-out --duration 2 --json > film4.json
+python3 - <<'PY'
+import json
+sv = open('svg-out/p_1.svg').read()
+assert '<linearGradient id="g_glow"' in sv and '<path d="M 0 240 C 220 20, 520 20, 920 210' in sv, sv[:900]
+assert 'transform="translate(80 900)"' in sv and '<ellipse cx="540.5" cy="460" rx="380" ry="380" fill="url(#g_glow)"/>' in sv
+pj = json.load(open('pdf4.json'))
+assert pj['ok'] and open('pdf-out/p_1.pdf', 'rb').read(5) == b'%PDF-'
+fj = json.load(open('film4.json'))
+assert fj['ok'] and fj['duration'] == 2, fj
+h = open('film-out/index.html').read()
+assert 'window.__timelines' in h and '"property":"opacity"' in h and 'data-duration="2"' in h, h[-1200:]
+print('ok: SVG con gradiente, decimal y curva, PDF y film animado')
+PY
+if command -v bloodmotion >/dev/null 2>&1; then
+    bloodmotion check film-out --json > bm4.json
+    python3 - <<'PY'
+import json
+d = json.load(open('bm4.json'))
+assert d['ok'] and d['supported'] and not d['warnings'], d['warnings']
+print('ok: bloodmotion check acepta el film con movimiento real')
+PY
+    bloodmotion snapshot film-out --at 0.15,1.4 --json > snap4.json
+    SNAP="$(python3 -c 'import json; print(json.load(open("snap4.json"))["outputDir"])')"
+    f0="$(ls "$SNAP"/frame-*.png | head -1)"
+    f1="$(ls "$SNAP"/frame-*.png | tail -1)"
+    "$BIN" diff "$f0" "$f1" --json | grep -q '"has_diff":true'
+    echo "ok: la animación cambia entre fotogramas"
+    "$BIN" export --video video.mp4 --duration 1 --fps 10 --quality draft --json > video4.json
+    python3 - <<'PY'
+import json
+j = json.load(open('video4.json'))
+assert j['ok'] and j['target'] == 'video' and j['fps'] == 10 and j['quality'] == 'draft', j
+b = open('video.mp4', 'rb').read()
+assert len(b) > 10000 and b[4:8] == b'ftyp', (len(b), b[:12])
+print('ok: export --video generó MP4 con bloodmotion (' + str(len(b)) + ' B)')
+PY
+fi
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"export_video","arguments":{"file":"mcp.mp4","duration":1,"fps":8,"quality":"draft"}}}' \
+  | "$BIN" mcp > mcp_f6.jsonl
+python3 - <<'PY'
+import json, os
+lines = [json.loads(l) for l in open('mcp_f6.jsonl')]
+tools = [t['name'] for t in lines[0]['result']['tools']]
+assert len(tools) == 24 and 'export_video' in tools, tools
+txt = lines[1]['result']['content'][0]['text']
+assert lines[1]['result']['isError'] is False, txt
+j = json.loads(txt)
+assert j['target'] == 'video' and os.path.getsize('mcp.mp4') > 10000, j
+print('ok: MCP export_video')
+PY
+
+echo "== F6: renderer compartido (LIENZO_RENDERER)"
+cp -r "$ROOT/fixtures/demo" "$WORK/pool"
+cd "$WORK/pool"
+"$BIN" observe --json > one.json
+cp out/render/index.png one-index.png
+cp out/render/p_1.png one-p1.png
+cp out/inspect.json one-inspect.json
+"$BIN" render --node t_title --scale 2 --json > one-node.json
+cp out/render/t_title.png one-node.png
+POOL_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+export POOL_PORT
+blood-browser serve --port "$POOL_PORT" --workers 1 > pool-serve.log 2>&1 &
+POOL_PID=$!
+python3 - <<'PY'
+import os, time, urllib.request
+url = 'http://127.0.0.1:%s/ready' % os.environ['POOL_PORT']
+for _ in range(100):
+    try:
+        urllib.request.urlopen(url, timeout=1).read()
+        break
+    except Exception:
+        time.sleep(0.05)
+else:
+    raise SystemExit('el renderer compartido no arrancó')
+PY
+export LIENZO_RENDERER="http://127.0.0.1:$POOL_PORT"
+"$BIN" observe --json > pool.json
+cp out/render/index.png pool-index.png
+cp out/render/p_1.png pool-p1.png
+cp out/inspect.json pool-inspect.json
+"$BIN" render --node t_title --scale 2 --json > pool-node.json
+"$BIN" diff one-index.png pool-index.png --json | grep -q '"pixels":0'
+"$BIN" diff one-p1.png pool-p1.png --json | grep -q '"pixels":0'
+"$BIN" diff one-node.png out/render/t_title.png --json | grep -q '"pixels":0'
+cmp one-inspect.json pool-inspect.json
+unset LIENZO_RENDERER
+kill "$POOL_PID" 2>/dev/null || true
+wait "$POOL_PID" 2>/dev/null || true
+POOL_PID=""
+echo "ok: renderer compartido devuelve PNG e inspect idénticos al modo subproceso"
+
 echo "ok: integración completa"

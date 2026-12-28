@@ -1,0 +1,117 @@
+namespace lienzo.pool
+
+/// Minimal HTTP/1.1 client for an already running `blood-browser serve`.
+/// Enabled when LIENZO_RENDERER is set to http://127.0.0.1:<port> (or localhost).
+pub struct Reply { pub ok: bool, pub status: u64, pub body: Vec<u8>, pub message: str }
+
+priv fn parse_port(url: str) -> Option<u16> {
+    let trimmed = url.trim()
+    let rest = if trimmed.starts_with("http://") {
+        trimmed[7..trimmed.len()].clone()
+    } else {
+        return .None
+    }
+    let hostport = if rest.ends_with("/") { rest[0..rest.len() - 1].clone() } else { rest.clone() }
+    let colon = if hostport.starts_with("127.0.0.1:") { 10u64 } else if hostport.starts_with("localhost:") { 10u64 } else { return .None }
+    let pstr = hostport[colon..hostport.len()]
+    let p: Option<u64> = try { .Some(std.num.parse_u64(pstr)?) } catch { _ => .None }
+    match p {
+        .Some(n) => if n >= 1 && n <= 65535 { .Some(n.to_u16()) } else { .None },
+        .None => .None,
+    }
+}
+
+/// Port of the shared renderer configured in LIENZO_RENDERER, if any.
+pub fn configured_port() -> Option<u16> needs { std.sys.Env } {
+    match std.sys.Env.var("LIENZO_RENDERER") {
+        .Some(url) => parse_port(url),
+        .None => .None,
+    }
+}
+
+pub fn env_mode() -> bool needs { std.sys.Env } {
+    match std.sys.Env.var("LIENZO_RENDERER") {
+        .Some(url) => !url.trim().is_empty(),
+        .None => false,
+    }
+}
+
+priv fn find_header_end(data: [u8]) -> u64 {
+    if data.len() < 4 { return 0 }
+    let i: u64 = 0
+    while i + 3 < data.len() {
+        if data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10 { return i + 4 }
+        i += 1
+    }
+    0
+}
+
+priv fn parse_status(line: str) -> u64 {
+    let parts = line.split(" ")
+    if parts.len() < 2 { return 0 }
+    let p: Option<u64> = try { .Some(std.num.parse_u64(parts[1].trim())?) } catch { _ => .None }
+    p ?? 0
+}
+
+/// POST a JSON body to the local Blood Browser HTTP service and return status + raw body.
+pub fn post(port: u16, path: str, body: str) -> Reply needs { std.sys.Net } {
+    let addr = std.sys.SocketAddr.localhost(port)
+    let fd: std.os.Fd = try {
+        std.sys.Net.connect(addr, std.Option.None)?
+    } catch {
+        std.sys.IoError { .. } => return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "no se pudo conectar al renderer compartido (¿está corriendo blood-browser serve?)" },
+    }
+    let fd_raw = std.os.into_raw(move fd)
+    let req = "POST $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n"
+    let tx = std.bytes.Bytes.with_capacity(req.len() + body.len())
+    tx.push_str(req)
+    tx.push_str(body)
+    let fs = std.os.from_raw(fd_raw)
+    let sent_res: Option<()> = try {
+        std.sys.Net.send(fs, tx.view_of())?
+        .Some(())
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let _ = std.os.into_raw(move fs)
+    let sent_ok = sent_res.is_some()
+    if !sent_ok {
+        let f0 = std.os.from_raw(fd_raw)
+        std.sys.Net.close_quiet(move f0)
+        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "no se pudo enviar el pedido al renderer compartido" }
+    }
+    let resp = std.bytes.Bytes.with_capacity(65536)
+    let read_err = false
+    loop {
+        let f = std.os.from_raw(fd_raw)
+        let got: u64 = try {
+            std.sys.Net.recv_upto(f, mut resp, 65536)?
+        } catch {
+            std.sys.IoError { .. } => { read_err = true; 0 },
+        }
+        let _ = std.os.into_raw(move f)
+        if read_err || got == 0 { break }
+        if resp.len() > 33_554_432 { read_err = true; break }
+    }
+    let f_end = std.os.from_raw(fd_raw)
+    std.sys.Net.close_quiet(move f_end)
+    if read_err {
+        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "error leyendo la respuesta del renderer compartido" }
+    }
+    let raw = resp.view_of()
+    let hend = find_header_end(raw)
+    if hend == 0 {
+        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "respuesta HTTP inválida del renderer compartido" }
+    }
+    let head = try { std.bytes.to_str(raw[0..hend])? } catch { _ => "" }
+    let first = head.split("\r\n")
+    let status = if first.len() > 0 { parse_status(first[0].clone()) } else { 0 }
+    let out = Vec.with_capacity<u8>(raw.len() - hend)
+    for i in hend..raw.len() { out.push(raw[i]) }
+    let ok = status == 200
+    let msg = if ok { "" } else {
+        let t = try { std.bytes.to_str(out.view_of())? } catch { _ => "" }
+        if t.is_empty() { "HTTP $status" } else { t.clone() }
+    }
+    Reply { ok: ok, status: status, body: out, message: msg }
+}

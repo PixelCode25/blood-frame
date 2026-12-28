@@ -66,6 +66,7 @@ priv fn changed_fields(a: NEntry, b: NEntry, mut fields: Vec<str>) {
     if na.max_h != nb.max_h { fields.push("max_h".clone()) }
     if na.has_pos != nb.has_pos || na.pos_x != nb.pos_x || na.pos_y != nb.pos_y { fields.push("pos".clone()) }
     if na.style != nb.style { fields.push("style".clone()) }
+    if na.d != nb.d { fields.push("d".clone()) }
 }
 
 priv fn font_key(f: lienzo.model.FontFace) -> str {
@@ -190,6 +191,54 @@ priv fn has_page(d: lienzo.model.Doc, id: str) -> bool {
 }
 
 /// Semantic diff between two documents as a JSON array of changes.
+priv fn anim_key(a: lienzo.model.Animation) -> str {
+    "${a.node}|${a.property}"
+}
+
+priv fn anim_sig(a: lienzo.model.Animation) -> str {
+    let out = "${a.node}|${a.property}|${a.start}|${a.duration}|${a.ease}|"
+    for k in a.keys { out.push("${k},") }
+    out
+}
+
+priv fn find_anim(d: lienzo.model.Doc, key: str) -> Option<lienzo.model.Animation> {
+    for a in d.animations {
+        if anim_key(a) == key { return .Some(a.clone()) }
+    }
+    .None
+}
+
+priv fn diff_animations(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>) {
+    let keys = Vec.new<str>()
+    for x in a.animations {
+        let k = anim_key(x)
+        if !keys.contains(k.clone()) { keys.push(k) }
+    }
+    for x in b.animations {
+        let k = anim_key(x)
+        if !keys.contains(k.clone()) { keys.push(k) }
+    }
+    keys.sort_by { x, y => x.cmp(y) }
+    for k in keys {
+        let fa = find_anim(a, k.clone())
+        let fb = find_anim(b, k.clone())
+        match fa {
+            .Some(xa) => match fb {
+                .Some(xb) => {
+                    if anim_sig(xa) != anim_sig(xb) {
+                        items.push("{\"kind\":\"animation_changed\",\"node\":${jstr(xa.node)},\"property\":${jstr(xa.property)}}")
+                    }
+                },
+                .None => items.push("{\"kind\":\"animation_removed\",\"node\":${jstr(xa.node)},\"property\":${jstr(xa.property)}}"),
+            },
+            .None => match fb {
+                .Some(xb) => items.push("{\"kind\":\"animation_added\",\"node\":${jstr(xb.node)},\"property\":${jstr(xb.property)}}"),
+                .None => (),
+            },
+        }
+    }
+}
+
 pub fn doc_diff(a: lienzo.model.Doc, b: lienzo.model.Doc) -> DiffOut {
     let items = Vec.new<str>()
     if a.name != b.name {
@@ -221,6 +270,7 @@ pub fn doc_diff(a: lienzo.model.Doc, b: lienzo.model.Doc) -> DiffOut {
     }
     diff_fonts(a, b, mut items)
     diff_styles(a, b, mut items)
+    diff_animations(a, b, mut items)
     if a.version != b.version {
         items.push("{\"kind\":\"version\",\"from\":${a.version},\"to\":${b.version}}")
     }

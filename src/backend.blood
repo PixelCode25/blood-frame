@@ -14,10 +14,137 @@ priv fn exit_ok(ex: std.sys.Exit) -> bool {
     if ex is .Code { code } { code == 0 } else { false }
 }
 
+priv fn parent_dir(path: str) -> str {
+    let last: Option<u64> = .None
+    for i in 0..path.len() {
+        if path.byte(i) == 47 { last = .Some(i) }
+    }
+    match last {
+        .Some(i) => if i == 0 { "/".clone() } else { path[0..i].clone() },
+        .None => "".clone(),
+    }
+}
+
+priv fn replace_all(s: str, needle: str, repl: str) -> str {
+    if needle.is_empty() { return s.clone() }
+    let out = ""
+    let at: u64 = 0
+    loop {
+        let found: Option<u64> = try {
+            .Some(std.text.find_from(s, needle, at)?)
+        } catch {
+            std.NotFound { .. } => .None,
+        }
+        match found {
+            .None => {
+                if at < s.len() { out.push(s[at..s.len()]) }
+                break
+            },
+            .Some(idx) => {
+                if idx > at { out.push(s[at..idx]) }
+                out.push(repl)
+                at = idx + needle.len()
+            },
+        }
+    }
+    out
+}
+
+priv fn mime_of(ref: str) -> str {
+    if ref.ends_with(".png") { return "image/png" }
+    if ref.ends_with(".jpg") || ref.ends_with(".jpeg") { return "image/jpeg" }
+    if ref.ends_with(".gif") { return "image/gif" }
+    if ref.ends_with(".webp") { return "image/webp" }
+    if ref.ends_with(".svg") { return "image/svg+xml" }
+    if ref.ends_with(".woff2") { return "font/woff2" }
+    if ref.ends_with(".woff") { return "font/woff" }
+    if ref.ends_with(".ttf") { return "font/ttf" }
+    if ref.ends_with(".otf") { return "font/otf" }
+    "application/octet-stream"
+}
+
+priv fn collect_refs(html: str, prefix: str, mut refs: Vec<str>) {
+    let at: u64 = 0
+    loop {
+        let found: Option<u64> = try {
+            .Some(std.text.find_from(html, prefix, at)?)
+        } catch {
+            std.NotFound { .. } => .None,
+        }
+        match found {
+            .None => break,
+            .Some(i) => {
+                let start = i + prefix.len()
+                let qend: Option<u64> = try { Option.Some(std.text.find_from(html, "\"", start)?) } catch { std.NotFound { .. } => Option.None }
+                match qend {
+                    .Some(j) => {
+                        if j > start {
+                            let r = html[start..j].clone()
+                            if !r.starts_with("data:") && !r.starts_with("http:") && !r.starts_with("https:") && !r.starts_with("file:") && !r.starts_with("//") && !r.starts_with("#") && !refs.contains(r.clone()) {
+                                refs.push(r)
+                            }
+                        }
+                        at = j + 1
+                    },
+                    .None => break,
+                }
+            },
+        }
+    }
+}
+
+/// Read a file:// HTML document and inline its relative css/image/font assets as data URIs.
+priv fn inline_html(html_url: str) -> Option<str> needs { std.sys.Fs } {
+    let path = if html_url.starts_with("file://") { html_url[7..html_url.len()].clone() } else { html_url.clone() }
+    let base: Option<str> = try { Option.Some(std.sys.Fs.read_text(path)?) } catch { _ => Option.None }
+    match base {
+        .None => .None,
+        .Some(original) => {
+            let parent = parent_dir(if html_url.starts_with("file://") { html_url[7..html_url.len()].clone() } else { html_url.clone() })
+            let refs = Vec.new<str>()
+            collect_refs(original.clone(), "url(\"", mut refs)
+            collect_refs(original.clone(), "src=\"", mut refs)
+            let out = original.clone()
+            for r in refs {
+                let full = if parent.is_empty() { r.clone() } else { std.path.join(parent, r.clone()) }
+                let loaded: Option<Vec<u8>> = try { Option.Some(std.sys.Fs.read(full)?) } catch { _ => Option.None }
+                match loaded {
+                    .Some(bytes) => {
+                        let b64 = std.enc.base64_str(bytes, std.enc.Base64.Standard)
+                        let uri = "data:${mime_of(r.clone())};base64,$b64"
+                        out = replace_all(out.clone(), r, uri)
+                    },
+                    .None => (),
+                }
+            }
+            .Some(out)
+        },
+    }
+}
+
 /// Render a screenshot of html_url (file://...) to png_path with blood-browser.
 /// selector = "" captures the whole page; otherwise capture that CSS selector.
 /// scale = "" keeps the default device scale (1); otherwise it is passed as --scale.
-pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool, selector: str, scale: str) -> ShotResult needs { std.sys.Process } {
+pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool, selector: str, scale: str) -> ShotResult needs { std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Net } {
+    if lienzo.pool.env_mode() {
+        let port = match lienzo.pool.configured_port() {
+            .Some(p) => p,
+            .None => return ShotResult { ok: false, code: 2, message: "LIENZO_RENDERER debe ser http://127.0.0.1:<puerto>" },
+        }
+        let html = match inline_html(html_url) {
+            .Some(x) => x,
+            .None => return ShotResult { ok: false, code: 3, message: "no se pudo leer el HTML para el renderer compartido" },
+        }
+        let body = "{\"html\":${std.json.encode(html)},\"width\":${w},\"height\":${h},\"full_page\":${full_page}"
+        body.push(",\"selector\":${std.json.encode(selector)}")
+        if !scale.is_empty() { body.push(",\"scale\":${scale}") }
+        body.push("}")
+        let rep = lienzo.pool.post(port, "/v1/screenshot", body)
+        if !rep.ok { return ShotResult { ok: false, code: 6, message: rep.message } }
+        let wrote = try { std.sys.Fs.write(png_path, rep.body)?; true } catch { std.sys.IoError { .. } => false }
+        if !wrote { return ShotResult { ok: false, code: 3, message: "no se pudo escribir $png_path" } }
+        return ShotResult { ok: true, code: 0, message: "" }
+    }
     let cmd = std.sys.command("blood-browser")
     std.sys.arg(mut cmd, "screenshot")
     std.sys.arg(mut cmd, "--viewport")
@@ -85,7 +212,22 @@ pub fn pdf(html_url: str, pdf_path: str, w: u64, h: u64) -> ShotResult needs { s
 }
 
 /// Evaluate a JavaScript snippet on html_url and return its JSON stdout.
-pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs { std.sys.Process } {
+pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs { std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Net } {
+    if lienzo.pool.env_mode() {
+        let port = match lienzo.pool.configured_port() {
+            .Some(p) => p,
+            .None => return EvalResult { ok: false, code: 2, json: "", message: "LIENZO_RENDERER debe ser http://127.0.0.1:<puerto>" },
+        }
+        let html = match inline_html(html_url) {
+            .Some(x) => x,
+            .None => return EvalResult { ok: false, code: 3, json: "", message: "no se pudo leer el HTML para el renderer compartido" },
+        }
+        let body = "{\"html\":${std.json.encode(html)},\"width\":${w},\"height\":${h},\"script\":${std.json.encode(script)}}"
+        let rep = lienzo.pool.post(port, "/v1/evaluate", body)
+        if !rep.ok { return EvalResult { ok: false, code: 6, json: "", message: rep.message } }
+        let js = try { std.bytes.to_str(rep.body.view_of())? } catch { _ => "" }
+        return EvalResult { ok: true, code: 0, json: js.trim().clone(), message: "" }
+    }
     let cmd = std.sys.command("blood-browser")
     std.sys.arg(mut cmd, "eval")
     std.sys.arg(mut cmd, "--viewport")
@@ -130,11 +272,13 @@ pub fn svg_script() -> str {
         id: el.getAttribute('data-id'), type: type,
         x: h(r.left - pr.left), y: h(r.top - pr.top), w: h(r.width), h: h(r.height),
         bg: cs.backgroundColor,
+        bg_img: (cs.backgroundImage && cs.backgroundImage !== 'none') ? cs.backgroundImage : '',
         radius: type === 'ellipse' ? 0 : h(parseFloat(cs.borderTopLeftRadius) || 0),
         has_bw: false, bw: 0, bcolor: '',
         has_sh: false, sdx: 0, sdy: 0, sblur: 0, scolor: '', salpha: 100,
         text: '', font: '', size: 0, weight: 0, italic: false, color: '', tracking: 0, base: 0,
-        src: '', fit: '', lines: [], ltexts: [], clips: []
+        src: '', fit: '', path_d: '', pfill: '', pstroke: '', psw: 0,
+        lines: [], ltexts: [], clips: []
       };
       if (o.bg === 'rgba(0, 0, 0, 0)' || o.bg === 'transparent') { o.bg = ''; }
       const bstyle = cs.borderTopStyle;
@@ -244,6 +388,15 @@ pub fn svg_script() -> str {
         o.fit = cs.objectFit || 'fill';
       } else if (type === 'icon') {
         o.src = el.getAttribute('data-src') || '';
+      } else if (type === 'path') {
+        const pe = el.querySelector('path');
+        if (pe) {
+          o.path_d = pe.getAttribute('d') || '';
+          const pcs = getComputedStyle(pe);
+          o.pfill = pcs.fill || '';
+          o.pstroke = pcs.stroke || '';
+          o.psw = h(parseFloat(pcs.strokeWidth) || 0);
+        }
       }
       nodes.push(o);
     });

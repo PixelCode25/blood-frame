@@ -24,6 +24,8 @@ struct ArgBag {
     tolerance: str = ""
     dir: str = ""
     duration: str = ""
+    fps: str = ""
+    quality: str = ""
     a: str = ""
     b: str = ""
 }
@@ -46,6 +48,8 @@ priv fn parse_args(text: str) -> ArgBag fails { std.json.Bad, std.Malformed } {
         else if std.json.Field.key_eq(f, "tolerance") { bag.tolerance = "${f.value.as_u64()?}" }
         else if std.json.Field.key_eq(f, "dir") { bag.dir = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "duration") { bag.duration = "${f.value.as_u64()?}" }
+        else if std.json.Field.key_eq(f, "fps") { bag.fps = "${f.value.as_u64()?}" }
+        else if std.json.Field.key_eq(f, "quality") { bag.quality = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "a") { bag.a = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "b") { bag.b = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "node") {
@@ -240,6 +244,15 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         if !bag.duration.is_empty() { a.push("--duration".clone()); a.push(bag.duration.clone()) }
         return run_cli(a)
     }
+    if name == "export_video" {
+        if bag.file.is_empty() { return tool_err("export_video necesita 'file'") }
+        let a: Vec<str> = ["export", "--video", bag.file, "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        if !bag.duration.is_empty() { a.push("--duration".clone()); a.push(bag.duration.clone()) }
+        if !bag.fps.is_empty() { a.push("--fps".clone()); a.push(bag.fps.clone()) }
+        if !bag.quality.is_empty() { a.push("--quality".clone()); a.push(bag.quality.clone()) }
+        return run_cli(a)
+    }
     if name == "list_templates" { return run_cli(["template", "list", "--json"]) }
     tool_err("herramienta desconocida '$name'")
 }
@@ -268,7 +281,8 @@ priv fn tools_json() -> str {
   {"name":"export_html","description":"Exporta HTML estático y assets a un directorio.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
   {"name":"export_pdf","description":"Exporta cada página como PDF de una página.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
   {"name":"export_svg","description":"Exporta cada página como SVG nativo con capas y texto.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
-  {"name":"export_film","description":"Exporta un film estático HyperFrames-style (index.html + assets).","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"}},"required":["dir"]}},
+  {"name":"export_film","description":"Exporta un film HyperFrames-style (index.html + assets) con las animaciones del documento.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"}},"required":["dir"]}},
+  {"name":"export_video","description":"Renderiza el film a MP4 con bloodmotion.","inputSchema":{"type":"object","properties":{"file":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"},"fps":{"type":"integer"},"quality":{"type":"string"}},"required":["file"]}},
   {"name":"list_templates","description":"Lista las plantillas disponibles para init.","inputSchema":{"type":"object","properties":{}}}
 ]
 """

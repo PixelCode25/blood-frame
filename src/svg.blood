@@ -14,6 +14,7 @@ struct MNode {
     pub w: i64
     pub h: i64
     pub bg: str
+    pub bg_img: str
     pub radius: i64
     pub has_bw: bool
     pub bw: i64
@@ -33,6 +34,10 @@ struct MNode {
     pub base: i64
     pub src: str
     pub fit: str
+    pub path_d: str
+    pub pfill: str
+    pub pstroke: str
+    pub psw: i64
     pub ltexts: Vec<str>
     pub lines: Vec<MLine>
     pub clips: Vec<MClip>
@@ -115,10 +120,10 @@ priv fn parse_clip(c: std.json.Cursor) -> MClip fails { std.json.Bad } {
 
 priv fn parse_mnode(c: std.json.Cursor) -> MNode fails { std.json.Bad } {
     let n = MNode {
-        id: "", kind: "", x: 0, y: 0, w: 0, h: 0, bg: "", radius: 0,
+        id: "", kind: "", x: 0, y: 0, w: 0, h: 0, bg: "", bg_img: "", radius: 0,
         has_bw: false, bw: 0, bcolor: "", has_sh: false, sdx: 0, sdy: 0, sblur: 0, scolor: "", salpha: 100,
         font: "", size: 0, weight: 0, italic: false, color: "", tracking: 0, base: 0,
-        src: "", fit: "", ltexts: [], lines: [], clips: [],
+        src: "", fit: "", path_d: "", pfill: "", pstroke: "", psw: 0, ltexts: [], lines: [], clips: [],
     }
     let fc = c
     while fc.next_field()? is .Some(f) {
@@ -129,6 +134,7 @@ priv fn parse_mnode(c: std.json.Cursor) -> MNode fails { std.json.Bad } {
         else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "bg") { n.bg = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "bg_img") { n.bg_img = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "has_bw") { n.has_bw = f.value.as_bool()? }
         else if std.json.Field.key_eq(f, "bw") { n.bw = f.value.as_i64()? }
@@ -148,6 +154,10 @@ priv fn parse_mnode(c: std.json.Cursor) -> MNode fails { std.json.Bad } {
         else if std.json.Field.key_eq(f, "base") { n.base = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "path_d") { n.path_d = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "pfill") { n.pfill = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "pstroke") { n.pstroke = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "psw") { n.psw = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "lines") {
             let ec = f.value
             let lc = ec
@@ -208,6 +218,125 @@ priv fn parse_pages(measure_json: str) -> Vec<MPage> fails { std.json.Bad, std.M
         else { let v = f.value; v.skip_value()? }
     }
     pages
+}
+
+priv fn split_top(s: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let depth: i64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s.byte(i)
+        if c == 40 { depth += 1 }
+        else if c == 41 { depth -= 1 }
+        else if c == sep && depth == 0 {
+            out.push(s[start..i].trim().clone())
+            start = i + 1
+        }
+        i += 1
+    }
+    if start <= s.len() { out.push(s[start..s.len()].trim().clone()) }
+    out
+}
+
+priv fn fmt3(v: f64) -> str {
+    let neg = v < 0.0
+    let a = if neg { -v } else { v }
+    let mi = (a * 1000.0 + 0.5).to_i64()
+    let whole = mi / 1000
+    let frac = mi % 1000
+    let out = ""
+    if neg && mi != 0 { out.push("-") }
+    out.push("${whole}")
+    if frac != 0 {
+        out.push(".")
+        let d3 = frac / 100
+        let r1 = frac % 100
+        let d2 = r1 / 10
+        let d1 = r1 % 10
+        out.push("${d3}")
+        if d1 != 0 { out.push("${d2}${d1}") }
+        else if d2 != 0 { out.push("${d2}") }
+    }
+    out
+}
+
+priv fn parse_stop(raw: str, idx: u64, count: u64) -> (str, f64) {
+    let depth: i64 = 0
+    let sp: Option<u64> = .None
+    let i: u64 = 0
+    while i < raw.len() {
+        let c = raw.byte(i)
+        if c == 40 { depth += 1 }
+        else if c == 41 { depth -= 1 }
+        else if c == 32 && depth == 0 { sp = .Some(i) }
+        i += 1
+    }
+    let def = if count > 1 { idx.to_f64() * 100.0 / (count - 1).to_f64() } else { 0.0 }
+    match sp {
+        .Some(at) => {
+            let tail = raw[at + 1..raw.len()].trim()
+            if tail.ends_with("%") {
+                let num = tail[0..tail.len() - 1].trim()
+                let pct: Option<f64> = try { .Some(std.num.parse_f64(num)?) } catch { _ => .None }
+                match pct {
+                    .Some(v) => return (raw[0..at].trim().clone(), v),
+                    .None => (),
+                }
+            }
+            (raw.trim().clone(), def)
+        },
+        .None => (raw.trim().clone(), def),
+    }
+}
+
+/// Emit a linear/radial gradient def for a measured CSS background-image; returns its id.
+priv fn emit_gradient(mut out: str, n: MNode) -> str {
+    let gid = "g_${n.id}"
+    let img = n.bg_img
+    if img.starts_with("linear-gradient(") {
+        let inner = img[16..img.len() - 1]
+        let parts = split_top(inner, ',')
+        let angle: f64 = 180.0
+        let first: u64 = 0
+        if parts.len() > 0 {
+            let p0 = parts[0]
+            if p0.ends_with("deg") {
+                let num = p0[0..p0.len() - 3].trim()
+                let a: Option<f64> = try { .Some(std.num.parse_f64(num)?) } catch { _ => .None }
+                match a { .Some(v) => { angle = v; first = 1 }, .None => () }
+            }
+        }
+        let rad = angle * 3.14159265358979323846 / 180.0
+        let dx = std.f64.sin(rad)
+        let dy = 0.0 - std.f64.cos(rad)
+        let x1 = 0.5 - dx * 0.5
+        let y1 = 0.5 - dy * 0.5
+        let x2 = 0.5 + dx * 0.5
+        let y2 = 0.5 + dy * 0.5
+        out.push("<defs><linearGradient id=\"${gid}\" x1=\"${fmt3(x1)}\" y1=\"${fmt3(y1)}\" x2=\"${fmt3(x2)}\" y2=\"${fmt3(y2)}\">")
+        let count = parts.len() - first
+        for k in first..parts.len() {
+            let (col, pct) = parse_stop(parts[k], k - first, count)
+            out.push("<stop offset=\"${fmt3(pct)}%\" stop-color=\"${lienzo.html.escape_attr(col)}\"/>")
+        }
+        out.push("</linearGradient></defs>\n")
+        return gid
+    }
+    if img.starts_with("radial-gradient(") {
+        let inner = img[16..img.len() - 1]
+        let parts = split_top(inner, ',')
+        let first = if parts.len() > 1 && !parts[0].contains("rgb") && !parts[0].starts_with("#") { 1 } else { 0 }
+        out.push("<defs><radialGradient id=\"${gid}\">")
+        let count = parts.len() - first
+        for k in first..parts.len() {
+            let (col, pct) = parse_stop(parts[k], k - first, count)
+            out.push("<stop offset=\"${fmt3(pct)}%\" stop-color=\"${lienzo.html.escape_attr(col)}\"/>")
+        }
+        out.push("</radialGradient></defs>\n")
+        return gid
+    }
+    gid
 }
 
 priv fn emit_fonts(mut out: str, d: lienzo.model.Doc, assets: str) {
@@ -287,6 +416,25 @@ priv fn emit_node(mut out: str, n: MNode, assets: str) needs { std.sys.Fs } {
     push_str_attr(mut out, "data-id", n.id)
     push_str_attr(mut out, "data-type", n.kind)
     out.push(">\n")
+
+    if n.kind == "path" {
+        if !n.path_d.is_empty() {
+            out.push("<path")
+            push_str_attr(mut out, "d", n.path_d)
+            let tr = "translate(${fmt_px2(n.x)} ${fmt_px2(n.y)})"
+            push_str_attr(mut out, "transform", tr)
+            let fill = if n.pfill.is_empty() { "#000000".clone() } else { n.pfill.clone() }
+            push_str_attr(mut out, "fill", fill)
+            if !n.pstroke.is_empty() && n.pstroke != "none" && n.psw > 0 {
+                push_str_attr(mut out, "stroke", n.pstroke)
+                push_num_attr(mut out, "stroke-width", n.psw)
+            }
+            out.push("/>\n")
+        }
+        out.push("</g>\n")
+        for _ in 0..n.clips.len() { out.push("</g>\n") }
+        return
+    }
 
     if n.kind == "text" {
         if !n.lines.is_empty() {
@@ -378,14 +526,20 @@ priv fn emit_node(mut out: str, n: MNode, assets: str) needs { std.sys.Fs } {
 
     // frame, group, rect, ellipse
     if n.has_sh { emit_shadow(mut out, n) }
-    if !n.bg.is_empty() {
+    if !n.bg.is_empty() || !n.bg_img.is_empty() {
+        let fill_attr = if !n.bg_img.is_empty() {
+            let gid = emit_gradient(mut out, n)
+            "url(#${gid})"
+        } else {
+            n.bg.clone()
+        }
         if n.kind == "ellipse" {
             out.push("<ellipse")
             push_num_attr(mut out, "cx", n.x + n.w / 2)
             push_num_attr(mut out, "cy", n.y + n.h / 2)
             push_num_attr(mut out, "rx", n.w / 2)
             push_num_attr(mut out, "ry", n.h / 2)
-            push_str_attr(mut out, "fill", n.bg)
+            push_str_attr(mut out, "fill", fill_attr)
             if n.has_sh { out.push(" filter=\"url(#fs_${n.id})\"") }
             out.push("/>\n")
         } else {
@@ -395,7 +549,7 @@ priv fn emit_node(mut out: str, n: MNode, assets: str) needs { std.sys.Fs } {
             push_num_attr(mut out, "width", n.w)
             push_num_attr(mut out, "height", n.h)
             if n.radius > 0 { push_num_attr(mut out, "rx", n.radius) }
-            push_str_attr(mut out, "fill", n.bg)
+            push_str_attr(mut out, "fill", fill_attr)
             if n.has_sh { out.push(" filter=\"url(#fs_${n.id})\"") }
             out.push("/>\n")
         }

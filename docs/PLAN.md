@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)**, **F4 (esquema v2 + fixture terrenos + fidelidad)** y **F5 (esquema v3 + export SVG/PDF/film + plantillas + iconos)** implementados.
+> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)**, **F4 (esquema v2 + fixture terrenos + fidelidad)**, **F5 (esquema v3 + export SVG/PDF/film + plantillas + iconos)** y **F6 (esquema v4 + decimales/gradientes/curvas + timeline + video + renderer compartido)** implementados.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -59,6 +59,17 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 
 **Estado: HECHO (2026-12-28).** Esquema **v3** (parse lee v1/v2/v3 y normaliza a 3, validate exige 3): nodos `icon` (SVG en `assets/`, tintado con `fill` vía máscara CSS) y `ellipse`, `letter_spacing` (texto/estilos, milésimas de em, -200..1000), lint `icon_missing`, diff de `letter_spacing`. `export` suma `--svg` (SVG nativo por página, iconos inline, clips y sombras), `--pdf` (Blood Browser PDF) y `--film` (composición HyperFrames-style con un clip por página y `--duration`); mantiene `--html`. Plantillas `blank`/`landing`/`slide` con `template list` e `init --template`. MCP con 23 herramientas (suma `export_pdf`, `export_svg`, `export_film`, `list_templates`). Fixture terrenos migrado a v3 con iconos Material Icons (Apache 2.0, `NOTICE.md` + licencia): 57 nodos, 24 `contrast`, golden regenerado. Tests: 23 unitarios; `tests/integration.sh` verde completo (F1–F5). Medido: binario 1.678.568 B (≈ 1,68 MB), `validate`/`lint`/`template list` ≈ 1 ms, `init --template` ≈ 4 ms, `export --svg/--pdf/--film` del fixture ≈ 34/68/40 ms con pico ≈ 31–33 MB; SVG 22 KB, PDF 218 KB, film HTML 24 KB. Detalle en `docs/notas/F5-export.md`.
 
+
+## F6 — Fidelidad, animación y video
+
+- Medidas decimales (f64) en nodos, textos y layout; gradientes CSS en `fill`; nodo `path` para curvas SVG con fill/borde.
+- Timeline de animaciones en el documento (`animations`: opacity/x/y/scale/rotate, keys, start, duration, ease) y film animado determinista sin GSAP.
+- Export `--film` con animaciones y duración extendida si hace falta; `export --video <mp4>` integrado con `bloodmotion` (`--fps`, `--quality`).
+- Renderer compartido opcional: `LIENZO_RENDERER=http://127.0.0.1:PORT` reutiliza `blood-browser serve` con assets inlineados; medido contra el modo subproceso.
+- Plantilla `poster` (1080×1350) con gradiente, curva, decimales y timeline; MCP `export_video` (24 herramientas).
+
+**Estado: HECHO (2026-12-28).** Esquema **v4** (parse v1–v4→4, validate exige 4). `src/pool.blood` nuevo; `html`/`svg`/`backend`/`cli`/`mcp`/`diff`/`templates` ampliados. Plantilla poster validada y `bloodmotion check` limpio; video MP4 verificado con fotogramas distintos; renderer compartido con PNG e inspect idénticos byte a byte. Tests: 25 unitarios; integración F1–F6 en verde. Binario 1.865.520 B (≈ 1,87 MB); demo con renderer compartido 39 ms en `render`/11,7 ms en `inspect` (subproceso 57/24 ms), terrenos pierde por assets pesados (192 vs 159 ms en `render`). Detalle en `docs/notas/F6-fidelidad-animacion.md`.
+
 ## Riesgos y mitigaciones
 
 | Riesgo | Impacto | Mitigación |
@@ -68,5 +79,5 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 | Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
 | Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
 | Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
-| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F5: binario ≈ 1,68 MB (1.678.568 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint`/`template list` ≈ 1 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB, `export --svg/--pdf/--film` ≈ 34/68/40 ms con pico ≈ 31–33 MB, `init --template` ≈ 4 ms. |
+| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F6: binario ≈ 1,87 MB (1.865.520 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint` ≈ 1 ms, `inspect` terrenos ≈ 24 ms, `render` terrenos ≈ 128 ms, `export --svg/--pdf/--film` terrenos ≈ 28/64/28 ms, `init --template` ≈ 1 ms; video 2 s/10 fps ≈ 0,46 s. El modo `LIENZO_RENDERER` conviene con docs livianos (demo) y no con assets pesados (terrenos). |
 | Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |
