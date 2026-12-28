@@ -1,7 +1,7 @@
 namespace lienzo.model
 
 /// Document format version understood by this build.
-pub const VERSION: u64 = 1
+pub const VERSION: u64 = 2
 
 /// A design token: CSS-ready value referenced from nodes as $name.
 pub struct Token {
@@ -9,12 +9,25 @@ pub struct Token {
     pub value: str
 }
 
-/// Auto-layout of a frame or group. mode is "none" or "stack".
+/// A custom font declared with @font-face. src is relative to assets/.
+/// weight is "400" or a range like "100 900"; style is "normal" or "italic".
+pub struct FontFace {
+    pub family: str
+    pub src: str
+    pub weight: str = "400"
+    pub style: str = "normal"
+}
+
+/// Auto-layout of a frame or group. mode is "none", "stack" or "grid".
+/// cols (1..24) is the number of grid columns; pad_x/pad_y override pad per axis.
 pub struct Layout {
     pub mode: str = "none"
     pub dir: str = "col"
     pub gap: u64 = 0
     pub pad: u64 = 0
+    pub pad_x: u64 = 0
+    pub pad_y: u64 = 0
+    pub cols: u64 = 0
     pub align: str = "start"
     pub justify: str = "start"
     pub wrap: bool = false
@@ -41,7 +54,25 @@ pub struct Node {
     pub align: str = "left"
     pub src: str = ""
     pub fit: str = "cover"
+    pub stroke: str = ""
+    pub stroke_w: u64 = 0
+    pub shadow: str = ""
+    pub italic: bool = false
+    pub min_w: u64 = 0
+    pub max_w: u64 = 0
+    pub min_h: u64 = 0
+    pub max_h: u64 = 0
+    pub pos_x: i64 = 0
+    pub pos_y: i64 = 0
+    pub has_pos: bool = false
+    pub style: str = ""
     pub children: Vec<Node> = []
+}
+
+/// A named reusable style. node holds the fields a node inherits from it.
+pub struct StyleDef {
+    pub name: str
+    pub node: Node
 }
 
 /// A page: a named canvas holding top-level nodes.
@@ -56,6 +87,8 @@ pub struct Doc {
     pub version: u64 = VERSION
     pub name: str = ""
     pub tokens: Vec<Token> = []
+    pub fonts: Vec<FontFace> = []
+    pub styles: Vec<StyleDef> = []
     pub pages: Vec<Page> = []
 }
 
@@ -114,6 +147,9 @@ priv fn parse_layout(c: std.json.Cursor) -> Layout fails { std.json.Bad, Invalid
         else if std.json.Field.key_eq(f, "dir") { l.dir = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "gap") { l.gap = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "pad") { l.pad = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "pad_x") { l.pad_x = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "pad_y") { l.pad_y = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "cols") { l.cols = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "align") { l.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "justify") { l.justify = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "wrap") { l.wrap = f.value.as_bool()? }
@@ -123,6 +159,27 @@ priv fn parse_layout(c: std.json.Cursor) -> Layout fails { std.json.Bad, Invalid
         }
     }
     l
+}
+
+priv fn parse_pos(c: std.json.Cursor) -> (i64, i64) fails { std.json.Bad, Invalid } {
+    let x: i64 = 0
+    let y: i64 = 0
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "x") { x = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "y") { y = f.value.as_i64()? }
+        else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    (x, y)
+}
+
+/// Style names are referenced from nodes as "$name"; accept plain "name" too.
+pub fn strip_style_ref(s: str) -> str {
+    if s.starts_with("$") { return s[1..s.len()].clone() }
+    s.clone()
 }
 
 priv fn parse_children(c: std.json.Cursor) -> Vec<Node> fails { std.json.Bad, Invalid } {
@@ -156,6 +213,21 @@ priv fn parse_node(c: std.json.Cursor) -> Node fails { std.json.Bad, Invalid } {
         else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "stroke") { n.stroke = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "stroke_w") { n.stroke_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "shadow") { n.shadow = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "italic") { n.italic = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "min_w") { n.min_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "max_w") { n.max_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "min_h") { n.min_h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "max_h") { n.max_h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "style") { n.style = strip_style_ref(f.value.as_str()?) }
+        else if std.json.Field.key_eq(f, "pos") {
+            let pair = parse_pos(f.value)?
+            n.pos_x = pair.0
+            n.pos_y = pair.1
+            n.has_pos = true
+        }
         else if std.json.Field.key_eq(f, "children") { n.children = parse_children(f.value)? }
         else {
             let v = f.value
@@ -172,6 +244,38 @@ priv fn parse_tokens(c: std.json.Cursor) -> Vec<Token> fails { std.json.Bad, Inv
         let name = std.text.from_utf8_slice(f.key_raw)?
         let value = f.value.as_str()?
         out.push(Token { name: name, value: value })
+    }
+    out
+}
+
+priv fn parse_fonts(c: std.json.Cursor) -> Vec<FontFace> fails { std.json.Bad, Invalid } {
+    let out = Vec.new<FontFace>()
+    let ec = c
+    while ec.next_elem()? is .Some(el) {
+        let ff = FontFace { family: "", src: "" }
+        let fc = el
+        while fc.next_field()? is .Some(f) {
+            if std.json.Field.key_eq(f, "family") { ff.family = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "src") { ff.src = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "weight") { ff.weight = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "style") { ff.style = f.value.as_str()? }
+            else {
+                let v = f.value
+                v.skip_value()?
+            }
+        }
+        out.push(ff)
+    }
+    out
+}
+
+priv fn parse_styles(c: std.json.Cursor) -> Vec<StyleDef> fails { std.json.Bad, Invalid, std.Malformed } {
+    let out = Vec.new<StyleDef>()
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        let name = std.text.from_utf8_slice(f.key_raw)?
+        let st = parse_node(f.value)?
+        out.push(StyleDef { name: name, node: st })
     }
     out
 }
@@ -198,9 +302,14 @@ pub fn parse(text: str) -> Doc fails { std.json.Bad, Invalid, std.Malformed } {
     let d = Doc { name: "" }
     let fc = c
     while fc.next_field()? is .Some(f) {
-        if std.json.Field.key_eq(f, "version") { d.version = f.value.as_u64()? }
+        if std.json.Field.key_eq(f, "version") {
+            let v = f.value.as_u64()?
+            if v == 1 || v == VERSION { d.version = VERSION } else { d.version = v }
+        }
         else if std.json.Field.key_eq(f, "name") { d.name = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "tokens") { d.tokens = parse_tokens(f.value)? }
+        else if std.json.Field.key_eq(f, "fonts") { d.fonts = parse_fonts(f.value)? }
+        else if std.json.Field.key_eq(f, "styles") { d.styles = parse_styles(f.value)? }
         else if std.json.Field.key_eq(f, "pages") {
             let pages = Vec.new<Page>()
             let ec = f.value
@@ -219,6 +328,11 @@ pub fn parse(text: str) -> Doc fails { std.json.Bad, Invalid, std.Malformed } {
 
 // ---------- Validation ----------
 
+/// Whether a raw CSS value would break out of its declaration.
+pub fn has_css_break(s: str) -> bool {
+    s.contains(";") || s.contains("{") || s.contains("}") || s.contains("\n")
+}
+
 priv fn check_ref(value: str, tokens: Vec<Token>, what: str) fails { Invalid } {
     if !value.starts_with("$") { return }
     let name = value[1..value.len()]
@@ -229,9 +343,87 @@ priv fn check_ref(value: str, tokens: Vec<Token>, what: str) fails { Invalid } {
     invalid("$what: unknown token reference '$name'")?
 }
 
-priv fn check_node(n: Node, tokens: Vec<Token>) fails { Invalid } {
+priv fn parse_weight_num(s: str) -> Option<u64> {
+    if s.is_empty() || s.len() > 4 { return .None }
+    let v: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < 48 || c > 57 { return .None }
+        v = v * 10 + (c - 48).to_u64()
+    }
+    .Some(v)
+}
+
+/// Weight is "400" or a range "100 900" (ascending, 1..1000).
+priv fn valid_weight(w: str) -> bool {
+    let sp: Option<u64> = try { .Some(std.text.find_from(w, " ", 0)?) } catch { std.NotFound { .. } => .None }
+    match sp {
+        .None => match parse_weight_num(w) {
+            .Some(a) => a >= 1 && a <= 1000,
+            .None => false,
+        },
+        .Some(i) => {
+            let left = w[0..i]
+            let right = w[i + 1..w.len()]
+            match parse_weight_num(left) {
+                .Some(a) => match parse_weight_num(right) {
+                    .Some(b) => a >= 1 && b <= 1000 && a < b,
+                    .None => false,
+                },
+                .None => false,
+            }
+        },
+    }
+}
+
+priv fn check_layout(l: Layout, what: str) fails { Invalid } {
+    if !(l.mode == "none" || l.mode == "stack" || l.mode == "grid") { invalid("$what has unknown layout mode '${l.mode}'")? }
+    if !(l.dir == "col" || l.dir == "row") { invalid("$what has unknown layout dir '${l.dir}'")? }
+    if !is_align(l.align) { invalid("$what has unknown layout align '${l.align}'")? }
+    if !is_justify(l.justify) { invalid("$what has unknown layout justify '${l.justify}'")? }
+    if l.mode == "grid" {
+        if l.cols == 0 || l.cols > 24 { invalid("$what is a grid and needs cols between 1 and 24")? }
+    } else if l.cols != 0 {
+        invalid("$what sets cols but layout mode is not grid")?
+    }
+    if l.gap > 2000 || l.pad > 2000 || l.pad_x > 2000 || l.pad_y > 2000 { invalid("$what layout spacing is too large (max 2000)")? }
+}
+
+priv fn styles_has(xs: Vec<StyleDef>, name: str) -> bool {
+    for s in xs {
+        if s.name == name { return true }
+    }
+    false
+}
+
+priv fn style_fields(xs: Vec<StyleDef>, name: str) -> Node {
+    for s in xs {
+        if s.name == name { return s.node.clone() }
+    }
+    Node { id: "", kind: "" }
+}
+
+priv fn check_style(st: StyleDef, tokens: Vec<Token>) fails { Invalid } {
+    if !valid_id(st.name) { invalid("style name '${st.name}' is invalid (use lowercase letter, digits, underscore)")? }
+    let n = st.node
+    check_ref(n.fill, tokens, "style '${st.name}' fill")?
+    check_ref(n.stroke, tokens, "style '${st.name}' stroke")?
+    check_ref(n.font, tokens, "style '${st.name}' font")?
+    check_ref(n.color, tokens, "style '${st.name}' color")?
+    check_layout(n.layout, "style '${st.name}' layout")?
+}
+
+priv fn check_node(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>) fails { Invalid } {
     if !valid_id(n.id) { invalid("node id '${n.id}' is invalid (use lowercase letter, digits, underscore)")? }
     if !is_kind(n.kind) { invalid("node '${n.id}' has unknown type '${n.kind}'")? }
+    if !n.style.is_empty() && !styles_has(styles, n.style) {
+        invalid("node '${n.id}' references unknown style '${n.style}'")?
+    }
+    check_ref(n.stroke, tokens, "node '${n.id}' stroke")?
+    if n.stroke_w > 64 { invalid("node '${n.id}' stroke_w is too large (max 64)")? }
+    if !n.shadow.is_empty() && has_css_break(n.shadow) { invalid("node '${n.id}' shadow cannot contain ';', '{', '}' or newlines")? }
+    if n.max_w != 0 && n.min_w > n.max_w { invalid("node '${n.id}' has min_w > max_w")? }
+    if n.max_h != 0 && n.min_h > n.max_h { invalid("node '${n.id}' has min_h > max_h")? }
     if n.kind != "frame" && n.kind != "group" && !n.children.is_empty() {
         invalid("node '${n.id}' of type '${n.kind}' cannot have children")?
     }
@@ -240,34 +432,48 @@ priv fn check_node(n: Node, tokens: Vec<Token>) fails { Invalid } {
         if n.src.starts_with("/") || n.src.contains("..") { invalid("image '${n.id}' src must be relative to assets/ and stay inside it")? }
         if !(n.fit == "cover" || n.fit == "contain" || n.fit == "fill") { invalid("image '${n.id}' has unknown fit '${n.fit}'")? }
     }
-    if n.kind == "text" {
-        if !(n.align == "left" || n.align == "center" || n.align == "right") { invalid("text '${n.id}' has unknown align '${n.align}'")? }
-        if n.size == 0 { invalid("text '${n.id}' needs size")? }
-        if n.color.is_empty() { invalid("text '${n.id}' needs color")? }
-        if n.font.starts_with("$") { check_ref(n.font, tokens, "text '${n.id}' font")? }
-        check_ref(n.color, tokens, "text '${n.id}' color")?
+    let eff = if n.style.is_empty() { n.clone() } else { merge_style(style_fields(styles.clone(), n.style.clone()), n) }
+    if eff.kind == "text" {
+        if !(eff.align == "left" || eff.align == "center" || eff.align == "right") { invalid("text '${n.id}' has unknown align '${eff.align}'")? }
+        if eff.size == 0 { invalid("text '${n.id}' needs size")? }
+        if eff.color.is_empty() { invalid("text '${n.id}' needs color")? }
+        if eff.font.starts_with("$") { check_ref(eff.font, tokens, "text '${n.id}' font")? }
+        check_ref(eff.color, tokens, "text '${n.id}' color")?
     }
     if n.kind == "frame" || n.kind == "group" || n.kind == "rect" {
         check_ref(n.fill, tokens, "node '${n.id}' fill")?
     }
-    let l = n.layout
-    if !(l.mode == "none" || l.mode == "stack") { invalid("node '${n.id}' has unknown layout mode '${l.mode}'")? }
-    if !(l.dir == "col" || l.dir == "row") { invalid("node '${n.id}' has unknown layout dir '${l.dir}'")? }
-    if !is_align(l.align) { invalid("node '${n.id}' has unknown layout align '${l.align}'")? }
-    if !is_justify(l.justify) { invalid("node '${n.id}' has unknown layout justify '${l.justify}'")? }
+    check_layout(eff.layout, "node '${n.id}' layout")?
     for ch in n.children {
-        check_node(ch, tokens)?
+        check_node(ch, tokens, styles)?
     }
 }
 
 /// Register and validate every node in a page.
-pub fn validate_tree(n: Node, tokens: Vec<Token>, mut ids: Set<str>) fails { Invalid } {
+pub fn validate_tree(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>, mut ids: Set<str>) fails { Invalid } {
     if ids.contains(n.id) { invalid("duplicate id '${n.id}'")? }
     ids.insert(n.id.clone())
-    check_node(n, tokens)?
+    check_node(n, tokens, styles.clone())?
     for ch in n.children {
-        validate_tree(ch, tokens, mut ids)?
+        validate_tree(ch, tokens, styles.clone(), mut ids)?
     }
+}
+
+/// Validate one @font-face entry.
+pub fn check_font(f: FontFace) fails { Invalid } {
+    if f.family.is_empty() { invalid("font needs family")? }
+    for bad in ["\"", "'", ";", "{", "}", "<", ">", "\n"] {
+        if f.family.contains(bad) { invalid("font family '${f.family}' has forbidden characters")? }
+    }
+    if f.src.is_empty() { invalid("font '${f.family}' needs src")? }
+    if f.src.starts_with("/") || f.src.contains("..") || f.src.contains("://") {
+        invalid("font '${f.family}' src must be relative to assets/ and stay inside it")?
+    }
+    for bad in ["\"", "'", ";", "{", "}", "<", ">", "\n", " "] {
+        if f.src.contains(bad) { invalid("font '${f.family}' src has forbidden characters")? }
+    }
+    if !valid_weight(f.weight) { invalid("font '${f.family}' has invalid weight '${f.weight}' (use 400 or a range like 100 900)")? }
+    if !(f.style == "normal" || f.style == "italic") { invalid("font '${f.family}' has unknown style '${f.style}'")? }
 }
 
 /// Validate the whole document including node rules and unique ids.
@@ -282,6 +488,18 @@ pub fn validate(d: Doc) fails { Invalid } {
             invalid("token '${t.name}' value cannot contain ';', '{', '}' or newlines")?
         }
     }
+    for f in d.fonts {
+        check_font(f)?
+    }
+    let seen_styles = Set.new<str>()
+    for st in d.styles {
+        if seen_styles.contains(st.name) { invalid("duplicate style '${st.name}'")? }
+        seen_styles.insert(st.name.clone())
+        check_style(st, d.tokens)?
+        if !st.node.shadow.is_empty() && has_css_break(st.node.shadow) {
+            invalid("style '${st.name}' shadow cannot contain ';', '{', '}' or newlines")?
+        }
+    }
     if d.pages.is_empty() { invalid("document needs at least one page")? }
     let ids = Set.new<str>()
     for p in d.pages {
@@ -291,7 +509,7 @@ pub fn validate(d: Doc) fails { Invalid } {
     }
     for p in d.pages {
         for ch in p.children {
-            validate_tree(ch, d.tokens, mut ids)?
+            validate_tree(ch, d.tokens, d.styles.clone(), mut ids)?
         }
     }
 }
@@ -339,6 +557,9 @@ priv fn emit_layout(mut out: str, l: Layout, ind: str) {
     if l.dir != "col" { out.push(",\n"); push_key(mut out, "dir", inner); out.push("\"${l.dir}\"") }
     if l.gap != 0 { out.push(",\n"); push_key(mut out, "gap", inner); out.push("${l.gap}") }
     if l.pad != 0 { out.push(",\n"); push_key(mut out, "pad", inner); out.push("${l.pad}") }
+    if l.pad_x != 0 { out.push(",\n"); push_key(mut out, "pad_x", inner); out.push("${l.pad_x}") }
+    if l.pad_y != 0 { out.push(",\n"); push_key(mut out, "pad_y", inner); out.push("${l.pad_y}") }
+    if l.mode == "grid" { out.push(",\n"); push_key(mut out, "cols", inner); out.push("${l.cols}") }
     if l.align != "start" { out.push(",\n"); push_key(mut out, "align", inner); out.push("\"${l.align}\"") }
     if l.justify != "start" { out.push(",\n"); push_key(mut out, "justify", inner); out.push("\"${l.justify}\"") }
     if l.wrap { out.push(",\n"); push_key(mut out, "wrap", inner); out.push("true") }
@@ -378,6 +599,31 @@ priv fn emit_node(mut out: str, n: Node, ind: str) {
     if !n.fill.is_empty() { out.push(",\n"); push_key(mut out, "fill", inner); out.push("\"${n.fill}\"") }
     if n.radius != 0 { out.push(",\n"); push_key(mut out, "radius", inner); out.push("${n.radius}") }
     if n.grow { out.push(",\n"); push_key(mut out, "grow", inner); out.push("true") }
+    if !n.stroke.is_empty() { out.push(",\n"); push_key(mut out, "stroke", inner); out.push("\"${n.stroke}\"") }
+    if n.stroke_w != 0 { out.push(",\n"); push_key(mut out, "stroke_w", inner); out.push("${n.stroke_w}") }
+    if !n.shadow.is_empty() { out.push(",\n"); push_key(mut out, "shadow", inner); out.push("\"${escape(n.shadow)}\"") }
+    if n.italic { out.push(",\n"); push_key(mut out, "italic", inner); out.push("true") }
+    if n.min_w != 0 { out.push(",\n"); push_key(mut out, "min_w", inner); out.push("${n.min_w}") }
+    if n.max_w != 0 { out.push(",\n"); push_key(mut out, "max_w", inner); out.push("${n.max_w}") }
+    if n.min_h != 0 { out.push(",\n"); push_key(mut out, "min_h", inner); out.push("${n.min_h}") }
+    if n.max_h != 0 { out.push(",\n"); push_key(mut out, "max_h", inner); out.push("${n.max_h}") }
+    if n.has_pos {
+        out.push(",\n")
+        push_key(mut out, "pos", inner)
+        out.push("{\n")
+        push_key(mut out, "x", "$inner  ")
+        out.push("${n.pos_x},\n")
+        push_key(mut out, "y", "$inner  ")
+        out.push("${n.pos_y}\n")
+        out.push("$inner}")
+    }
+    if !n.style.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "style", inner)
+        out.push("\"$")
+        out.push(n.style)
+        out.push("\"")
+    }
     if n.kind == "text" {
         if n.size != 0 { out.push(",\n"); push_key(mut out, "size", inner); out.push("${n.size}") }
         if n.weight != 0 { out.push(",\n"); push_key(mut out, "weight", inner); out.push("${n.weight}") }
@@ -389,7 +635,7 @@ priv fn emit_node(mut out: str, n: Node, ind: str) {
         if !n.src.is_empty() { out.push(",\n"); push_key(mut out, "src", inner); out.push("\"${n.src}\"") }
         if n.fit != "cover" { out.push(",\n"); push_key(mut out, "fit", inner); out.push("\"${n.fit}\"") }
     }
-    if n.layout.mode == "stack" {
+    if n.layout.mode == "stack" || n.layout.mode == "grid" {
         out.push(",\n")
         push_key(mut out, "layout", inner)
         emit_layout(mut out, n.layout, inner)
@@ -435,6 +681,121 @@ priv fn emit_page(mut out: str, p: Page, ind: str) {
     out.push("\n$ind}")
 }
 
+priv struct FontEntry { k: str, f: FontFace }
+
+priv fn font_key(f: FontFace) -> str {
+    "${f.family}|${f.style}|${f.weight}|${f.src}"
+}
+
+priv fn emit_font(mut out: str, f: FontFace, ind: str) {
+    let inner = "$ind  "
+    out.push(ind)
+    out.push("{\n")
+    push_key(mut out, "family", inner)
+    out.push("\"${escape(f.family)}\"")
+    out.push(",\n")
+    push_key(mut out, "src", inner)
+    out.push("\"${escape(f.src)}\"")
+    if f.weight != "400" {
+        out.push(",\n")
+        push_key(mut out, "weight", inner)
+        out.push("\"${escape(f.weight)}\"")
+    }
+    if f.style != "normal" {
+        out.push(",\n")
+        push_key(mut out, "style", inner)
+        out.push("\"${escape(f.style)}\"")
+    }
+    out.push("\n$ind}")
+}
+
+/// Canonical JSON object for a style definition (subset of node fields, fixed order).
+priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
+    let inner = "$ind  "
+    out.push("{\n")
+    let first = true
+    if n.w != 0 { push_key(mut out, "w", inner); out.push("${n.w}"); first = false }
+    if n.h != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "h", inner); out.push("${n.h}"); first = false
+    }
+    if !n.fill.is_empty() {
+        if !first { out.push(",\n") }
+        push_key(mut out, "fill", inner); out.push("\"${escape(n.fill)}\""); first = false
+    }
+    if n.radius != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "radius", inner); out.push("${n.radius}"); first = false
+    }
+    if n.grow {
+        if !first { out.push(",\n") }
+        push_key(mut out, "grow", inner); out.push("true"); first = false
+    }
+    if !n.stroke.is_empty() {
+        if !first { out.push(",\n") }
+        push_key(mut out, "stroke", inner); out.push("\"${escape(n.stroke)}\""); first = false
+    }
+    if n.stroke_w != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "stroke_w", inner); out.push("${n.stroke_w}"); first = false
+    }
+    if !n.shadow.is_empty() {
+        if !first { out.push(",\n") }
+        push_key(mut out, "shadow", inner); out.push("\"${escape(n.shadow)}\""); first = false
+    }
+    if n.italic {
+        if !first { out.push(",\n") }
+        push_key(mut out, "italic", inner); out.push("true"); first = false
+    }
+    if n.min_w != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "min_w", inner); out.push("${n.min_w}"); first = false
+    }
+    if n.max_w != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "max_w", inner); out.push("${n.max_w}"); first = false
+    }
+    if n.min_h != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "min_h", inner); out.push("${n.min_h}"); first = false
+    }
+    if n.max_h != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "max_h", inner); out.push("${n.max_h}"); first = false
+    }
+    if !n.font.is_empty() {
+        if !first { out.push(",\n") }
+        push_key(mut out, "font", inner); out.push("\"${escape(n.font)}\""); first = false
+    }
+    if n.size != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "size", inner); out.push("${n.size}"); first = false
+    }
+    if n.weight != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "weight", inner); out.push("${n.weight}"); first = false
+    }
+    if !n.color.is_empty() {
+        if !first { out.push(",\n") }
+        push_key(mut out, "color", inner); out.push("\"${escape(n.color)}\""); first = false
+    }
+    if n.line_height != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "line_height", inner); out.push("${n.line_height}"); first = false
+    }
+    if n.align != "left" {
+        if !first { out.push(",\n") }
+        push_key(mut out, "align", inner); out.push("\"${escape(n.align)}\""); first = false
+    }
+    if n.layout.mode == "stack" || n.layout.mode == "grid" {
+        if !first { out.push(",\n") }
+        push_key(mut out, "layout", inner)
+        emit_layout(mut out, n.layout, inner)
+        first = false
+    }
+    out.push("\n$ind}")
+}
+
 /// Canonical JSON text of the document: fixed key order, 2-space indent, UTF-8, trailing newline.
 pub fn to_json(d: Doc) -> str {
     let out = ""
@@ -457,6 +818,32 @@ pub fn to_json(d: Doc) -> str {
             out.push("\"")
             out.push(escape(sorted[i].value))
             out.push("\"")
+        }
+        out.push("\n  }")
+    }
+    if !d.fonts.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "fonts", "  ")
+        out.push("[\n")
+        let fe = Vec.new<FontEntry>()
+        for f in d.fonts { fe.push(FontEntry { k: font_key(f), f: f.clone() }) }
+        fe.sort_by { a, b => a.k.cmp(b.k) }
+        for i in 0..fe.len() {
+            if i > 0 { out.push(",\n") }
+            emit_font(mut out, fe[i].f, "    ")
+        }
+        out.push("\n  ]")
+    }
+    if !d.styles.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "styles", "  ")
+        out.push("{\n")
+        let sd = d.styles.clone()
+        sd.sort_by { a, b => a.name.cmp(b.name) }
+        for i in 0..sd.len() {
+            if i > 0 { out.push(",\n") }
+            push_key(mut out, sd[i].name, "    ")
+            emit_style_obj(mut out, sd[i].node, "    ")
         }
         out.push("\n  }")
     }
@@ -587,6 +974,21 @@ priv fn fill_node_fields(move n: Node, c: std.json.Cursor) -> Node fails { std.j
         else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "stroke") { n.stroke = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "stroke_w") { n.stroke_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "shadow") { n.shadow = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "italic") { n.italic = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "min_w") { n.min_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "max_w") { n.max_w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "min_h") { n.min_h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "max_h") { n.max_h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "style") { n.style = strip_style_ref(f.value.as_str()?) }
+        else if std.json.Field.key_eq(f, "pos") {
+            let pair = parse_pos(f.value)?
+            n.pos_x = pair.0
+            n.pos_y = pair.1
+            n.has_pos = true
+        }
         else if std.json.Field.key_eq(f, "children") { n.children = parse_children(f.value)? }
         else {
             let v = f.value
@@ -708,6 +1110,71 @@ pub fn default_viewport_w(d: Doc) -> u64 {
     if w == 0 { 1280 } else { w }
 }
 
+// ---------- Styles ----------
+
+/// Find a named style's fields (empty node when missing).
+pub fn find_style(d: Doc, name: str) -> Node {
+    for st in d.styles {
+        if st.name == name { return st.node.clone() }
+    }
+    Node { id: "", kind: "" }
+}
+
+/// Whether the document defines this style.
+pub fn has_style(d: Doc, name: str) -> bool {
+    for st in d.styles {
+        if st.name == name { return true }
+    }
+    false
+}
+
+/// Merge style fields (st) onto a node: fields the node leaves at their default adopt the style's value.
+pub fn merge_style(st: Node, n: Node) -> Node {
+    let out = n.clone()
+    if out.w == 0 { out.w = st.w }
+    if out.h == 0 { out.h = st.h }
+    if out.fill.is_empty() { out.fill = st.fill.clone() }
+    if out.radius == 0 { out.radius = st.radius }
+    if !out.grow { out.grow = st.grow }
+    if out.stroke.is_empty() { out.stroke = st.stroke.clone() }
+    if out.stroke_w == 0 { out.stroke_w = st.stroke_w }
+    if out.shadow.is_empty() { out.shadow = st.shadow.clone() }
+    if out.min_w == 0 { out.min_w = st.min_w }
+    if out.max_w == 0 { out.max_w = st.max_w }
+    if out.min_h == 0 { out.min_h = st.min_h }
+    if out.max_h == 0 { out.max_h = st.max_h }
+    if out.layout.mode == "none" { out.layout = st.layout.clone() }
+    if out.kind == "text" {
+        if out.font.is_empty() { out.font = st.font.clone() }
+        if out.size == 0 { out.size = st.size }
+        if out.weight == 0 { out.weight = st.weight }
+        if out.color.is_empty() { out.color = st.color.clone() }
+        if out.line_height == 0 { out.line_height = st.line_height }
+        if !out.italic { out.italic = st.italic }
+        if out.align == "left" { out.align = st.align.clone() }
+    }
+    out
+}
+
+/// Merge a named style onto a node: fields the node leaves at their default adopt the style's value.
+pub fn apply_style(d: Doc, n: Node) -> Node {
+    if n.style.is_empty() { return n.clone() }
+    merge_style(find_style(d, n.style), n)
+}
+
+/// Apply styles recursively through a subtree (returns a copy with styles resolved).
+pub fn resolve_tree(d: Doc, n: Node) -> Node {
+    let r = apply_style(d, n)
+    if r.children.is_empty() { return r }
+    let kids = Vec.new<Node>()
+    for ch in r.children.clone() {
+        kids.push(resolve_tree(d, ch))
+    }
+    let out = r.clone()
+    out.children = kids
+    out
+}
+
 // ---------- Tree edits (copy-on-write) ----------
 
 /// Append a child to a page or a frame/group node. Fails with Invalid if the parent is missing.
@@ -816,6 +1283,18 @@ priv fn tree_update(n: Node, id: str, patch: Node) -> (Node, bool) fails { Inval
         merged.align = patch.align.clone()
         merged.src = patch.src.clone()
         merged.fit = patch.fit.clone()
+        merged.stroke = patch.stroke.clone()
+        merged.stroke_w = patch.stroke_w
+        merged.shadow = patch.shadow.clone()
+        merged.italic = patch.italic
+        merged.min_w = patch.min_w
+        merged.max_w = patch.max_w
+        merged.min_h = patch.min_h
+        merged.max_h = patch.max_h
+        merged.has_pos = patch.has_pos
+        merged.pos_x = patch.pos_x
+        merged.pos_y = patch.pos_y
+        merged.style = patch.style.clone()
         if !patch.children.is_empty() { merged.children = patch.children.clone() }
         return (merged, true)
     }

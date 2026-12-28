@@ -351,4 +351,52 @@ kill "$SERVER_PID" 2>/dev/null || true
 wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
 
+echo "== F4: fixture terrenos (v2, fuentes, estilos y golden)"
+cp -r "$ROOT/fixtures/terrenos" "$WORK/terrenos"
+cd "$WORK/terrenos"
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":56'
+"$BIN" lint --json > lint.json
+python3 - <<'PY'
+import json
+d = json.load(open('lint.json'))
+assert d['ok'] and d['clean'] is False and d['count'] == 26, d
+assert {i['kind'] for i in d['issues']} == {'contrast'}, d
+print('ok: lint terrenos = 26 contrast (paleta real, esperado)')
+PY
+"$BIN" render --json | grep -q '"ok":true'
+"$BIN" inspect --json >/dev/null
+python3 - <<'PY'
+import json
+d = json.load(open('out/inspect.json'))
+assert len(d['alerts']) == 1, d['alerts']
+a = d['alerts'][0]
+assert a['id'] == 'cinta' and a['kind'] == 'overflow_x', a
+print('ok: única alerta = cinta overflow_x (ticker recortado, esperado)')
+PY
+cmp out/render/index.html golden/index.html
+python3 - <<'PY'
+import json
+a = json.load(open('out/inspect.json'))
+g = json.load(open('golden/inspect.json'))
+assert a == g, 'inspect no coincide con el golden'
+assert len(a['pages'][0]['nodes']) == 56, len(a['pages'][0]['nodes'])
+print('ok: HTML e inspect coinciden con el golden (56 nodos)')
+PY
+if cmp -s out/render/p_desktop.png golden/p_desktop.png; then
+    echo "ok: PNG idéntico al golden"
+else
+    "$BIN" diff golden/p_desktop.png out/render/p_desktop.png --json | grep -q '"pixels":0' \
+        || { echo "PNG difiere del golden"; exit 1; }
+    echo "ok: PNG coincide con el golden (0 px de diferencia)"
+fi
+"$BIN" snapshot base --json | grep -q '"ok":true.*"name":"base"'
+"$BIN" verify base --json | grep -q '"match":true.*"doc_changes":0.*"inspect_match":true'
+# El guardado canónico conserva la versión 2 sin cambios.
+H1="$(sha256sum doc.json | cut -d' ' -f1)"
+"$BIN" node update brand_dot '{}' --json >/dev/null
+H2="$(sha256sum doc.json | cut -d' ' -f1)"
+[ "$H1" = "$H2" ] || { echo "doc.json terrenos no es determinista"; exit 1; }
+grep -q '"version": 2' doc.json
+echo "ok: snapshot/verify y v2 determinista en terrenos"
+
 echo "ok: integración completa"

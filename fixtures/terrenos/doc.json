@@ -1,0 +1,860 @@
+{
+  "version": 2,
+  "name": "Terrenos · Header + Hero + Cinta",
+  "tokens": {
+    "color.bone": "#F4EFE3",
+    "color.bone2": "#EAE2D0",
+    "color.bone3": "#FBF8F2",
+    "color.bonemute": "#B9C5B7",
+    "color.forest": "#173526",
+    "color.ink": "#14231B",
+    "color.line": "#D8D0BD",
+    "color.linedark": "#33503F",
+    "color.mute": "#5A6558",
+    "color.terra": "#C6532B",
+    "color.white": "#FFFFFF"
+  },
+  "fonts": [
+    {
+      "family": "Fraunces",
+      "src": "fonts/fraunces-italic.woff2",
+      "weight": "100 900",
+      "style": "italic"
+    },
+    {
+      "family": "Fraunces",
+      "src": "fonts/fraunces.woff2",
+      "weight": "100 900"
+    },
+    {
+      "family": "Inter",
+      "src": "fonts/inter.woff2",
+      "weight": "100 900"
+    }
+  ],
+  "styles": {
+    "card": {
+      "fill": "$color.bone",
+      "radius": 22,
+      "stroke": "$color.line",
+      "stroke_w": 1,
+      "shadow": "0 18px 40px rgba(20,35,27,0.15)"
+    },
+    "cinta_item": {
+      "font": "Inter",
+      "size": 13,
+      "weight": 600,
+      "color": "$color.bone",
+      "line_height": 20
+    },
+    "eyebrow": {
+      "font": "Inter",
+      "size": 13,
+      "weight": 600,
+      "line_height": 18
+    },
+    "h1": {
+      "font": "Fraunces",
+      "size": 96,
+      "weight": 700,
+      "color": "$color.ink",
+      "line_height": 96
+    },
+    "stat_label": {
+      "font": "Inter",
+      "size": 13,
+      "weight": 400,
+      "color": "$color.mute",
+      "line_height": 18
+    },
+    "stat_value": {
+      "font": "Fraunces",
+      "size": 28,
+      "weight": 600,
+      "color": "$color.ink",
+      "line_height": 34
+    }
+  },
+  "pages": [
+    {
+      "id": "p_desktop",
+      "name": "Escritorio · 1440",
+      "children": [
+        {
+          "id": "header",
+          "type": "frame",
+          "name": "01 · Header",
+          "w": 1440,
+          "h": 92,
+          "fill": "$color.bone",
+          "children": [
+            {
+              "id": "brand_dot",
+              "type": "rect",
+              "name": "marca · cuadradito",
+              "w": 18,
+              "h": 18,
+              "fill": "$color.terra",
+              "radius": 5,
+              "pos": {
+                "x": 88,
+                "y": 37
+              }
+            },
+            {
+              "id": "brand_name",
+              "type": "text",
+              "name": "marca · Terrenos",
+              "w": 180,
+              "text": "Terrenos",
+              "font": "Fraunces",
+              "pos": {
+                "x": 116,
+                "y": 27
+              },
+              "size": 30,
+              "weight": 700,
+              "color": "$color.ink",
+              "line_height": 38
+            },
+            {
+              "id": "nav_terrenos",
+              "type": "text",
+              "name": "nav · Los terrenos",
+              "w": 96,
+              "text": "Los terrenos",
+              "font": "Inter",
+              "pos": {
+                "x": 668,
+                "y": 35
+              },
+              "size": 15,
+              "weight": 500,
+              "color": "$color.ink",
+              "line_height": 22
+            },
+            {
+              "id": "nav_consultar",
+              "type": "text",
+              "name": "nav · Cómo consultar",
+              "w": 120,
+              "text": "Cómo consultar",
+              "font": "Inter",
+              "pos": {
+                "x": 798,
+                "y": 35
+              },
+              "size": 15,
+              "weight": 500,
+              "color": "$color.ink",
+              "line_height": 22
+            },
+            {
+              "id": "nav_preguntas",
+              "type": "text",
+              "name": "nav · Preguntas",
+              "w": 79,
+              "text": "Preguntas",
+              "font": "Inter",
+              "pos": {
+                "x": 952,
+                "y": 35
+              },
+              "size": 15,
+              "weight": 500,
+              "color": "$color.ink",
+              "line_height": 22
+            },
+            {
+              "id": "cta_bg",
+              "type": "frame",
+              "name": "CTA · Escribinos",
+              "w": 156,
+              "h": 48,
+              "fill": "$color.forest",
+              "radius": 24,
+              "pos": {
+                "x": 1196,
+                "y": 22
+              },
+              "children": [
+                {
+                  "id": "cta_text",
+                  "type": "text",
+                  "name": "CTA · texto",
+                  "w": 80,
+                  "text": "Escribinos",
+                  "font": "Inter",
+                  "pos": {
+                    "x": 54,
+                    "y": 13
+                  },
+                  "size": 15,
+                  "weight": 600,
+                  "color": "$color.bone",
+                  "line_height": 22
+                }
+              ]
+            },
+            {
+              "id": "header_line",
+              "type": "rect",
+              "name": "hairline inferior",
+              "w": 1440,
+              "h": 1,
+              "fill": "$color.line",
+              "pos": {
+                "x": 0,
+                "y": 91
+              }
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "type": "frame",
+          "name": "02 · Hero",
+          "w": 1440,
+          "h": 794,
+          "fill": "$color.bone",
+          "children": [
+            {
+              "id": "hero_dot",
+              "type": "rect",
+              "name": "eyebrow · marca",
+              "w": 8,
+              "h": 8,
+              "fill": "$color.terra",
+              "radius": 2,
+              "pos": {
+                "x": 88,
+                "y": 57
+              }
+            },
+            {
+              "id": "hero_eyebrow",
+              "type": "text",
+              "name": "eyebrow · VENTA DIRECTA · PARAGUAY",
+              "w": 250,
+              "text": "VENTA DIRECTA · PARAGUAY",
+              "pos": {
+                "x": 106,
+                "y": 52
+              },
+              "style": "$eyebrow",
+              "color": "$color.ink"
+            },
+            {
+              "id": "h1_a",
+              "type": "text",
+              "name": "H1 · Dos terrenos,",
+              "w": 700,
+              "text": "Dos terrenos,",
+              "pos": {
+                "x": 88,
+                "y": 80
+              },
+              "style": "$h1"
+            },
+            {
+              "id": "h1_b",
+              "type": "text",
+              "name": "H1 · dos formas",
+              "w": 700,
+              "text": "dos formas",
+              "italic": true,
+              "pos": {
+                "x": 88,
+                "y": 176
+              },
+              "style": "$h1",
+              "color": "$color.terra"
+            },
+            {
+              "id": "h1_c",
+              "type": "text",
+              "name": "H1 · de empezar.",
+              "w": 700,
+              "text": "de empezar.",
+              "pos": {
+                "x": 88,
+                "y": 272
+              },
+              "style": "$h1"
+            },
+            {
+              "id": "hero_p",
+              "type": "text",
+              "name": "Hero · párrafo",
+              "w": 548,
+              "text": "Uno en San José de los Arroyos, con 3,5 hectáreas y construcción incluida. Otro en Ñemby, de calle a calle y todo amurallado. Elegí el tuyo y consultá por WhatsApp: te contestamos al instante, a cualquier hora.",
+              "font": "Inter",
+              "pos": {
+                "x": 88,
+                "y": 400
+              },
+              "size": 18,
+              "weight": 400,
+              "color": "$color.ink",
+              "line_height": 30
+            },
+            {
+              "id": "btn_bg",
+              "type": "frame",
+              "name": "Ver los terrenos",
+              "w": 183,
+              "h": 56,
+              "fill": "$color.forest",
+              "radius": 28,
+              "pos": {
+                "x": 88,
+                "y": 554
+              },
+              "children": [
+                {
+                  "id": "btn_text",
+                  "type": "text",
+                  "name": "Ver los terrenos · texto",
+                  "w": 128,
+                  "text": "Ver los terrenos",
+                  "font": "Inter",
+                  "pos": {
+                    "x": 28,
+                    "y": 17
+                  },
+                  "size": 16,
+                  "weight": 600,
+                  "color": "$color.bone",
+                  "line_height": 22
+                }
+              ]
+            },
+            {
+              "id": "link_text",
+              "type": "text",
+              "name": "Hero · enlace WhatsApp",
+              "w": 196,
+              "text": "Consultar por WhatsApp",
+              "font": "Inter",
+              "pos": {
+                "x": 301,
+                "y": 571
+              },
+              "size": 16,
+              "weight": 600,
+              "color": "$color.terra",
+              "line_height": 22
+            },
+            {
+              "id": "link_arrow",
+              "type": "text",
+              "name": "Hero · flecha NE",
+              "w": 24,
+              "text": "↗",
+              "font": "Inter",
+              "pos": {
+                "x": 501,
+                "y": 572
+              },
+              "size": 18,
+              "weight": 400,
+              "color": "$color.terra",
+              "line_height": 22
+            },
+            {
+              "id": "hero_line",
+              "type": "rect",
+              "name": "Hero · hairline datos",
+              "w": 640,
+              "h": 1,
+              "fill": "$color.line",
+              "pos": {
+                "x": 88,
+                "y": 660
+              }
+            },
+            {
+              "id": "stat_val_1",
+              "type": "text",
+              "name": "dato · 02",
+              "w": 270,
+              "text": "02",
+              "pos": {
+                "x": 88,
+                "y": 682
+              },
+              "style": "$stat_value"
+            },
+            {
+              "id": "stat_lab_1",
+              "type": "text",
+              "name": "dato · terrenos en venta",
+              "w": 260,
+              "text": "terrenos en venta",
+              "pos": {
+                "x": 88,
+                "y": 720
+              },
+              "style": "$stat_label"
+            },
+            {
+              "id": "stat_val_2",
+              "type": "text",
+              "name": "dato · 3,5 ha + 3.370 m²",
+              "w": 270,
+              "text": "3,5 ha + 3.370 m²",
+              "pos": {
+                "x": 280,
+                "y": 682
+              },
+              "style": "$stat_value"
+            },
+            {
+              "id": "stat_lab_2",
+              "type": "text",
+              "name": "dato · de superficie",
+              "w": 260,
+              "text": "de superficie",
+              "pos": {
+                "x": 280,
+                "y": 720
+              },
+              "style": "$stat_label"
+            },
+            {
+              "id": "stat_val_3",
+              "type": "text",
+              "name": "dato · 24 h",
+              "w": 270,
+              "text": "24 h",
+              "pos": {
+                "x": 548,
+                "y": 682
+              },
+              "style": "$stat_value"
+            },
+            {
+              "id": "stat_lab_3",
+              "type": "text",
+              "name": "dato · respuesta por WhatsApp",
+              "w": 260,
+              "text": "respuesta por WhatsApp",
+              "pos": {
+                "x": 548,
+                "y": 720
+              },
+              "style": "$stat_label"
+            },
+            {
+              "id": "hero_photo",
+              "type": "image",
+              "name": "Hero · foto t1_04",
+              "w": 552,
+              "h": 660,
+              "radius": 28,
+              "pos": {
+                "x": 800,
+                "y": 36
+              },
+              "src": "fotos/t1_04.jpg"
+            },
+            {
+              "id": "card_bg",
+              "type": "frame",
+              "name": "Tarjeta flotante",
+              "w": 352,
+              "h": 142,
+              "pos": {
+                "x": 736,
+                "y": 574
+              },
+              "style": "$card",
+              "children": [
+                {
+                  "id": "card_label",
+                  "type": "text",
+                  "name": "Tarjeta · DESTACADO",
+                  "w": 220,
+                  "text": "DESTACADO",
+                  "pos": {
+                    "x": 26,
+                    "y": 24
+                  },
+                  "style": "$eyebrow",
+                  "color": "$color.terra",
+                  "line_height": 16
+                },
+                {
+                  "id": "card_title",
+                  "type": "text",
+                  "name": "Tarjeta · San José de los Arroyos",
+                  "w": 300,
+                  "text": "San José de los Arroyos",
+                  "font": "Fraunces",
+                  "pos": {
+                    "x": 26,
+                    "y": 46
+                  },
+                  "size": 26,
+                  "weight": 600,
+                  "color": "$color.ink",
+                  "line_height": 34
+                },
+                {
+                  "id": "card_price",
+                  "type": "text",
+                  "name": "Tarjeta · precio",
+                  "w": 280,
+                  "text": "Gs. 450.000.000",
+                  "font": "Inter",
+                  "pos": {
+                    "x": 26,
+                    "y": 90
+                  },
+                  "size": 16,
+                  "weight": 600,
+                  "color": "$color.ink",
+                  "line_height": 22
+                },
+                {
+                  "id": "card_arrow",
+                  "type": "text",
+                  "name": "Tarjeta · flecha NE",
+                  "w": 24,
+                  "text": "↗",
+                  "font": "Inter",
+                  "pos": {
+                    "x": 302,
+                    "y": 20
+                  },
+                  "size": 20,
+                  "weight": 400,
+                  "color": "$color.terra",
+                  "line_height": 24
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cinta",
+          "type": "frame",
+          "name": "03 · Cinta",
+          "w": 1440,
+          "h": 64,
+          "fill": "$color.terra",
+          "children": [
+            {
+              "id": "cinta_1",
+              "type": "text",
+              "name": "cinta · 3,5 HECTÁREAS",
+              "w": 107,
+              "text": "3,5 HECTÁREAS",
+              "pos": {
+                "x": 36,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_1",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 145,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_2",
+              "type": "text",
+              "name": "cinta · CONSTRUCCIÓN INCLUIDA",
+              "w": 178,
+              "text": "CONSTRUCCIÓN INCLUIDA",
+              "pos": {
+                "x": 176,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_2",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 356,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_3",
+              "type": "text",
+              "name": "cinta · 3.370 M²",
+              "w": 63,
+              "text": "3.370 M²",
+              "pos": {
+                "x": 387,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_3",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 452,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_4",
+              "type": "text",
+              "name": "cinta · DE CALLE A CALLE",
+              "w": 125,
+              "text": "DE CALLE A CALLE",
+              "pos": {
+                "x": 483,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_4",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 610,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_5",
+              "type": "text",
+              "name": "cinta · TODO AMURALLADO",
+              "w": 139,
+              "text": "TODO AMURALLADO",
+              "pos": {
+                "x": 641,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_5",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 782,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_6",
+              "type": "text",
+              "name": "cinta · PAGO A CONVENIR",
+              "w": 127,
+              "text": "PAGO A CONVENIR",
+              "pos": {
+                "x": 813,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_6",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 942,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_7",
+              "type": "text",
+              "name": "cinta · 3,5 HECTÁREAS",
+              "w": 107,
+              "text": "3,5 HECTÁREAS",
+              "pos": {
+                "x": 973,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_7",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 1082,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_8",
+              "type": "text",
+              "name": "cinta · CONSTRUCCIÓN INCLUIDA",
+              "w": 178,
+              "text": "CONSTRUCCIÓN INCLUIDA",
+              "pos": {
+                "x": 1113,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_8",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 1293,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_9",
+              "type": "text",
+              "name": "cinta · 3.370 M²",
+              "w": 63,
+              "text": "3.370 M²",
+              "pos": {
+                "x": 1324,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_9",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 1389,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_10",
+              "type": "text",
+              "name": "cinta · DE CALLE A CALLE",
+              "w": 125,
+              "text": "DE CALLE A CALLE",
+              "pos": {
+                "x": 1420,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_10",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 1547,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            },
+            {
+              "id": "cinta_11",
+              "type": "text",
+              "name": "cinta · TODO AMURALLADO",
+              "w": 139,
+              "text": "TODO AMURALLADO",
+              "pos": {
+                "x": 1578,
+                "y": 22
+              },
+              "style": "$cinta_item"
+            },
+            {
+              "id": "cinta_b_11",
+              "type": "text",
+              "name": "cinta · separador",
+              "w": 20,
+              "text": "•",
+              "font": "Inter",
+              "pos": {
+                "x": 1719,
+                "y": 22
+              },
+              "size": 13,
+              "weight": 500,
+              "color": "$color.bone",
+              "line_height": 20
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

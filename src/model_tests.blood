@@ -95,3 +95,165 @@ test "rejects bad token names and values" {
     assert (try { lienzo.model.set_token(d, "ok", "a;b")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
     assert (try { lienzo.model.remove_token(d, "nope")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
 }
+
+test "v1 documents parse and save as v2" {
+    let text = "{ \"version\": 1, \"name\": \"Viejo\", \"pages\": [ { \"id\": \"p_1\" } ] }"
+    let d = lienzo.model.parse(text)?
+    assert d.version == 2
+    lienzo.model.validate(d)?
+    let canon = lienzo.model.to_json(d)
+    assert canon.contains("\"version\": 2")
+}
+
+test "v2 styles, fonts, grid and geometry round trip and resolve" {
+    let text = """
+{
+  "version": 2,
+  "name": "V2",
+  "tokens": {
+    "color.bg": "#F4EFE3",
+    "color.ink": "#14231B"
+  },
+  "fonts": [
+    {
+      "family": "Fraunces",
+      "src": "fonts/fraunces.woff2",
+      "weight": "100 900"
+    },
+    {
+      "family": "Fraunces",
+      "src": "fonts/fraunces-italic.woff2",
+      "weight": "100 900",
+      "style": "italic"
+    }
+  ],
+  "styles": {
+    "card": {
+      "fill": "$$color.bg",
+      "radius": 22,
+      "stroke": "$$color.ink",
+      "stroke_w": 1,
+      "shadow": "0 18px 40px rgba(20,35,27,0.10)",
+      "layout": {
+        "mode": "stack",
+        "dir": "col",
+        "gap": 12,
+        "pad_x": 26,
+        "pad_y": 24
+      }
+    },
+    "label": {
+      "font": "Inter",
+      "size": 12,
+      "weight": 600,
+      "color": "$$color.ink",
+      "line_height": 18
+    }
+  },
+  "pages": [
+    {
+      "id": "p_1",
+      "children": [
+        {
+          "id": "grid",
+          "type": "frame",
+          "w": 600,
+          "h": 100,
+          "layout": {
+            "mode": "grid",
+            "cols": 3,
+            "gap": 8
+          }
+        },
+        {
+          "id": "c",
+          "type": "frame",
+          "w": 200,
+          "h": 80,
+          "style": "$$card",
+          "fill": "$$color.ink"
+        },
+        {
+          "id": "t",
+          "type": "text",
+          "text": "Hola",
+          "style": "$$label",
+          "size": 14,
+          "italic": true
+        },
+        {
+          "id": "abs",
+          "type": "rect",
+          "w": 10,
+          "h": 10,
+          "min_w": 5,
+          "max_w": 20,
+          "pos": {
+            "x": 12,
+            "y": -4
+          }
+        }
+      ]
+    }
+  ]
+}
+"""
+    let d = lienzo.model.parse(text)?
+    lienzo.model.validate(d)?
+    let canon = lienzo.model.to_json(d)
+    let d2 = lienzo.model.parse(canon)?
+    assert lienzo.model.to_json(d2) == canon
+    assert d.fonts.len() == 2 && d.fonts[0].weight == "100 900"
+    assert d.fonts[1].style == "italic"
+    assert d.styles.len() == 2
+    let card = lienzo.model.find_node(d, "c")?
+    let rc = lienzo.model.apply_style(d, card)
+    assert rc.radius == 22
+    assert rc.fill == "$$color.ink"
+    assert rc.stroke == "$$color.ink" && rc.stroke_w == 1
+    assert rc.shadow == "0 18px 40px rgba(20,35,27,0.10)"
+    assert rc.layout.mode == "stack" && rc.layout.pad_x == 26 && rc.layout.pad_y == 24
+    let t = lienzo.model.find_node(d, "t")?
+    let rt = lienzo.model.apply_style(d, t)
+    assert rt.font == "Inter" && rt.size == 14 && rt.weight == 600 && rt.line_height == 18 && rt.italic
+    let abs = lienzo.model.find_node(d, "abs")?
+    assert abs.has_pos && abs.pos_x == 12 && abs.pos_y == -4
+    assert abs.min_w == 5 && abs.max_w == 20
+    let grid = lienzo.model.find_node(d, "grid")?
+    assert grid.layout.mode == "grid" && grid.layout.cols == 3
+    let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
+    assert html.contains("@font-face")
+    assert html.contains("url(\"../../assets/fonts/fraunces.woff2\") format(\"woff2\")")
+    assert html.contains("font-weight: 100 900")
+    assert html.contains("font-style: italic")
+    assert html.contains("grid-template-columns: repeat(3, 1fr)")
+    assert html.contains("border: 1px solid var(--color-ink)")
+    assert html.contains("padding: 24px 26px")
+    assert html.contains("box-shadow: 0 18px 40px rgba(20,35,27,0.10)")
+    assert html.contains("position: absolute; left: 12px; top: -4px")
+    assert html.contains("min-width: 5px")
+    assert html.contains("font-optical-sizing: none")
+}
+
+test "v2 validation rejects bad fonts, styles and grids" {
+    let bad_style = "{ \"version\": 2, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"r\", \"type\": \"rect\", \"style\": \"$$nope\" } ] } ] }"
+    let d1 = lienzo.model.parse(bad_style)?
+    let e1 = try { lienzo.model.validate(d1)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e1.contains("unknown style")
+    let bad_font = "{ \"version\": 2, \"name\": \"X\", \"fonts\": [ { \"family\": \"Inter\", \"src\": \"fonts/i.woff2\", \"weight\": \"heavy\" } ], \"pages\": [ { \"id\": \"p_1\" } ] }"
+    let d2 = lienzo.model.parse(bad_font)?
+    let e2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e2.contains("invalid weight")
+    let escape_font = "{ \"version\": 2, \"name\": \"X\", \"fonts\": [ { \"family\": \"Inter\", \"src\": \"../secreto.woff2\" } ], \"pages\": [ { \"id\": \"p_1\" } ] }"
+    let d3 = lienzo.model.parse(escape_font)?
+    let e3 = try { lienzo.model.validate(d3)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e3.contains("relative to assets")
+    let bad_grid = "{ \"version\": 2, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"g\", \"type\": \"frame\", \"layout\": { \"mode\": \"grid\", \"cols\": 0 } } ] } ] }"
+    let d4 = lienzo.model.parse(bad_grid)?
+    let e4 = try { lienzo.model.validate(d4)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e4.contains("cols")
+    let stray_cols = "{ \"version\": 2, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"g\", \"type\": \"frame\", \"layout\": { \"mode\": \"stack\", \"cols\": 2 } } ] } ] }"
+    let d5 = lienzo.model.parse(stray_cols)?
+    let e5 = try { lienzo.model.validate(d5)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e5.contains("not grid")
+}

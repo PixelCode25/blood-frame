@@ -9,7 +9,7 @@ priv fn jstr(s: str) -> str {
 }
 
 priv fn layout_changed(a: lienzo.model.Layout, b: lienzo.model.Layout) -> bool {
-    a.mode != b.mode || a.dir != b.dir || a.gap != b.gap || a.pad != b.pad || a.align != b.align || a.justify != b.justify || a.wrap != b.wrap
+    a.mode != b.mode || a.dir != b.dir || a.gap != b.gap || a.pad != b.pad || a.pad_x != b.pad_x || a.pad_y != b.pad_y || a.cols != b.cols || a.align != b.align || a.justify != b.justify || a.wrap != b.wrap
 }
 
 priv fn collect_nodes(xs: Vec<lienzo.model.Node>, parent: str, mut out: Vec<NEntry>) {
@@ -55,6 +55,109 @@ priv fn changed_fields(a: NEntry, b: NEntry, mut fields: Vec<str>) {
     if na.align != nb.align { fields.push("align".clone()) }
     if na.src != nb.src { fields.push("src".clone()) }
     if na.fit != nb.fit { fields.push("fit".clone()) }
+    if na.stroke != nb.stroke { fields.push("stroke".clone()) }
+    if na.stroke_w != nb.stroke_w { fields.push("stroke_w".clone()) }
+    if na.shadow != nb.shadow { fields.push("shadow".clone()) }
+    if na.italic != nb.italic { fields.push("italic".clone()) }
+    if na.min_w != nb.min_w { fields.push("min_w".clone()) }
+    if na.max_w != nb.max_w { fields.push("max_w".clone()) }
+    if na.min_h != nb.min_h { fields.push("min_h".clone()) }
+    if na.max_h != nb.max_h { fields.push("max_h".clone()) }
+    if na.has_pos != nb.has_pos || na.pos_x != nb.pos_x || na.pos_y != nb.pos_y { fields.push("pos".clone()) }
+    if na.style != nb.style { fields.push("style".clone()) }
+}
+
+priv fn font_key(f: lienzo.model.FontFace) -> str {
+    "${f.family}|${f.style}|${f.weight}|${f.src}"
+}
+
+priv fn find_font(d: lienzo.model.Doc, key: str) -> Option<lienzo.model.FontFace> {
+    for f in d.fonts {
+        if font_key(f) == key { return .Some(f.clone()) }
+    }
+    .None
+}
+
+priv fn style_node_changed(a: lienzo.model.Node, b: lienzo.model.Node) -> bool {
+    a.w != b.w || a.h != b.h || a.fill != b.fill || a.radius != b.radius || a.grow != b.grow
+        || a.stroke != b.stroke || a.stroke_w != b.stroke_w || a.shadow != b.shadow || a.italic != b.italic
+        || a.min_w != b.min_w || a.max_w != b.max_w || a.min_h != b.min_h || a.max_h != b.max_h
+        || a.font != b.font || a.size != b.size || a.weight != b.weight || a.color != b.color
+        || a.line_height != b.line_height || a.align != b.align || layout_changed(a.layout, b.layout)
+}
+
+priv fn find_style_def(d: lienzo.model.Doc, name: str) -> Option<lienzo.model.Node> {
+    for st in d.styles {
+        if st.name == name { return .Some(st.node.clone()) }
+    }
+    .None
+}
+
+priv fn diff_fonts(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>) {
+    let keys = Vec.new<str>()
+    for f in a.fonts { keys.push(font_key(f)) }
+    for f in b.fonts {
+        let k = font_key(f)
+        let seen = false
+        for x in keys { if x == k { seen = true } }
+        if !seen { keys.push(k) }
+    }
+    keys.sort_by { x, y => x.cmp(y) }
+    for k in keys {
+        let ina = find_font(a, k.clone())
+        let inb = find_font(b, k.clone())
+        match ina {
+            .Some(fa) => match inb {
+                .Some(fb) => {
+                    let same = font_key(fa) == font_key(fb)
+                    if !same { items.push("{\"kind\":\"font_changed\",\"family\":${jstr(fa.family)},\"from\":${jstr(fa.src)},\"to\":${jstr(fb.src)}}") }
+                },
+                .None => (),
+            },
+            .None => match inb {
+                .Some(fb) => {
+                    let s = "{\"kind\":\"font_added\",\"family\":${jstr(fb.family)},\"src\":${jstr(fb.src)},\"weight\":${jstr(fb.weight)},\"style\":${jstr(fb.style)}}"
+                    items.push(s)
+                },
+                .None => (),
+            },
+        }
+    }
+    for f in a.fonts {
+        if find_font(b, font_key(f)) is .None {
+            let s = "{\"kind\":\"font_removed\",\"family\":${jstr(f.family)},\"src\":${jstr(f.src)},\"weight\":${jstr(f.weight)},\"style\":${jstr(f.style)}}"
+            items.push(s)
+        }
+    }
+}
+
+priv fn diff_styles(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>) {
+    let names = Vec.new<str>()
+    for st in a.styles { names.push(st.name.clone()) }
+    for st in b.styles {
+        let seen = false
+        for x in names { if x == st.name { seen = true } }
+        if !seen { names.push(st.name.clone()) }
+    }
+    names.sort_by { x, y => x.cmp(y) }
+    for name in names {
+        let sa = find_style_def(a, name.clone())
+        let sb = find_style_def(b, name.clone())
+        match sa {
+            .Some(na) => match sb {
+                .Some(nb) => {
+                    if style_node_changed(na, nb) {
+                        items.push("{\"kind\":\"style_changed\",\"name\":${jstr(name)}}")
+                    }
+                },
+                .None => items.push("{\"kind\":\"style_removed\",\"name\":${jstr(name)}}"),
+            },
+            .None => match sb {
+                .Some(_) => items.push("{\"kind\":\"style_added\",\"name\":${jstr(name)}}"),
+                .None => (),
+            },
+        }
+    }
 }
 
 priv fn token_value(d: lienzo.model.Doc, name: str) -> str {
@@ -114,6 +217,11 @@ pub fn doc_diff(a: lienzo.model.Doc, b: lienzo.model.Doc) -> DiffOut {
                 items.push("{\"kind\":\"token_changed\",\"name\":${jstr(name)},\"from\":${jstr(va)},\"to\":${jstr(vb)}}")
             }
         }
+    }
+    diff_fonts(a, b, mut items)
+    diff_styles(a, b, mut items)
+    if a.version != b.version {
+        items.push("{\"kind\":\"version\",\"from\":${a.version},\"to\":${b.version}}")
     }
     for p in a.pages.clone() {
         if !has_page(b, p.id) {

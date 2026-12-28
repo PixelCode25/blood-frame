@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1 implementado**, **F2 implementado** y **F3 completo (MCP + visor + export + observe + render parcial)**. Próximo: F4.
+> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)** y **F4 (esquema v2 + fixture terrenos + fidelidad)** implementados. Próximo: F5.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -51,6 +51,8 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - Armar como fixture una parte del diseño de terrenos (especificación en `~/Documents/Programación/Encargos/Trabajo Terrenos/diseno/fuente/SPEC.md`) y comparar contra las vistas previas de Lunacy (`preview-desktop.png`, `preview-mobile.png`).
 - Tests dorados por fixture.
 
+**Estado: HECHO (2026-12-28).** Esquema **v2** (parse lee v1 y normaliza a 2): `fonts` (@font-face con weight/rango y style), `styles` con resolución (`merge_style`/`resolve_tree`), layout `grid` + `cols`, `pad_x/pad_y`, y campos de nodo `stroke/stroke_w`, `shadow`, `italic`, `min/max`, `pos` y `style`. Compilador con `@font-face`, grid, borde, sombra, min/max, posición absoluta, itálica y `font-optical-sizing: none`. Lint suma `font_missing`; diff suma versión, fuentes y estilos; `paeth` corregido a i64. Fixture `fixtures/terrenos/` (header + hero + cinta, 1440×950, 56 nodos, 3 fuentes variables reales, 6 estilos, assets) con **golden** (`index.html`, `inspect.json`, `p_desktop.png`, determinista byte a byte); lint = 26 `contrast` 3.92:1 reales de la paleta (tolerados en la integración), inspect = 1 alerta esperada `overflow_x` en `cinta`. Fidelidad contra el preview de Lunacy y desvíos (sin ícono WhatsApp, sin letter-spacing, decimales redondeados, flechas como texto) en `docs/notas/F4-terrenos.md`. Tests: 21 unitarios; `tests/integration.sh` verde completo (F1–F4). Medido: binario ≈ 1,45 MiB, `validate` ≈ 1,3 ms, `lint` ≈ 1,4 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB, `serve` ocioso ≈ 3,3 MB RSS.
+
 ## F5 — Extras
 
 - Export SVG y PDF; iconos/SVG; más tipos de nodo; plantillas; integración con el flujo de trabajo del usuario (por ejemplo, alimentar `bloodmotion` con el HTML generado).
@@ -64,5 +66,5 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 | Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
 | Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
 | Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
-| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F2/F3: binario ≈ 1,35 MB, `serve` ocioso ≈ 3 MB RSS, comandos comunes ≈ 1 ms. |
+| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F4: binario ≈ 1,45 MiB (1.521.896 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint` ≈ 1,3–1,4 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB. |
 | Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |

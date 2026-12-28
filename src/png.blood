@@ -21,11 +21,15 @@ priv fn rd_u32(d: [u8], at: u64) -> u64 {
     (d[at].to_u64() << 24) | (d[at + 1].to_u64() << 16) | (d[at + 2].to_u64() << 8) | d[at + 3].to_u64()
 }
 
-priv fn paeth(a: u64, b: u64, c: u64) -> u64 {
-    let p = a + b - c
-    let pa = if p >= a { p - a } else { a - p }
-    let pb = if p >= b { p - b } else { b - p }
-    let pc = if p >= c { p - c } else { c - p }
+/// Paeth predictor. Uses signed math: a + b - c can be negative (e.g. a=0, b=0, c=255).
+pub fn paeth(a: u64, b: u64, c: u64) -> u64 {
+    let ai = a.to_i64()
+    let bi = b.to_i64()
+    let ci = c.to_i64()
+    let p = ai + bi - ci
+    let pa = if p >= ai { p - ai } else { ai - p }
+    let pb = if p >= bi { p - bi } else { bi - p }
+    let pc = if p >= ci { p - ci } else { ci - p }
     if pa <= pb && pa <= pc { return a }
     if pb <= pc { return b }
     c

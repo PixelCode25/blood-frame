@@ -74,7 +74,14 @@ priv fn push_issue(mut items: Vec<str>, kind: str, id: str, page: str, message: 
     items.push(s)
 }
 
-priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>, bg: (u64, u64, u64), mut items: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn family_declared(fonts: Vec<lienzo.model.FontFace>, family: str) -> bool {
+    for f in fonts {
+        if f.family == family { return true }
+    }
+    false
+}
+
+priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>, fonts: Vec<lienzo.model.FontFace>, bg: (u64, u64, u64), mut items: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let own_bg = bg
     if !n.fill.is_empty() {
         let fv = resolve_color(n.fill, tokens.clone())
@@ -84,6 +91,10 @@ priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>
         }
     }
     if n.kind == "text" {
+        if !n.font.is_empty() && !n.font.starts_with("$") && !n.font.contains(",") && !fonts.is_empty() && !family_declared(fonts.clone(), n.font) {
+            let msg = "la fuente '${n.font}' no está declarada en fonts"
+            push_issue(mut items, "font_missing", n.id.clone(), page_id.clone(), msg)
+        }
         if n.text.trim().is_empty() {
             push_issue(mut items, "empty_text", n.id.clone(), page_id.clone(), "el nodo de texto está vacío")
         } else {
@@ -113,17 +124,17 @@ priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>
         }
     }
     for ch in n.children {
-        walk(ch, page_id.clone(), tokens.clone(), own_bg, mut items)?
+        walk(ch, page_id.clone(), tokens.clone(), fonts.clone(), own_bg, mut items)?
     }
 }
 
-/// Static lint: empty text, missing image assets, and WCAG contrast of text nodes.
+/// Static lint: empty text, missing image assets, undeclared fonts and WCAG contrast of text nodes.
 pub fn lint_doc(d: lienzo.model.Doc) -> LintOut needs { std.sys.Fs } fails { std.sys.IoError } {
     let items = Vec.new<str>()
     let white: (u64, u64, u64) = (255, 255, 255)
     for p in d.pages {
         for ch in p.children {
-            walk(ch, p.id.clone(), d.tokens.clone(), white, mut items)?
+            walk(lienzo.model.resolve_tree(d, ch), p.id.clone(), d.tokens.clone(), d.fonts.clone(), white, mut items)?
         }
     }
     let out = "["

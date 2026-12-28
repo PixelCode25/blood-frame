@@ -14,3 +14,10 @@ test "png decode rejects garbage" {
     let caught = try { let _ = lienzo.png.decode([1, 2, 3, 4, 5, 6, 7, 8])?; false } catch { lienzo.png.PngError { .. } => true }
     assert caught
 }
+test "paeth predictor handles negative p without overflow" {
+    assert lienzo.png.paeth(0, 0, 255) == 0
+    assert lienzo.png.paeth(0, 0, 254) == 0
+    assert lienzo.png.paeth(255, 0, 255) == 0
+    assert lienzo.png.paeth(10, 20, 5) == 20
+    assert lienzo.png.paeth(100, 100, 100) == 100
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrenos · Header + Hero + Cinta</title>
+<style>
+:root {
+  --color-bone: #F4EFE3;
+  --color-bone2: #EAE2D0;
+  --color-bone3: #FBF8F2;
+  --color-bonemute: #B9C5B7;
+  --color-forest: #173526;
+  --color-ink: #14231B;
+  --color-line: #D8D0BD;
+  --color-linedark: #33503F;
+  --color-mute: #5A6558;
+  --color-terra: #C6532B;
+  --color-white: #FFFFFF;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("../../assets/fonts/fraunces-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: block;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("../../assets/fonts/fraunces.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../../assets/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: #dfe1e6; font-family: system-ui, sans-serif; }
+.page { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: fit-content; }
+.page + .page { margin-top: 40px; }
+.n { position: relative; }
+.frame { overflow: hidden; }
+.group { overflow: visible; }
+</style>
+</head>
+<body>
+  <section class="page" data-id="p_desktop" data-type="page" data-name="Escritorio · 1440">
+    <div class="n frame" data-id="header" data-type="frame" data-name="01 · Header" style="background: var(--color-bone);width: 1440px;height: 92px;flex-shrink: 0;">
+      <div class="n rect" data-id="brand_dot" data-type="rect" data-name="marca · cuadradito" style="background: var(--color-terra);border-radius: 5px;width: 18px;height: 18px;position: absolute; left: 88px; top: 37px;flex-shrink: 0;"></div>
+      <div class="n text" data-id="brand_name" data-type="text" data-name="marca · Terrenos" style="width: 180px;position: absolute; left: 116px; top: 27px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 30px;font-weight: 700;color: var(--color-ink);line-height: 38px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Terrenos</div>
+      <div class="n text" data-id="nav_terrenos" data-type="text" data-name="nav · Los terrenos" style="width: 96px;position: absolute; left: 668px; top: 35px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 15px;font-weight: 500;color: var(--color-ink);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Los terrenos</div>
+      <div class="n text" data-id="nav_consultar" data-type="text" data-name="nav · Cómo consultar" style="width: 120px;position: absolute; left: 798px; top: 35px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 15px;font-weight: 500;color: var(--color-ink);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Cómo consultar</div>
+      <div class="n text" data-id="nav_preguntas" data-type="text" data-name="nav · Preguntas" style="width: 79px;position: absolute; left: 952px; top: 35px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 15px;font-weight: 500;color: var(--color-ink);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Preguntas</div>
+      <div class="n frame" data-id="cta_bg" data-type="frame" data-name="CTA · Escribinos" style="background: var(--color-forest);border-radius: 24px;width: 156px;height: 48px;position: absolute; left: 1196px; top: 22px;flex-shrink: 0;">
+        <div class="n text" data-id="cta_text" data-type="text" data-name="CTA · texto" style="width: 80px;position: absolute; left: 54px; top: 13px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 15px;font-weight: 600;color: var(--color-bone);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Escribinos</div>
+      </div>
+      <div class="n rect" data-id="header_line" data-type="rect" data-name="hairline inferior" style="background: var(--color-line);width: 1440px;height: 1px;position: absolute; left: 0px; top: 91px;flex-shrink: 0;"></div>
+    </div>
+    <div class="n frame" data-id="hero" data-type="frame" data-name="02 · Hero" style="background: var(--color-bone);width: 1440px;height: 794px;flex-shrink: 0;">
+      <div class="n rect" data-id="hero_dot" data-type="rect" data-name="eyebrow · marca" style="background: var(--color-terra);border-radius: 2px;width: 8px;height: 8px;position: absolute; left: 88px; top: 57px;flex-shrink: 0;"></div>
+      <div class="n text" data-id="hero_eyebrow" data-type="text" data-name="eyebrow · VENTA DIRECTA · PARAGUAY" style="width: 250px;position: absolute; left: 106px; top: 52px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-ink);line-height: 18px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">VENTA DIRECTA · PARAGUAY</div>
+      <div class="n text" data-id="h1_a" data-type="text" data-name="H1 · Dos terrenos," style="width: 700px;position: absolute; left: 88px; top: 80px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 96px;font-weight: 700;color: var(--color-ink);line-height: 96px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Dos terrenos,</div>
+      <div class="n text" data-id="h1_b" data-type="text" data-name="H1 · dos formas" style="width: 700px;position: absolute; left: 88px; top: 176px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 96px;font-weight: 700;font-style: italic;color: var(--color-terra);line-height: 96px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">dos formas</div>
+      <div class="n text" data-id="h1_c" data-type="text" data-name="H1 · de empezar." style="width: 700px;position: absolute; left: 88px; top: 272px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 96px;font-weight: 700;color: var(--color-ink);line-height: 96px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">de empezar.</div>
+      <div class="n text" data-id="hero_p" data-type="text" data-name="Hero · párrafo" style="width: 548px;position: absolute; left: 88px; top: 400px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 18px;font-weight: 400;color: var(--color-ink);line-height: 30px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Uno en San José de los Arroyos, con 3,5 hectáreas y construcción incluida. Otro en Ñemby, de calle a calle y todo amurallado. Elegí el tuyo y consultá por WhatsApp: te contestamos al instante, a cualquier hora.</div>
+      <div class="n frame" data-id="btn_bg" data-type="frame" data-name="Ver los terrenos" style="background: var(--color-forest);border-radius: 28px;width: 183px;height: 56px;position: absolute; left: 88px; top: 554px;flex-shrink: 0;">
+        <div class="n text" data-id="btn_text" data-type="text" data-name="Ver los terrenos · texto" style="width: 128px;position: absolute; left: 28px; top: 17px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 16px;font-weight: 600;color: var(--color-bone);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Ver los terrenos</div>
+      </div>
+      <div class="n text" data-id="link_text" data-type="text" data-name="Hero · enlace WhatsApp" style="width: 196px;position: absolute; left: 301px; top: 571px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 16px;font-weight: 600;color: var(--color-terra);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Consultar por WhatsApp</div>
+      <div class="n text" data-id="link_arrow" data-type="text" data-name="Hero · flecha NE" style="width: 24px;position: absolute; left: 501px; top: 572px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 18px;font-weight: 400;color: var(--color-terra);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">↗</div>
+      <div class="n rect" data-id="hero_line" data-type="rect" data-name="Hero · hairline datos" style="background: var(--color-line);width: 640px;height: 1px;position: absolute; left: 88px; top: 660px;flex-shrink: 0;"></div>
+      <div class="n text" data-id="stat_val_1" data-type="text" data-name="dato · 02" style="width: 270px;position: absolute; left: 88px; top: 682px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 28px;font-weight: 600;color: var(--color-ink);line-height: 34px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">02</div>
+      <div class="n text" data-id="stat_lab_1" data-type="text" data-name="dato · terrenos en venta" style="width: 260px;position: absolute; left: 88px; top: 720px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 400;color: var(--color-mute);line-height: 18px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">terrenos en venta</div>
+      <div class="n text" data-id="stat_val_2" data-type="text" data-name="dato · 3,5 ha + 3.370 m²" style="width: 270px;position: absolute; left: 280px; top: 682px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 28px;font-weight: 600;color: var(--color-ink);line-height: 34px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">3,5 ha + 3.370 m²</div>
+      <div class="n text" data-id="stat_lab_2" data-type="text" data-name="dato · de superficie" style="width: 260px;position: absolute; left: 280px; top: 720px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 400;color: var(--color-mute);line-height: 18px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">de superficie</div>
+      <div class="n text" data-id="stat_val_3" data-type="text" data-name="dato · 24 h" style="width: 270px;position: absolute; left: 548px; top: 682px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 28px;font-weight: 600;color: var(--color-ink);line-height: 34px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">24 h</div>
+      <div class="n text" data-id="stat_lab_3" data-type="text" data-name="dato · respuesta por WhatsApp" style="width: 260px;position: absolute; left: 548px; top: 720px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 400;color: var(--color-mute);line-height: 18px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">respuesta por WhatsApp</div>
+      <img class="n image" data-id="hero_photo" data-type="image" data-name="Hero · foto t1_04" src="../../assets/fotos/t1_04.jpg" alt="Hero · foto t1_04" style="border-radius: 28px;width: 552px;height: 660px;position: absolute; left: 800px; top: 36px;flex-shrink: 0;display: block;object-fit: cover;">
+      <div class="n frame" data-id="card_bg" data-type="frame" data-name="Tarjeta flotante" style="background: var(--color-bone);border-radius: 22px;border: 1px solid var(--color-line);box-shadow: 0 18px 40px rgba(20,35,27,0.15);width: 352px;height: 142px;position: absolute; left: 736px; top: 574px;flex-shrink: 0;">
+        <div class="n text" data-id="card_label" data-type="text" data-name="Tarjeta · DESTACADO" style="width: 220px;position: absolute; left: 26px; top: 24px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-terra);line-height: 16px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">DESTACADO</div>
+        <div class="n text" data-id="card_title" data-type="text" data-name="Tarjeta · San José de los Arroyos" style="width: 300px;position: absolute; left: 26px; top: 46px;flex-shrink: 0;font-family: &quot;Fraunces&quot;, sans-serif;font-size: 26px;font-weight: 600;color: var(--color-ink);line-height: 34px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">San José de los Arroyos</div>
+        <div class="n text" data-id="card_price" data-type="text" data-name="Tarjeta · precio" style="width: 280px;position: absolute; left: 26px; top: 90px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 16px;font-weight: 600;color: var(--color-ink);line-height: 22px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">Gs. 450.000.000</div>
+        <div class="n text" data-id="card_arrow" data-type="text" data-name="Tarjeta · flecha NE" style="width: 24px;position: absolute; left: 302px; top: 20px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 20px;font-weight: 400;color: var(--color-terra);line-height: 24px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">↗</div>
+      </div>
+    </div>
+    <div class="n frame" data-id="cinta" data-type="frame" data-name="03 · Cinta" style="background: var(--color-terra);width: 1440px;height: 64px;flex-shrink: 0;">
+      <div class="n text" data-id="cinta_1" data-type="text" data-name="cinta · 3,5 HECTÁREAS" style="width: 107px;position: absolute; left: 36px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">3,5 HECTÁREAS</div>
+      <div class="n text" data-id="cinta_b_1" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 145px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_2" data-type="text" data-name="cinta · CONSTRUCCIÓN INCLUIDA" style="width: 178px;position: absolute; left: 176px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">CONSTRUCCIÓN INCLUIDA</div>
+      <div class="n text" data-id="cinta_b_2" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 356px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_3" data-type="text" data-name="cinta · 3.370 M²" style="width: 63px;position: absolute; left: 387px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">3.370 M²</div>
+      <div class="n text" data-id="cinta_b_3" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 452px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_4" data-type="text" data-name="cinta · DE CALLE A CALLE" style="width: 125px;position: absolute; left: 483px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">DE CALLE A CALLE</div>
+      <div class="n text" data-id="cinta_b_4" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 610px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_5" data-type="text" data-name="cinta · TODO AMURALLADO" style="width: 139px;position: absolute; left: 641px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">TODO AMURALLADO</div>
+      <div class="n text" data-id="cinta_b_5" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 782px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_6" data-type="text" data-name="cinta · PAGO A CONVENIR" style="width: 127px;position: absolute; left: 813px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">PAGO A CONVENIR</div>
+      <div class="n text" data-id="cinta_b_6" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 942px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_7" data-type="text" data-name="cinta · 3,5 HECTÁREAS" style="width: 107px;position: absolute; left: 973px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">3,5 HECTÁREAS</div>
+      <div class="n text" data-id="cinta_b_7" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 1082px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_8" data-type="text" data-name="cinta · CONSTRUCCIÓN INCLUIDA" style="width: 178px;position: absolute; left: 1113px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">CONSTRUCCIÓN INCLUIDA</div>
+      <div class="n text" data-id="cinta_b_8" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 1293px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_9" data-type="text" data-name="cinta · 3.370 M²" style="width: 63px;position: absolute; left: 1324px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">3.370 M²</div>
+      <div class="n text" data-id="cinta_b_9" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 1389px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_10" data-type="text" data-name="cinta · DE CALLE A CALLE" style="width: 125px;position: absolute; left: 1420px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">DE CALLE A CALLE</div>
+      <div class="n text" data-id="cinta_b_10" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 1547px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+      <div class="n text" data-id="cinta_11" data-type="text" data-name="cinta · TODO AMURALLADO" style="width: 139px;position: absolute; left: 1578px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 600;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">TODO AMURALLADO</div>
+      <div class="n text" data-id="cinta_b_11" data-type="text" data-name="cinta · separador" style="width: 20px;position: absolute; left: 1719px; top: 22px;flex-shrink: 0;font-family: &quot;Inter&quot;, sans-serif;font-size: 13px;font-weight: 500;color: var(--color-bone);line-height: 20px;font-optical-sizing: none;text-align: left;white-space: pre-wrap;overflow-wrap: break-word;margin: 0;">•</div>
+    </div>
+  </section>
+</body>
+</html>
