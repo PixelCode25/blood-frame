@@ -137,8 +137,9 @@ lienzo token remove <nombre>
 lienzo token list
 lienzo batch <archivo.json|->
 lienzo undo | lienzo redo
-lienzo render [--page ID] [--viewport WxH] [--out DIR]
+lienzo render [--page ID] [--viewport WxH] [--out DIR] [--node ID | --region X,Y,W,H] [--scale N]
 lienzo inspect [--page ID] [--viewport WxH] [--out DIR]
+lienzo observe [--page ID] [--viewport WxH] [--out DIR]
 lienzo diff <a> <b> [--diff salida.png]
 lienzo lint
 lienzo snapshot <nombre> [--page ID] [--viewport WxH]
@@ -158,8 +159,13 @@ Reglas generales:
 - `node update`: combina el JSON sobre el nodo existente; `layout` reemplaza el objeto completo. No se puede cambiar `id` a uno existente.
 - `node remove`: quita el nodo y su subárbol; falla si el ID no existe.
 - `init`: crea `doc.json` canónico, `assets/` y `out/`; falla si ya hay documento.
-- `render`: compila `<out>/render/index.html`, captura `index.png` y `<page_id>.png`; `--page` limita páginas, `--viewport WxH` pisa el viewport (por defecto ancho de la página más ancha × 900), `--out` cambia la carpeta de salida.
+- `render`: compila `<out>/render/index.html` y captura `index.png` + `<page_id>.png` (modo `full`, el de siempre). `--page` limita páginas, `--viewport WxH` pisa el viewport (por defecto ancho de la página más ancha × 900), `--out` cambia la carpeta de salida.
+  - `--node ID`: captura solo ese nodo (selector `[data-id="ID"]`) en `<out>/render/<ID>.png` (modo `node`); el ID tiene que existir (y pertenecer a `--page` si se indicó). No captura `index.png` ni las páginas.
+  - `--region X,Y,W,H`: captura la base (`index.png`, o `<page>.png` con `--page`), recorta el rectángulo y lo guarda en `<out>/render/region.png` (modo `region`); falla si la región se sale de la imagen. La base intermedia se borra.
+  - `--scale N`: escala del dispositivo (0.1..8, admite decimales) que se pasa a Blood Browser; en `--node` y `--region` se usa al capturar y `--region` se mide sobre la imagen ya escalada. 
+  - `--node` y `--region` no se combinan; el JSON agrega `mode` (`full|node|region`), `node`, `region` y `scale`.
 - `inspect`: compila el HTML, evalúa el script en Blood Browser y escribe `<out>/inspect.json`; reporta páginas, nodos y alertas.
+- `observe`: hace render + inspect en una sola pasada (mismo HTML, mismas capturas que `render` y `inspect.json` como `inspect`); el JSON trae `html`, `screenshots`, `inspect`, `pages`, `nodes`, `alerts` y `viewport`.
 
 ### F2: tokens, batch, historial, lint, diff, snapshots y export
 
@@ -180,7 +186,7 @@ Reglas generales:
 
 ### F3: MCP, visor y export
 
-- **MCP por stdio (`lienzo mcp`):** JSON-RPC 2.0, un mensaje por línea (sin Content-Length). Métodos: `initialize` (devuelve protocolVersion, `capabilities.tools`, `serverInfo:{name:"lienzo",version:"0.1.0"}`), `ping`, `tools/list`, `tools/call`; ignora `notifications/*`. Errores JSON-RPC: -32700 JSON inválido, -32600 falta `method`, -32601 método desconocido, -32602 params inválidos; los `tools/call` devuelven `{"content":[{"type":"text","text":"<json o error>"}],"isError":bool}` en vez de error de protocolo. `isError:true` trae el JSON de error de la CLI. Son **18 herramientas**: `get_document` (lee `doc.json` directo), `validate`, `add_node`, `update_node`, `remove_node`, `token_set`, `token_remove`, `list_tokens`, `batch` (acepta `ops` o `file`; con `ops` escribe un temporal `.lienzo/tmp/batch.json` y lo borra), `undo`, `redo`, `render`, `inspect`, `diff`, `lint`, `snapshot`, `verify`, `export_html`. Cada herramienta reutiliza la CLI ejecutando el propio binario (`self_path`) con `--json` y timeout de 180 s; el proceso MCP no duplica lógica.
+- **MCP por stdio (`lienzo mcp`):** JSON-RPC 2.0, un mensaje por línea (sin Content-Length). Métodos: `initialize` (devuelve protocolVersion, `capabilities.tools`, `serverInfo:{name:"lienzo",version:"0.1.0"}`), `ping`, `tools/list`, `tools/call`; ignora `notifications/*`. Errores JSON-RPC: -32700 JSON inválido, -32600 falta `method`, -32601 método desconocido, -32602 params inválidos; los `tools/call` devuelven `{"content":[{"type":"text","text":"<json o error>"}],"isError":bool}` en vez de error de protocolo. `isError:true` trae el JSON de error de la CLI. Son **19 herramientas**: `get_document` (lee `doc.json` directo), `validate`, `add_node`, `update_node`, `remove_node`, `token_set`, `token_remove`, `list_tokens`, `batch` (acepta `ops` o `file`; con `ops` escribe un temporal `.lienzo/tmp/batch.json` y lo borra), `undo`, `redo`, `render` (acepta `node`, `region` y `scale`), `inspect`, `observe`, `diff`, `lint`, `snapshot`, `verify`, `export_html`. Cada herramienta reutiliza la CLI ejecutando el propio binario (`self_path`) con `--json` y timeout de 180 s; el proceso MCP no duplica lógica.
 - **Visor (`lienzo serve [--port N]`):** por defecto puerto 4173 (1..65535 validado); valida `doc.json` antes de arrancar y escucha en `127.0.0.1`. HTTP/1.1 mínimo, una conexión a la vez (aceptación bloqueante), `Connection: close` y `Cache-Control: no-store`.
   - `GET /` (o `/index.html`): compila `doc.json` en cada request con prefijo `/assets/` e inyecta al final un script que consulta `/__state` cada 600 ms y hace `location.reload()` cuando cambia la revisión.
   - `GET /__state`: `{"rev":"<fnv1a-64 en hex de 16 dígitos>"}` calculado sobre el texto de `doc.json`.
@@ -237,9 +243,9 @@ Reglas generales:
 - MCP reutiliza la CLI (no hay lógica duplicada) y habla JSON-RPC por líneas; `batch` con `ops` pasa por `.lienzo/tmp/batch.json`.
 - Visor con polling a `/__state` (cada 600 ms) en vez de SSE: menos código y más robusto para un servidor de un solo hilo; el HTML se recompila en cada request, así que no hay caché que invalidar.
 - `export --html` produce una carpeta autocontenida con prefijo `assets/`, apta para hosting estático o `file://`.
+- `observe` es un comando propio (no encadena procesos): compila una vez y reutiliza el mismo HTML para capturas e inspección. `--region` recorta el PNG localmente con `lienzo.png` en vez de depender de opciones extra del navegador.
 
 ## Pendiente (fuera de F2/F3 cerrados)
 
-- F3 extras del plan: `observe` (render + inspect en un solo comando), `render` por nodo/región/escala y herramientas MCP equivalentes.
 - F4: grid/restricciones, estilos reutilizables, fuentes propias, fixture de terrenos y comparación con Lunacy.
 - F5: export SVG/PDF, iconos/SVG, más tipos de nodo, plantillas, integración con `bloodmotion`.

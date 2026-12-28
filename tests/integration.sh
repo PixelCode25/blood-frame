@@ -203,7 +203,7 @@ for l in lines:
         out[m["id"]] = m
 assert out[1]["result"]["serverInfo"]["name"] == "lienzo", out[1]
 tools = [t["name"] for t in out[2]["result"]["tools"]]
-assert len(tools) == 18 and "get_document" in tools and "verify" in tools, tools
+assert len(tools) == 19 and "get_document" in tools and "verify" in tools and "observe" in tools, tools
 v = out[3]["result"]
 assert v["isError"] is False and '"valid":true' in v["content"][0]["text"], v
 doc = json.loads(out[4]["result"]["content"][0]["text"])
@@ -220,6 +220,61 @@ assert out[9]["error"]["code"] == -32601, out[9]
 print('ok: MCP initialize/list/call/errores')
 PY
 
+echo "== F3: observe, render por nodo/región/escala y tools MCP"
+cp -r "$ROOT/fixtures/demo" "$WORK/extras"
+cd "$WORK/extras"
+"$BIN" observe --json > obs.json
+"$BIN" render --node t_title --json > node1.json
+cp out/render/t_title.png node_s1.png
+"$BIN" render --node t_title --scale 2 --json > node2.json
+cp out/render/t_title.png node_s2.png
+"$BIN" render --region 0,0,100,80 --json > reg.json
+cp out/render/region.png reg1.png
+"$BIN" render --region 0,0,40,30 --page p_1 --json > regp.json
+cp out/render/region.png regp.png
+"$BIN" render --node nope --json > /dev/null 2>&1 || test $? -eq 1
+"$BIN" render --node t_title --region 0,0,10,10 --json > /dev/null 2>&1 || test $? -eq 1
+"$BIN" render --scale 9 --json > /dev/null 2>&1 || test $? -eq 1
+"$BIN" inspect --node t_title --json > /dev/null 2>&1 || test $? -eq 1
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"observe","arguments":{}}}' \
+  '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"render","arguments":{"node":"t_title","scale":1.5}}}' \
+  '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"render","arguments":{"region":"0,0,64,48"}}}' \
+  | "$BIN" mcp > mcp_extras.jsonl
+python3 - <<'PY'
+import json, struct
+def dims(p):
+    with open(p, 'rb') as f:
+        d = f.read(24)
+    assert d[:8] == b'\x89PNG\r\n\x1a\n', p
+    return struct.unpack('>II', d[16:24])
+obs = json.load(open('obs.json'))
+assert obs['ok'] and obs['command'] == 'observe' and obs['alerts'] == 0 and obs['nodes'] == 8, obs
+assert obs['inspect'] == 'out/inspect.json', obs
+assert json.load(open('out/inspect.json'))['version'] == 1
+assert len(obs['screenshots']) == 2, obs
+n1 = json.load(open('node1.json'))
+assert n1['mode'] == 'node' and n1['node'] == 't_title' and n1['screenshots'] == ['out/render/t_title.png'], n1
+w1, h1 = dims('node_s1.png')
+n2 = json.load(open('node2.json'))
+assert n2['scale'] == 2, n2
+w2, h2 = dims('node_s2.png')
+assert w2 >= w1 * 2 - 2 and h2 >= h1 * 2 - 2, (w1, h1, w2, h2)
+r = json.load(open('reg.json'))
+assert r['mode'] == 'region' and r['region'] == '0,0,100,80' and r['screenshots'] == ['out/render/region.png'], r
+assert dims('reg1.png') == (100, 80)
+rp = json.load(open('regp.json'))
+assert rp['mode'] == 'region' and rp['screenshots'] == ['out/render/region.png'], rp
+assert dims('regp.png') == (40, 30)
+lines = [json.loads(l) for l in open('mcp_extras.jsonl')]
+tools = [t['name'] for t in lines[0]['result']['tools']]
+assert len(tools) == 19 and 'observe' in tools, tools
+for ln in lines[1:]:
+    assert ln['result']['isError'] is False, ln
+    assert '"ok":true' in ln['result']['content'][0]['text'], ln
+print('ok: observe, render node/region/scale y MCP')
+PY
 echo "== F3: serve HTTP"
 cp -r "$ROOT/fixtures/demo" "$WORK/serve"
 cd "$WORK/serve"

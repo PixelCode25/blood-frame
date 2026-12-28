@@ -10,6 +10,9 @@ struct ArgBag {
     name: str = ""
     value: str = ""
     node_raw: str = ""
+    node_id: str = ""
+    region_spec: str = ""
+    scale: str = ""
     patch_raw: str = ""
     ops_raw: str = ""
     has_ops: bool = false
@@ -43,8 +46,18 @@ priv fn parse_args(text: str) -> ArgBag fails { std.json.Bad, std.Malformed } {
         else if std.json.Field.key_eq(f, "dir") { bag.dir = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "a") { bag.a = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "b") { bag.b = f.value.as_str()? }
-        else if std.json.Field.key_eq(f, "node") { bag.node_raw = std.bytes.to_str(f.value.raw()?)? }
+        else if std.json.Field.key_eq(f, "node") {
+            let raw = std.bytes.to_str(f.value.raw()?)?
+            bag.node_raw = raw.clone()
+            bag.node_id = unquote(raw)
+        }
         else if std.json.Field.key_eq(f, "patch") { bag.patch_raw = std.bytes.to_str(f.value.raw()?)? }
+        else if std.json.Field.key_eq(f, "region") { bag.region_spec = unquote(std.bytes.to_str(f.value.raw()?)?) }
+        else if std.json.Field.key_eq(f, "scale") {
+            let raw = std.bytes.to_str(f.value.raw()?)? 
+            let u = unquote(raw.clone())
+            bag.scale = if u.is_empty() { raw.trim().clone() } else { u }
+        }
         else if std.json.Field.key_eq(f, "ops") {
             bag.has_ops = true
             bag.ops_raw = std.bytes.to_str(f.value.raw()?)? 
@@ -54,6 +67,15 @@ priv fn parse_args(text: str) -> ArgBag fails { std.json.Bad, std.Malformed } {
         }
     }
     bag
+}
+
+priv fn unquote(s: str) -> str {
+    if s.len() >= 2 && s.byte(0) == '"' && s.byte(s.len() - 1) == '"' {
+        if s.len() == 2 { return "".clone() }
+        s[1..s.len() - 1].clone()
+    } else {
+        "".clone()
+    }
 }
 
 pub struct ToolOut { pub text: str, pub is_error: bool }
@@ -152,6 +174,16 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         if !bag.viewport.is_empty() { a.push("--viewport".clone()); a.push(bag.viewport.clone()) }
         if !bag.out.is_empty() { a.push("--out".clone()); a.push(bag.out.clone()) }
+        if !bag.node_id.is_empty() { a.push("--node".clone()); a.push(bag.node_id.clone()) }
+        if !bag.region_spec.is_empty() { a.push("--region".clone()); a.push(bag.region_spec.clone()) }
+        if !bag.scale.is_empty() { a.push("--scale".clone()); a.push(bag.scale.clone()) }
+        return run_cli(a)
+    }
+    if name == "observe" {
+        let a: Vec<str> = ["observe", "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        if !bag.viewport.is_empty() { a.push("--viewport".clone()); a.push(bag.viewport.clone()) }
+        if !bag.out.is_empty() { a.push("--out".clone()); a.push(bag.out.clone()) }
         return run_cli(a)
     }
     if name == "inspect" {
@@ -204,8 +236,9 @@ priv fn tools_json() -> str {
   {"name":"batch","description":"Aplica un lote transaccional de operaciones (ops o file).","inputSchema":{"type":"object","properties":{"ops":{"type":"array"},"file":{"type":"string"}}}},
   {"name":"undo","description":"Deshace el último cambio.","inputSchema":{"type":"object","properties":{}}},
   {"name":"redo","description":"Rehace el último cambio deshecho.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"render","description":"Compila y captura screenshots.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
+  {"name":"render","description":"Compila y captura screenshots; con node o region captura solo ese recorte.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"},"node":{"type":"string"},"region":{"type":"string"},"scale":{"type":"number"}}}},
   {"name":"inspect","description":"Inspecciona cajas y alertas de layout.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
+  {"name":"observe","description":"Render e inspect juntos en una sola corrida.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
   {"name":"diff","description":"Diff semántico de documentos o de píxeles PNG.","inputSchema":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"diff":{"type":"string"}},"required":["a","b"]}},
   {"name":"lint","description":"Lint estático: contraste WCAG, imágenes faltantes y textos vacíos.","inputSchema":{"type":"object","properties":{}}},
   {"name":"snapshot","description":"Guarda un snapshot de referencia (doc, inspect y PNGs).","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string"},"viewport":{"type":"string"}},"required":["name"]}},

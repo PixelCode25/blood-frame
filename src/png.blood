@@ -183,6 +183,25 @@ pub fn encode(w: u64, h: u64, rgba: Vec<u8>) -> Vec<u8> {
     out.into_vec()
 }
 
+/// Crop the rectangle (x, y, w, h) out of a PNG and write it to dst_path.
+/// Fails with PngError if the rectangle falls outside the image.
+pub fn crop_file(src_path: str, dst_path: str, x: u64, y: u64, w: u64, h: u64) -> Png needs { std.sys.Fs } fails { std.sys.IoError, PngError } {
+    let data = std.sys.Fs.read(src_path)?
+    let p = decode(data)?
+    if w == 0 || h == 0 { fail PngError { message: "región vacía" } }
+    if x + w > p.w || y + h > p.h {
+        fail PngError { message: "la región (${x},${y},${w},${h}) se sale de la imagen (${p.w}x${p.h})" }
+    }
+    let out = Vec.new<u8>()
+    for row in 0..h {
+        let start = ((y + row) * p.w + x) * 4
+        for i in 0..(w * 4) { out.push(p.rgba[start + i]) }
+    }
+    let png = encode(w, h, out)
+    std.sys.Fs.write(dst_path, png)?
+    Png { w: w, h: h, rgba: Vec.new<u8>() }
+}
+
 /// Decode two PNG files, count differing pixels and optionally write a red diff image.
 pub fn diff_files(a_path: str, b_path: str, diff_out: str) -> DiffStats needs { std.sys.Fs } fails { std.sys.IoError, PngError } {
     let da = std.sys.Fs.read(a_path)?

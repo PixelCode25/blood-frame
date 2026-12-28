@@ -16,11 +16,16 @@ priv fn exit_ok(ex: std.sys.Exit) -> bool {
 
 /// Render a screenshot of html_url (file://...) to png_path with blood-browser.
 /// selector = "" captures the whole page; otherwise capture that CSS selector.
-pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool, selector: str) -> ShotResult needs { std.sys.Process } {
+/// scale = "" keeps the default device scale (1); otherwise it is passed as --scale.
+pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool, selector: str, scale: str) -> ShotResult needs { std.sys.Process } {
     let cmd = std.sys.command("blood-browser")
     std.sys.arg(mut cmd, "screenshot")
     std.sys.arg(mut cmd, "--viewport")
     std.sys.arg(mut cmd, "${w}x${h}")
+    if !scale.is_empty() {
+        std.sys.arg(mut cmd, "--scale")
+        std.sys.arg(mut cmd, scale)
+    }
     if full_page { std.sys.arg(mut cmd, "--full-page") }
     if !selector.is_empty() {
         std.sys.arg(mut cmd, "--selector")

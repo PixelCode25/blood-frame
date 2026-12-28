@@ -641,6 +641,27 @@ priv fn tree_has_id(n: Node, id: str) -> bool {
     false
 }
 
+/// Whether a node (not a page) with this id exists anywhere in the document.
+pub fn node_exists(d: Doc, id: str) -> bool {
+    for p in d.pages {
+        for ch in p.children {
+            if tree_has_id(ch, id) { return true }
+        }
+    }
+    false
+}
+
+/// Whether a node (not a page) with this id lives inside the given page.
+pub fn page_has_node(d: Doc, page_id: str, node_id: str) -> bool {
+    for p in d.pages {
+        if p.id != page_id { continue }
+        for ch in p.children {
+            if tree_has_id(ch, node_id) { return true }
+        }
+    }
+    false
+}
+
 /// Next free id with prefix (e.g. n -> n_1, n_2, ...).
 pub fn next_id(d: Doc, prefix: str) -> str {
     let i: u64 = 1

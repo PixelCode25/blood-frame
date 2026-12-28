@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1 implementado**, **F2 implementado** y **F3 (núcleo: MCP + visor + export) implementado**. Próximo: extras de F3 y F4.
+> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1 implementado**, **F2 implementado** y **F3 completo (MCP + visor + export + observe + render parcial)**. Próximo: F4.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -42,7 +42,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - `render` por nodo/región/escala; `observe` (render + inspect juntos).
 - Visor local `serve` con auto-recarga; `export --html` estático.
 
-**Estado: HECHO el núcleo (2026-12-28); quedan extras.** Implementado: `src/mcp.blood` (JSON-RPC 2.0 por stdio, 18 herramientas que reutilizan la CLI), `src/serve.blood` (visor HTTP local con `/`, `/__state`, `/assets/*`, `/render/*`, auto-recarga por polling cada 600 ms, guard de rutas) y `export --html` (desde F2). Integración cubre handshake MCP, tools/call, errores JSON-RPC, serve con assets/render/auto-recarga y bloqueo de `..`. Pendiente de F3: `observe` (render + inspect juntos), `render` por nodo/región/escala (`--node`, `--region`, `--scale`) y sus herramientas MCP equivalentes.
+**Estado: HECHO (2026-12-28).** Implementado: `src/mcp.blood` (JSON-RPC 2.0 por stdio, 19 herramientas que reutilizan la CLI), `src/serve.blood` (visor HTTP local con `/`, `/__state`, `/assets/*`, `/render/*`, auto-recarga por polling cada 600 ms, guard de rutas), `export --html`, `observe` (render + inspect en una pasada) y `render --node/--region/--scale` con sus equivalentes MCP. Integración cubre handshake MCP, tools/call, errores JSON-RPC, observe, node/region/scale, serve con assets/render/auto-recarga y bloqueo de `..`.
 
 ## F4 — Fidelidad y caso real
 

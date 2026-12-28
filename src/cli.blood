@@ -36,8 +36,9 @@ uso:
   lienzo token list
   lienzo batch <archivo.json|->
   lienzo undo | lienzo redo
-  lienzo render [--page ID] [--viewport WxH] [--out DIR]
+  lienzo render [--page ID] [--viewport WxH] [--out DIR] [--node ID | --region X,Y,W,H] [--scale N]
   lienzo inspect [--page ID] [--viewport WxH] [--out DIR]
+  lienzo observe [--page ID] [--viewport WxH] [--out DIR]
   lienzo diff <a> <b> [--diff salida.png]
   lienzo lint
   lienzo snapshot <nombre> [--page ID] [--viewport WxH]
@@ -67,10 +68,10 @@ priv fn strip_json_flag(args: Vec<str>) -> Vec<str> {
     out
 }
 
-pub struct Opts { page: str, viewport: str, out_dir: str }
+pub struct Opts { page: str, viewport: str, out_dir: str, node: str, region_spec: str, scale: str }
 
 priv fn parse_opts(rest: Vec<str>) -> Opts fails { CliError } {
-    let o = Opts { page: "", viewport: "", out_dir: "out" }
+    let o = Opts { page: "", viewport: "", out_dir: "out", node: "", region_spec: "", scale: "" }
     let i: u64 = 1
     while i < rest.len() {
         let a = rest[i]
@@ -86,11 +87,32 @@ priv fn parse_opts(rest: Vec<str>) -> Opts fails { CliError } {
             if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--out necesita un directorio" } }
             o.out_dir = rest[i + 1].clone()
             i += 2
+        } else if a == "--node" {
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--node necesita un id" } }
+            o.node = rest[i + 1].clone()
+            i += 2
+        } else if a == "--region" {
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--region necesita X,Y,W,H" } }
+            o.region_spec = rest[i + 1].clone()
+            i += 2
+        } else if a == "--scale" {
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--scale necesita un número (0.1..8)" } }
+            o.scale = rest[i + 1].clone()
+            i += 2
         } else {
             fail CliError { kind: "usage", message: "opción desconocida '$a'" }
         }
     }
     o
+}
+
+priv fn valid_uint(s: str) -> bool {
+    if s.is_empty() || s.len() > 9 { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < '0' || c > '9' { return false }
+    }
+    true
 }
 
 priv fn parse_dim(s: str) -> u64 {
@@ -112,6 +134,45 @@ priv fn parse_viewport(vp: str, dw: u64, dh: u64) -> (u64, u64) fails { CliError
     let h = parse_dim(parts[1])
     if w == 0 || h == 0 { fail CliError { kind: "usage", message: "viewport inválido: $vp" } }
     (w, h)
+}
+
+priv fn valid_scale(s: str) -> bool {
+    if s.is_empty() || s.len() > 5 { return false }
+    let parts = s.split(".")
+    if parts.len() == 0 || parts.len() > 2 { return false }
+    let whole_s = parts[0]
+    if !valid_uint(whole_s) { return false }
+    let whole = parse_dim(whole_s)
+    let frac: u64 = 0
+    if parts.len() == 2 {
+        let fs = parts[1]
+        if !valid_uint(fs) || fs.len() > 2 { return false }
+        let fd = parse_dim(fs)
+        frac = if fs.len() == 1 { fd * 10 } else { fd }
+    }
+    let cent = whole * 100 + frac
+    cent >= 10 && cent <= 800
+}
+
+priv fn parse_region(s: str) -> (u64, u64, u64, u64) fails { CliError } {
+    let parts = s.split(",")
+    if parts.len() != 4 { fail CliError { kind: "usage", message: "--region debe verse así: X,Y,W,H" } }
+    for k in 0..4 {
+        if !valid_uint(parts[k]) { fail CliError { kind: "usage", message: "--region debe verse así: X,Y,W,H" } }
+    }
+    let x = parse_dim(parts[0])
+    let y = parse_dim(parts[1])
+    let w = parse_dim(parts[2])
+    let h = parse_dim(parts[3])
+    if w == 0 || h == 0 { fail CliError { kind: "usage", message: "la región necesita ancho y alto mayores que 0" } }
+    (x, y, w, h)
+}
+
+priv fn page_width_of(d: lienzo.model.Doc, id: str, fallback: u64) -> u64 {
+    for p in d.pages {
+        if p.id == id { return page_width(p.clone(), fallback) }
+    }
+    fallback
 }
 
 // ---------- doc io ----------
@@ -341,6 +402,131 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
     try {
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
+        if !o.node.is_empty() && !o.region_spec.is_empty() {
+            fail CliError { kind: "usage", message: "--node y --region no se pueden combinar" }
+        }
+        if !o.scale.is_empty() && !valid_scale(o.scale) {
+            fail CliError { kind: "usage", message: "escala inválida '${o.scale}' (rango 0.1..8)" }
+        }
+        let d = read_doc()?
+        if !o.page.is_empty() && !lienzo.model.has_page(d, o.page) {
+            fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
+        }
+        if !o.node.is_empty() {
+            if !lienzo.model.node_exists(d, o.node) {
+                fail CliError { kind: "not_found", message: "no existe el nodo '${o.node}'" }
+            }
+            if !o.page.is_empty() && !lienzo.model.page_has_node(d, o.page, o.node) {
+                fail CliError { kind: "not_found", message: "el nodo '${o.node}' no está en la página '${o.page}'" }
+            }
+        }
+        let def_w = lienzo.model.default_viewport_w(d)
+        let (vw, vh) = parse_viewport(o.viewport, def_w, 900)?
+        let render_dir = std.path.join(o.out_dir, "render")
+        std.sys.Fs.make_dir_all(render_dir)?
+        let cwd = std.sys.Fs.resolve(".")?
+        let html_path = std.path.join(render_dir, "index.html")
+        let html_abs = std.path.join(cwd, html_path)
+        let url = "file://${html_abs}"
+        let html_text = lienzo.html.compile(d, o.page)
+        std.sys.write_text(html_path, html_text)?
+        let shots = Vec.new<str>()
+        let mode = "full"
+        if !o.node.is_empty() {
+            mode = "node"
+            let sel = "[data-id=\"${o.node}\"]"
+            let rel = std.path.join(render_dir, "${o.node}.png")
+            let abs = std.path.join(cwd, rel)
+            let sh = lienzo.backend.screenshot(url, abs, vw, vh, false, sel, o.scale)
+            if !sh.ok {
+                fail CliError { kind: "render", message: "no se pudo capturar ${o.node}.png: ${sh.message}" }
+            }
+            shots.push(rel)
+        } else if !o.region_spec.is_empty() {
+            mode = "region"
+            let (rx, ry, rw, rh) = parse_region(o.region_spec)?
+            let base_abs = std.path.join(cwd, std.path.join(render_dir, "_region_base.png"))
+            let s = if o.page.is_empty() {
+                lienzo.backend.screenshot(url, base_abs, vw, vh, true, "", o.scale)
+            } else {
+                let pw = page_width_of(d, o.page, def_w)
+                let psel = "[data-id=\"${o.page}\"]"
+                lienzo.backend.screenshot(url, base_abs, pw, vh, true, psel, o.scale)
+            }
+            if !s.ok {
+                fail CliError { kind: "render", message: "no se pudo capturar la base de la región: ${s.message}" }
+            }
+            let rel = std.path.join(render_dir, "region.png")
+            let abs = std.path.join(cwd, rel)
+            let crop_err = ""
+            let cropped_ok = try {
+                let cp = lienzo.png.crop_file(base_abs, abs, rx, ry, rw, rh)?
+                true
+            } catch {
+                lienzo.png.PngError { message } => { crop_err = message.clone(); false },
+                std.sys.IoError { path, .. } => { crop_err = "error de E/S al recortar: $path".clone(); false },
+            }
+            try { std.sys.Fs.remove(base_abs)? } catch { std.sys.IoError { .. } => () }
+            if !cropped_ok {
+                fail CliError { kind: "render", message: crop_err }
+            }
+            shots.push(rel)
+        } else {
+            let index_rel = std.path.join(render_dir, "index.png")
+            let index_abs = std.path.join(cwd, index_rel)
+            let shot = lienzo.backend.screenshot(url, index_abs, vw, vh, true, "", "")
+            if !shot.ok {
+                fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
+            }
+            shots.push(index_rel)
+            for p in d.pages {
+                if !o.page.is_empty() && p.id != o.page { continue }
+                let pw = page_width(p, def_w)
+                let sel = "[data-id=\"${p.id}\"]"
+                let rel = std.path.join(render_dir, "${p.id}.png")
+                let abs = std.path.join(cwd, rel)
+                let s2 = lienzo.backend.screenshot(url, abs, pw, vh, true, sel, "")
+                if !s2.ok {
+                    fail CliError { kind: "render", message: "no se pudo capturar ${p.id}.png: ${s2.message}" }
+                }
+                shots.push(rel)
+            }
+        }
+        let count = shots.len()
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"render\",\"mode\":${jstr(mode)},\"html\":"
+            out.push(std.json.encode(html_path))
+            out.push(",\"screenshots\":[")
+            for i in 0..shots.len() {
+                if i > 0 { out.push(",") }
+                out.push(std.json.encode(shots[i]))
+            }
+            out.push("],\"viewport\":{\"w\":$vw,\"h\":$vh}")
+            if !o.node.is_empty() { out.push(",\"node\":${jstr(o.node)}") }
+            if !o.region_spec.is_empty() { out.push(",\"region\":${jstr(o.region_spec)}") }
+            if o.scale.is_empty() { out.push(",\"scale\":1") } else { out.push(",\"scale\":${o.scale}") }
+            out.push(",\"file\":\"doc.json\"}\n")
+            say(out)
+        } else {
+            say("ok: render listo en $render_dir ($count imágenes, ${vw}x${vh}, modo $mode)\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+    try {
+        let rest = strip_json_flag(args)
+        let o = parse_opts(rest)?
+        if !o.node.is_empty() || !o.region_spec.is_empty() || !o.scale.is_empty() {
+            fail CliError { kind: "usage", message: "observe no acepta --node, --region ni --scale" }
+        }
         let d = read_doc()?
         if !o.page.is_empty() && !lienzo.model.has_page(d, o.page) {
             fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
@@ -358,7 +544,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
         let shots = Vec.new<str>()
         let index_rel = std.path.join(render_dir, "index.png")
         let index_abs = std.path.join(cwd, index_rel)
-        let shot = lienzo.backend.screenshot(url, index_abs, vw, vh, true, "")
+        let shot = lienzo.backend.screenshot(url, index_abs, vw, vh, true, "", "")
         if !shot.ok {
             fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
         }
@@ -369,25 +555,34 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, st
             let sel = "[data-id=\"${p.id}\"]"
             let rel = std.path.join(render_dir, "${p.id}.png")
             let abs = std.path.join(cwd, rel)
-            let s2 = lienzo.backend.screenshot(url, abs, pw, vh, true, sel)
+            let s2 = lienzo.backend.screenshot(url, abs, pw, vh, true, sel, "")
             if !s2.ok {
                 fail CliError { kind: "render", message: "no se pudo capturar ${p.id}.png: ${s2.message}" }
             }
             shots.push(rel)
         }
+        let res = lienzo.backend.eval_json(url, lienzo.backend.inspect_script(), vw, vh)
+        if !res.ok {
+            fail CliError { kind: "inspect", message: "falló la inspección: ${res.message}" }
+        }
+        let inspect_path = std.path.join(o.out_dir, "inspect.json")
+        let text = res.json.clone()
+        text.push("\n")
+        std.sys.write_text(inspect_path, text)?
+        let alert_count = count_occurrences(res.json, "\"kind\":")
+        let total_nodes = lienzo.model.count_nodes(d)
+        let pages = d.pages.len()
         let count = shots.len()
         if json_mode {
-            let out = "{\"ok\":true,\"command\":\"render\",\"html\":"
-            out.push(std.json.encode(html_path))
-            out.push(",\"screenshots\":[")
+            let out = "{\"ok\":true,\"command\":\"observe\",\"html\":${jstr(html_path)},\"screenshots\":["
             for i in 0..shots.len() {
                 if i > 0 { out.push(",") }
-                out.push(std.json.encode(shots[i]))
+                out.push(jstr(shots[i]))
             }
-            out.push("],\"viewport\":{\"w\":$vw,\"h\":$vh},\"file\":\"doc.json\"}\n")
+            out.push("],\"inspect\":${jstr(inspect_path)},\"pages\":$pages,\"nodes\":$total_nodes,\"alerts\":$alert_count,\"viewport\":{\"w\":$vw,\"h\":$vh},\"file\":\"doc.json\"}\n")
             say(out)
         } else {
-            say("ok: render listo en $render_dir ($count imágenes, ${vw}x${vh})\n")
+            say("ok: observe listo ($count imágenes, $alert_count alertas, $total_nodes nodos)\n")
         }
         0
     } catch {
@@ -403,6 +598,9 @@ priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, s
     try {
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
+        if !o.node.is_empty() || !o.region_spec.is_empty() || !o.scale.is_empty() {
+            fail CliError { kind: "usage", message: "inspect no acepta --node, --region ni --scale (usá render)" }
+        }
         let d = read_doc()?
         if !o.page.is_empty() && !lienzo.model.has_page(d, o.page) {
             fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
@@ -879,7 +1077,7 @@ priv fn render_bundle(d: lienzo.model.Doc, dir: str, assets_prefix: str, vw: u64
     let url = "file://${html_abs}"
     let files = Vec.new<str>()
     let index_png = std.path.join(dir, "index.png")
-    let shot = lienzo.backend.screenshot(url, index_png, vw, vh, true, "")
+    let shot = lienzo.backend.screenshot(url, index_png, vw, vh, true, "", "")
     if !shot.ok {
         fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
     }
@@ -890,7 +1088,7 @@ priv fn render_bundle(d: lienzo.model.Doc, dir: str, assets_prefix: str, vw: u64
         let sel = "[data-id=\"${p.id}\"]"
         let name = "${p.id}.png"
         let abs = std.path.join(dir, name.clone())
-        let s2 = lienzo.backend.screenshot(url, abs, pw, vh, true, sel)
+        let s2 = lienzo.backend.screenshot(url, abs, pw, vh, true, sel, "")
         if !s2.ok {
             fail CliError { kind: "render", message: "no se pudo capturar $name: ${s2.message}" }
         }
@@ -1097,6 +1295,7 @@ priv fn dispatch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Env, std
     }
     if cmd == "render" { return cmd_render(args, json_mode) }
     if cmd == "inspect" { return cmd_inspect(args, json_mode) }
+    if cmd == "observe" { return cmd_observe(args, json_mode) }
     if cmd == "token" { return cmd_token(args, json_mode) }
     if cmd == "batch" { return cmd_batch(args, json_mode) }
     if cmd == "undo" { return cmd_history(args, json_mode, true) }

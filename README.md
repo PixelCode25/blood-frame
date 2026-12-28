@@ -8,7 +8,7 @@ Proyecto independiente del resto (no forma parte de «Trabajo Terrenos» ni de Q
 
 ## Estado
 
-**F0, F1, F2 y F3 (núcleo: MCP + visor + export) implementados** en Blood 0.0.25; render con Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json` y errores uniformes, esquema v1 documentado en `docs/ARQUITECTURA.md`, edición de tokens, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (docs y PNG), `snapshot`/`verify`, `export --html`, servidor **MCP por stdio** (18 herramientas) y visor local `serve` con auto-recarga. Fixture `fixtures/demo/`, 17 tests unitarios y prueba de integración completa. Binario de la CLI ≈ 1,35 MB; `serve` ocioso ≈ 3 MB de RSS. Sin remoto en git todavía. Pendientes menores de F3: `observe` y `render` por nodo/región/escala.
+**F0, F1, F2 y F3 completos (MCP + visor + export + observe/render parcial) implementados** en Blood 0.0.25; render con Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json` y errores uniformes, esquema v1 documentado en `docs/ARQUITECTURA.md`, edición de tokens, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (docs y PNG), `snapshot`/`verify`, `export --html`, servidor **MCP por stdio** (19 herramientas) y visor local `serve` con auto-recarga. Fixture `fixtures/demo/`, 17 tests unitarios y prueba de integración completa. Binario de la CLI ≈ 1,35 MB; `serve` ocioso ≈ 3 MB de RSS. Incluye `observe` y `render --node/--region/--scale`. Sin remoto en git todavía.
 
 ## Uso rápido
 
@@ -18,6 +18,9 @@ blood build -o lienzo                       # compila la CLI
 ./lienzo node add p_1 '{"type":"text","text":"Hola","size":32,"color":"#111"}' --json
 ./lienzo doc validate --json
 ./lienzo render --json                      # out/render/index.html + PNGs
+./lienzo observe --json                     # render + inspect en una pasada
+./lienzo render --node t_title --scale 2 --json   # PNG solo del nodo
+./lienzo render --region 0,0,320,200 --json        # recorte de la captura
 ./lienzo inspect --json                     # out/inspect.json con cajas y alertas
 ./lienzo lint --json                        # contraste, texto vacío, imagen faltante
 ./lienzo snapshot base --json               # out/snapshots/base/...
