@@ -2,6 +2,7 @@
 
 1. Leer primero `CONTEXTO.md`, después `docs/INVESTIGACION-BLOOD.md`, `docs/ARQUITECTURA.md` y `docs/PLAN.md`.
 2. Responder en español rioplatense, mensajes breves y sin tecnicismos innecesarios.
+3. **Alcance general (F7):** Lienzo sirve para web/apps, presentaciones, carteles, redes e impresión. Cualquier cambio debe mantener ese alcance (tamaños/páginas arbitrarios, export HTML/PNG/SVG/PDF/film/video).
 
 ## Reglas
 

@@ -1,15 +1,18 @@
 namespace lienzo.templates
 
-/// Summary of one starter template.
-pub struct TemplateInfo { pub name: str, pub description: str, pub width: u64, pub height: u64 }
+/// Summary of one starter template. kind is base, web, presentacion or cartel.
+pub struct TemplateInfo { pub name: str, pub kind: str, pub description: str, pub width: u64, pub height: u64, pub pages: u64 }
 
 /// List the available starter templates in stable order.
 pub fn list() -> Vec<TemplateInfo> {
     [
-        TemplateInfo { name: "blank", description: "Documento mínimo: una página con un frame de 1440x900.", width: 1440, height: 900 },
-        TemplateInfo { name: "landing", description: "Landing de una página: tokens, estilos, hero y grilla de tres tarjetas.", width: 1440, height: 900 },
-        TemplateInfo { name: "slide", description: "Diapositiva 1920x1080 con tipografía espaciada y acentos geométricos.", width: 1920, height: 1080 },
-        TemplateInfo { name: "poster", description: "Cartel 1080x1350 con gradiente, curva vectorial, medidas decimales y animación.", width: 1080, height: 1350 },
+        TemplateInfo { name: "blank", kind: "base", description: "Documento mínimo: una página con un frame de 1440x900.", width: 1440, height: 900, pages: 1 },
+        TemplateInfo { name: "landing", kind: "web", description: "Landing de una página: tokens, estilos, hero y grilla de tres tarjetas.", width: 1440, height: 900, pages: 1 },
+        TemplateInfo { name: "slide", kind: "presentacion", description: "Diapositiva 1920x1080 con tipografía espaciada y acentos geométricos.", width: 1920, height: 1080, pages: 1 },
+        TemplateInfo { name: "deck", kind: "presentacion", description: "Presentación de tres diapositivas 1920x1080 lista para exportar a film o video.", width: 1920, height: 1080, pages: 3 },
+        TemplateInfo { name: "poster", kind: "cartel", description: "Cartel 1080x1350 con gradiente, curva vectorial, medidas decimales y animación.", width: 1080, height: 1350, pages: 1 },
+        TemplateInfo { name: "social", kind: "cartel", description: "Pieza cuadrada 1080x1080 para redes con gradiente, cuerpo y llamada a la acción.", width: 1080, height: 1080, pages: 1 },
+        TemplateInfo { name: "a4", kind: "cartel", description: "Afiche A4 vertical (1240x1754, 150 ppp) con título, curva y bloque de cierre.", width: 1240, height: 1754, pages: 1 },
     ]
 }
 
@@ -18,7 +21,10 @@ pub fn build(name: str, doc_name: str) -> Option<lienzo.model.Doc> {
     if name == "blank" { return .Some(lienzo.model.blank(doc_name.clone())) }
     if name == "landing" { return .Some(landing(doc_name)) }
     if name == "slide" { return .Some(slide(doc_name)) }
+    if name == "deck" { return .Some(deck(doc_name)) }
     if name == "poster" { return .Some(poster(doc_name)) }
+    if name == "social" { return .Some(social(doc_name)) }
+    if name == "a4" { return .Some(a4(doc_name)) }
     .None
 }
 
@@ -201,5 +207,215 @@ priv fn poster(doc_name: str) -> lienzo.model.Doc {
             lienzo.model.Animation { node: "curve", property: "y", keys: [80.0, 0.0], start: 0.2, duration: 0.8, ease: "out" },
         ]
         pages: [lienzo.model.Page { id: "p_1", name: "Cartel", children: [poster_frame] }]
+    }
+}
+
+
+priv fn deck(doc_name: str) -> lienzo.model.Doc {
+    let tokens = Vec.new<lienzo.model.Token>()
+    tokens.push(lienzo.model.Token { name: "color.bg", value: "#0f172a" })
+    tokens.push(lienzo.model.Token { name: "color.card", value: "#1e293b" })
+    tokens.push(lienzo.model.Token { name: "color.ink", value: "#f8fafc" })
+    tokens.push(lienzo.model.Token { name: "color.soft", value: "#cbd5e1" })
+    tokens.push(lienzo.model.Token { name: "color.accent", value: "#38bdf8" })
+    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = lienzo.model.StyleDef {
+        name: "title"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
+    }
+    let style_kicker = lienzo.model.StyleDef {
+        name: "kicker"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
+    }
+    let style_text = lienzo.model.StyleDef {
+        name: "text"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, color: "$$color.soft", line_height: 40.0 }
+    }
+    let style_card_title = lienzo.model.StyleDef {
+        name: "card_title"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, weight: 700, color: "$$color.ink", line_height: 40.0 }
+    }
+    let style_card_body = lienzo.model.StyleDef {
+        name: "card_body"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 21.0, color: "$$color.soft", line_height: 32.0 }
+    }
+    let style_card_num = lienzo.model.StyleDef {
+        name: "card_num"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 700, color: "$$color.accent", line_height: 28.0, letter_spacing: 120 }
+    }
+    let p1 = lienzo.model.Page {
+        id: "p_1", name: "Portada"
+        children: [
+            lienzo.model.Node {
+                id: "s1", kind: "frame", name: "Portada", w: 1920.0, h: 1080.0, fill: "$$color.bg",
+                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
+                children: [
+                    lienzo.model.Node { id: "s1_dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
+                    lienzo.model.Node { id: "s1_kicker", kind: "text", text: "LIENZO · PRESENTACIÓN", style: "kicker" },
+                    lienzo.model.Node { id: "s1_title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
+                    lienzo.model.Node { id: "s1_text", kind: "text", text: "Una presentación es un documento de varias páginas; cada página sale a SVG, PDF, film o video.", style: "text", max_w: 1120.0 },
+                    lienzo.model.Node { id: "s1_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
+                ]
+            },
+        ]
+    }
+    let card1 = lienzo.model.Node {
+        id: "s2_card1", kind: "frame", name: "Documento", fill: "$$color.card", radius: 24.0,
+        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
+        children: [
+            lienzo.model.Node { id: "s2_card1_num", kind: "text", text: "01", style: "card_num" },
+            lienzo.model.Node { id: "s2_card1_title", kind: "text", text: "Documento JSON", style: "card_title" },
+            lienzo.model.Node { id: "s2_card1_body", kind: "text", text: "Páginas, tokens, estilos y animaciones con IDs estables y diffables.", style: "card_body" },
+        ]
+    }
+    let card2 = lienzo.model.Node {
+        id: "s2_card2", kind: "frame", name: "Render", fill: "$$color.card", radius: 24.0,
+        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
+        children: [
+            lienzo.model.Node { id: "s2_card2_num", kind: "text", text: "02", style: "card_num" },
+            lienzo.model.Node { id: "s2_card2_title", kind: "text", text: "Render liviano", style: "card_title" },
+            lienzo.model.Node { id: "s2_card2_body", kind: "text", text: "Cada página se mide con Blood Browser y se puede inspeccionar.", style: "card_body" },
+        ]
+    }
+    let card3 = lienzo.model.Node {
+        id: "s2_card3", kind: "frame", name: "Salidas", fill: "$$color.card", radius: 24.0,
+        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
+        children: [
+            lienzo.model.Node { id: "s2_card3_num", kind: "text", text: "03", style: "card_num" },
+            lienzo.model.Node { id: "s2_card3_title", kind: "text", text: "Todas las salidas", style: "card_title" },
+            lienzo.model.Node { id: "s2_card3_body", kind: "text", text: "HTML, SVG, PDF, PNG, film y video desde el mismo archivo.", style: "card_body" },
+        ]
+    }
+    let p2 = lienzo.model.Page {
+        id: "p_2", name: "Desarrollo"
+        children: [
+            lienzo.model.Node {
+                id: "s2", kind: "frame", name: "Desarrollo", w: 1920.0, h: 1080.0, fill: "$$color.bg",
+                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 36.0, pad_x: 160.0, pad_y: 160.0 }
+                children: [
+                    lienzo.model.Node { id: "s2_kicker", kind: "text", text: "02 · CÓMO FUNCIONA", style: "kicker" },
+                    lienzo.model.Node { id: "s2_title", kind: "text", text: "Un documento, tres pasos", style: "title" },
+                    lienzo.model.Node {
+                        id: "s2_cards", kind: "frame", w: 1600.0,
+                        layout: lienzo.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
+                        children: [card1, card2, card3]
+                    },
+                ]
+            },
+        ]
+    }
+    let p3 = lienzo.model.Page {
+        id: "p_3", name: "Cierre"
+        children: [
+            lienzo.model.Node {
+                id: "s3", kind: "frame", name: "Cierre", w: 1920.0, h: 1080.0, fill: "$$color.bg",
+                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
+                children: [
+                    lienzo.model.Node { id: "s3_kicker", kind: "text", text: "03 · LISTO", style: "kicker" },
+                    lienzo.model.Node { id: "s3_title", kind: "text", text: "De la idea\na la salida", style: "title" },
+                    lienzo.model.Node { id: "s3_text", kind: "text", text: "Exportá la presentación completa o una página suelta sin salir de la terminal.", style: "text", max_w: 1120.0 },
+                    lienzo.model.Node { id: "s3_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
+                ]
+            },
+        ]
+    }
+    lienzo.model.Doc {
+        version: lienzo.model.VERSION
+        name: doc_name.clone()
+        tokens: tokens
+        styles: [style_title, style_kicker, style_text, style_card_title, style_card_body, style_card_num]
+        pages: [p1, p2, p3]
+    }
+}
+
+priv fn social(doc_name: str) -> lienzo.model.Doc {
+    let tokens = Vec.new<lienzo.model.Token>()
+    tokens.push(lienzo.model.Token { name: "color.bg", value: "#111827" })
+    tokens.push(lienzo.model.Token { name: "color.ink", value: "#f8fafc" })
+    tokens.push(lienzo.model.Token { name: "color.soft", value: "#cbd5e1" })
+    tokens.push(lienzo.model.Token { name: "color.accent", value: "#fbbf24" })
+    tokens.push(lienzo.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #f97316 0%, #db2777 100%)" })
+    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = lienzo.model.StyleDef {
+        name: "title"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 108.0, weight: 800, color: "$$color.ink", line_height: 108.0, letter_spacing: -30 }
+    }
+    let style_kicker = lienzo.model.StyleDef {
+        name: "kicker"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
+    }
+    let style_body = lienzo.model.StyleDef {
+        name: "body"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 30.0, color: "$$color.soft", line_height: 42.0 }
+    }
+    let social_frame = lienzo.model.Node {
+        id: "social", kind: "frame", name: "Pieza social", w: 1080.0, h: 1080.0, fill: "$$color.bg",
+        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad: 88.0 }
+        children: [
+            lienzo.model.Node { id: "sun", kind: "ellipse", name: "Sol", w: 300.0, h: 300.0, fill: "$$grad.sun", has_pos: true, pos_x: 700.0, pos_y: 690.0 },
+            lienzo.model.Node { id: "kicker", kind: "text", text: "LIENZO · REDES", style: "kicker" },
+            lienzo.model.Node { id: "title", kind: "text", text: "Un diseño,\ntodas las salidas", style: "title" },
+            lienzo.model.Node { id: "body", kind: "text", text: "Piezas para redes, carteles, impresos y presentaciones desde un mismo documento.", style: "body", max_w: 760.0 },
+            lienzo.model.Node {
+                id: "cta", kind: "frame", name: "Llamada", w: 620.0, h: 76.0, radius: 38.0, fill: "$$color.ink",
+                layout: lienzo.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 36.0 }
+                children: [
+                    lienzo.model.Node { id: "cta_label", kind: "text", text: "Exportá PDF, SVG, PNG o video", size: 24.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 30.0 },
+                ]
+            },
+        ]
+    }
+    lienzo.model.Doc {
+        version: lienzo.model.VERSION
+        name: doc_name.clone()
+        tokens: tokens
+        styles: [style_title, style_kicker, style_body]
+        pages: [lienzo.model.Page { id: "p_1", name: "Pieza", children: [social_frame] }]
+    }
+}
+
+priv fn a4(doc_name: str) -> lienzo.model.Doc {
+    let tokens = Vec.new<lienzo.model.Token>()
+    tokens.push(lienzo.model.Token { name: "color.bg", value: "#f7f1e5" })
+    tokens.push(lienzo.model.Token { name: "color.ink", value: "#1a1a1a" })
+    tokens.push(lienzo.model.Token { name: "color.soft", value: "#3d3a35" })
+    tokens.push(lienzo.model.Token { name: "color.accent", value: "#b42318" })
+    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = lienzo.model.StyleDef {
+        name: "title"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 148.0, weight: 800, color: "$$color.ink", line_height: 150.0, letter_spacing: -40 }
+    }
+    let style_kicker = lienzo.model.StyleDef {
+        name: "kicker"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
+    }
+    let style_body = lienzo.model.StyleDef {
+        name: "body"
+        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, color: "$$color.soft", line_height: 46.0 }
+    }
+    let a4_frame = lienzo.model.Node {
+        id: "a4", kind: "frame", name: "Afiche A4", w: 1240.0, h: 1754.0, fill: "$$color.bg",
+        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad: 96.0 }
+        children: [
+            lienzo.model.Node { id: "kicker", kind: "text", text: "AFICHE A4 · 150 PPP", style: "kicker" },
+            lienzo.model.Node { id: "title", kind: "text", text: "Diseño\nen serio", style: "title" },
+            lienzo.model.Node { id: "body", kind: "text", text: "Carteles, afiches y piezas de impresión con medidas reales, curvas y tipografía propia.", style: "body", max_w: 880.0 },
+            lienzo.model.Node { id: "wave", kind: "path", name: "Onda", w: 1048.0, h: 260.0, d: "M 0 210 C 240 30, 560 30, 1048 190 L 1048 260 L 0 260 Z", fill: "$$color.accent", has_pos: true, pos_x: 96.0, pos_y: 1310.0 },
+            lienzo.model.Node {
+                id: "footer", kind: "frame", name: "Cierre", w: 820.0, has_pos: true, pos_x: 96.0, pos_y: 1560.0,
+                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 8.0 }
+                children: [
+                    lienzo.model.Node { id: "footer_title", kind: "text", text: "Lienzo · impresión", size: 30.0, weight: 700, color: "$$color.ink", font: "$$font.sans", line_height: 38.0 },
+                    lienzo.model.Node { id: "footer_note", kind: "text", text: "1240 × 1754 px ≈ 210 × 297 mm a 150 ppp", size: 22.0, color: "$$color.soft", font: "$$font.sans", line_height: 30.0 },
+                ]
+            },
+        ]
+    }
+    lienzo.model.Doc {
+        version: lienzo.model.VERSION
+        name: doc_name.clone()
+        tokens: tokens
+        styles: [style_title, style_kicker, style_body]
+        pages: [lienzo.model.Page { id: "p_1", name: "A4", children: [a4_frame] }]
     }
 }

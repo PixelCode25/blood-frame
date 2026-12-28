@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prueba de integración de Lienzo: compila la CLI, corre el fixture demo y
 # verifica F1 (validate, render, inspect, alertas, determinismo), F2 (tokens,
-# batch, undo/redo, lint, diff, snapshot/verify, export) y F3 (MCP, serve).
+# batch, undo/redo, lint, diff, snapshot/verify, export), F3 (MCP, serve) y F4–F7.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,6 +28,7 @@ BIN="$WORK/lienzo"
 echo "== build"
 blood build -o "$BIN" 2>&1 | tail -1
 export BIN
+export WORK
 
 echo "== fixtures/demo: flujo base"
 cp -r "$ROOT/fixtures/demo" "$WORK/demo"
@@ -410,9 +411,13 @@ python3 - <<'PY'
 import json
 d = json.load(open('tpl.json'))
 names = [t['name'] for t in d['templates']]
-assert d['ok'] and names == ['blank', 'landing', 'slide', 'poster'], d
+assert d['ok'] and names == ['blank', 'landing', 'slide', 'deck', 'poster', 'social', 'a4'], d
 assert d['templates'][1]['width'] == 1440 and d['templates'][2]['height'] == 1080, d
-print('ok: template list devuelve blank, landing y slide')
+kinds = {t['name']: t['kind'] for t in d['templates']}
+assert kinds == {'blank': 'base', 'landing': 'web', 'slide': 'presentacion', 'deck': 'presentacion',
+                 'poster': 'cartel', 'social': 'cartel', 'a4': 'cartel'}, kinds
+assert {t['name']: t['pages'] for t in d['templates']}['deck'] == 3, d
+print('ok: template list devuelve blank, landing, slide, deck, poster, social y a4')
 PY
 # Export SVG del fixture terrenos: textos, imagen, iconos inline y clip de cinta.
 "$BIN" export --svg svg-out --json > svg.json
@@ -492,7 +497,7 @@ for name in ('export_pdf', 'export_svg', 'export_film', 'list_templates'):
 for ln in lines[1:]:
     assert ln['result']['isError'] is False, ln
 tpl = json.loads(lines[1]['result']['content'][0]['text'])
-assert [t['name'] for t in tpl['templates']] == ['blank', 'landing', 'slide', 'poster'], tpl
+assert [t['name'] for t in tpl['templates']] == ['blank', 'landing', 'slide', 'deck', 'poster', 'social', 'a4'], tpl
 assert os.path.exists('mcp-svg/p_1.svg') and os.path.exists('mcp-pdf/p_1.pdf') and os.path.exists('mcp-film/index.html')
 print('ok: MCP con export_pdf, export_svg, export_film y list_templates')
 PY
@@ -610,5 +615,52 @@ kill "$POOL_PID" 2>/dev/null || true
 wait "$POOL_PID" 2>/dev/null || true
 POOL_PID=""
 echo "ok: renderer compartido devuelve PNG e inspect idénticos al modo subproceso"
+
+echo "== F7: alcance general (web, presentación, cartel e impresión)"
+# deck: presentación de 3 páginas; film, PDF y SVG por página.
+"$BIN" init "$WORK/tpl-deck" --template deck --json | grep -q '"ok":true.*"template":"deck"'
+cd "$WORK/tpl-deck"
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"pages":3.*"nodes":27'
+"$BIN" lint --json | grep -q '"clean":true'
+"$BIN" render --json >/dev/null
+"$BIN" inspect --json | grep -q '"ok":true.*"alerts":0'
+"$BIN" export --svg svg --json > svg.json
+"$BIN" export --pdf pdf --json > pdf.json
+"$BIN" export --film film --duration 2 --json > film.json
+python3 - <<'PY'
+import json, os
+sv = json.load(open('svg.json'))
+assert sv['files'] == ['svg/p_1.svg', 'svg/p_2.svg', 'svg/p_3.svg'], sv
+assert all(os.path.getsize(f) > 1000 for f in sv['files'])
+pj = json.load(open('pdf.json'))
+assert pj['files'] == ['pdf/p_1.pdf', 'pdf/p_2.pdf', 'pdf/p_3.pdf'], pj
+assert all(open(f, 'rb').read(5) == b'%PDF-' for f in pj['files'])
+h = open('film/index.html').read()
+assert h.count('class="clip"') == 3, h.count('class="clip"')
+assert 'data-start="0" data-duration="2"' in h and 'data-start="4" data-duration="2"' in h
+print('ok: presentación de 3 páginas exporta SVG, PDF y film con clips')
+PY
+# social y a4: formatos de cartel con render limpio y export imprimible.
+for t in social a4; do
+    "$BIN" init "$WORK/tpl-$t" --template "$t" --json | grep -q '"ok":true.*"template":"'"$t"'"'
+    cd "$WORK/tpl-$t"
+    "$BIN" doc validate --json | grep -q '"ok":true.*"valid":true'
+    "$BIN" lint --json | grep -q '"clean":true'
+    "$BIN" render --json >/dev/null
+    "$BIN" inspect --json | grep -q '"ok":true.*"alerts":0'
+    "$BIN" export --svg svg --json >/dev/null
+    "$BIN" export --pdf pdf --json >/dev/null
+    [ -s "svg/p_1.svg" ] && [ -s "pdf/p_1.pdf" ] || { echo "faltan salidas de $t"; exit 1; }
+done
+python3 - <<'PY'
+import os
+for name, w, h in (('social', 1080, 1080), ('a4', 1240, 1754)):
+    base = os.path.join(os.environ['WORK'], 'tpl-' + name)
+    svg = open(os.path.join(base, 'svg/p_1.svg')).read()
+    assert ('width="%d" height="%d"' % (w, h)) in svg, (name, svg[:160])
+    pdf = open(os.path.join(base, 'pdf/p_1.pdf'), 'rb').read()
+    assert pdf[:5] == b'%PDF-', name
+print('ok: cartel social 1080x1080 y afiche A4 1240x1754 exportan SVG y PDF')
+PY
 
 echo "ok: integración completa"

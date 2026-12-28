@@ -1,16 +1,17 @@
-# Arquitectura — Lienzo (F1 a F6 implementados)
+# Arquitectura — Lienzo (F1 a F7 implementados)
 
-> Actualizado el 2026-12-28 al cerrar F6. Describe el **esquema v4** y los comandos
+> Actualizado el 2026-12-28 al cerrar F7. Describe el **esquema v4** y los comandos
 > tal como están implementados en `src/`.
 
 ## Principios
 
 1. **Headless primero:** todo se maneja por CLI (`--json`) o MCP por stdio; el visor es un servidor HTTP local mínimo.
-2. **Liviano:** sin Chromium/Electron; render con Blood Browser como subproceso (o `blood-browser serve` opt-in vía `LIENZO_RENDERER`); sin procesos residentes propios salvo `serve` mientras se lo usa. Binario de la CLI ≈ 1,87 MB (1.865.520 bytes); `serve` ocioso ≈ 3,3 MB de RSS; comandos comunes (`validate`, `lint`, `diff`, `token list`, `template list`) ≈ 1 ms; `init --template` ≈ 1 ms; `render` del fixture terrenos ≈ 128 ms; `inspect` ≈ 24 ms; `export --svg/--pdf/--film` del fixture ≈ 28/64/28 ms; video del poster 2 s a 10 fps `draft` ≈ 0,46 s. El renderer compartido acelera documentos livianos (demo: render 39 vs 57 ms, inspect 11,7 vs 24 ms) pero no pesados (terrenos: 192 vs 159 ms) por el inline base64 de assets.
+2. **Liviano:** sin Chromium/Electron; render con Blood Browser como subproceso (o `blood-browser serve` opt-in vía `LIENZO_RENDERER`); sin procesos residentes propios salvo `serve` mientras se lo usa. Binario de la CLI ≈ 1,92 MB (1.917.104 bytes); `serve` ocioso ≈ 3,3 MB de RSS; comandos comunes (`validate`, `lint`, `diff`, `token list`, `template list`) ≈ 1 ms; `init --template` ≈ 1–1,4 ms; `render` del fixture terrenos ≈ 128 ms; `inspect` ≈ 24 ms; `export --svg/--pdf/--film` del fixture ≈ 28/64/28 ms; video del poster 2 s a 10 fps `draft` ≈ 0,46 s; plantillas nuevas: `render` deck/social/a4 ≈ 172/80/87 ms y `export --pdf` ≈ 114/58/63 ms. El renderer compartido acelera documentos livianos (demo: render 39 vs 57 ms, inspect 11,7 vs 24 ms) pero no pesados (terrenos: 192 vs 159 ms) por el inline base64 de assets.
 3. **El documento es el contrato:** `doc.json` versionado, con IDs estables, diffable y editable por agentes. **F6 sube el formato a v4** (medidas f64, gradientes, nodo `path`, `animations`); `parse` lee v1–v4 y guarda normalizado como v4.
 4. **Renderizador intercambiable:** la CLI solo llama a `lienzo.backend` (`screenshot`, `eval_json`, `inspect_script`). Cambiar de motor es reemplazar ese módulo.
 5. **Determinista:** mismo documento → mismo JSON canónico (orden fijo, 2 espacios, UTF-8, `\n` final), mismos IDs, mismo orden y mismo hash. `inspect.json`, `lint`, `diff`, las respuestas `--json`/MCP y el render (HTML y PNG) también son deterministas.
 6. **Todo output para agentes tiene modo `--json`** y códigos de salida 0 (ok), 1 (error de comando o verificación fallida), 2 (uso).
+7. **Alcance general:** el mismo documento y motor sirven para páginas y apps web, presentaciones de varias páginas, carteles, piezas para redes e impresión. El tamaño y la cantidad de páginas los define el documento; las plantillas cubren los formatos comunes (ver «F7»).
 
 ## Estructura del proyecto en disco
 
@@ -32,7 +33,8 @@ proyecto/
     snapshots/<name>/   doc.json, index.html, index.png, <page>.png, inspect.json, snapshot.json
     verify/             salida temporal de `verify` (se regenera y compara)
   <export>/           salida de export: --html (index.html + assets/); --pdf (<page>.pdf);
-                      --svg (<page>.svg + assets/); --film (index.html + assets/)
+                      --svg (<page>.svg + assets/); --film (index.html + assets/);
+                      --video (<archivo>.mp4)
   golden/             (fixtures) salida de referencia: index.html, inspect.json, PNG
 ```
 
@@ -138,7 +140,8 @@ proyecto/
   - `letter_spacing` (solo texto): entero `i64` en milésimas de em (-200..1000; `-30` = `-0.03em`, `140` = `0.14em`). Se compila a `letter-spacing: N em` (decimal recortado con `fmt_em`); también vale en estilos.
   - `icon`: nodo de tipo `icon` con `src` obligatorio, relativo a `assets/`, sin `..` ni `/` inicial, terminado en `.svg`; el color se toma de `fill` (token o color) y el SVG se pinta como máscara CSS (`mask`/`-webkit-mask` center/contain) en HTML; en SVG exportado se incrusta el contenido del archivo con el `fill` del nodo.
   - `ellipse`: nodo de tipo `ellipse` (círculo/elipse); usa `fill` y borde como `rect`, pero se compila con `border-radius: 50%`.
-- **y los de v4:** `path` (ver «Tipos») y `animations` a nivel raíz (ver «Animaciones»).\n- **Tipos:** `frame`, `group`, `rect`, `ellipse`, `text`, `image`, `icon` y `path`. Solo `frame` y `group` admiten `children`; `fill` es válido en `frame`, `group`, `rect`, `ellipse`, `icon` y `path`.
+- **y los de v4:** `path` (ver «Tipos») y `animations` a nivel raíz (ver «Animaciones»).
+- **Tipos:** `frame`, `group`, `rect`, `ellipse`, `text`, `image`, `icon` y `path`. Solo `frame` y `group` admiten `children`; `fill` es válido en `frame`, `group`, `rect`, `ellipse`, `icon` y `path`.
   - **`path`:** `d` obligatorio (datos SVG, máx. 4000 bytes; coordenadas en un `viewBox` `0 0 w h`), `w`/`h` > 0. `fill` y `stroke`/`stroke_w` pintan el trazo. En HTML se emite `<svg class="n path" viewBox="..."><path .../></svg>`; en SVG exportado, `<path transform="translate(x y)">`.
 - **IDs:** empiezan con letra minúscula y siguen con `a-z`, `0-9` o `_`; únicos en todo el documento (incluidas páginas).
 - **Medidas:** números `f64` en píxeles, admiten decimales (`12.5`, `1080.25`); `w: 0` o `h: 0` significa automático; `pos` admite negativos. El JSON canónico quita el `.0` (`96`, no `96.0`) y conserva decimales reales. `letter_spacing` sigue siendo entero en milésimas de em. `fill` acepta `linear-gradient(...)`, `radial-gradient(...)` o `conic-gradient(...)` (también vía token).
@@ -164,7 +167,7 @@ proyecto/
 | `src/backend.blood` | Interfaz con el renderizador: `screenshot`, `eval_json`, `inspect_script`, `svg_script` (mide cajas, líneas, caracteres, clips, estilos, `backgroundImage` y paths para exportar) y `pdf` (`blood-browser pdf`). Usa `blood-browser` como subproceso (timeout 120 s) o, si `LIENZO_RENDERER` está definido, el servicio HTTP de `blood-browser serve` con assets inlineados como data URIs. |
 | `src/pool.blood` | Cliente HTTP/1.1 mínimo (`std.sys.Net`) para POST JSON contra `blood-browser serve`: `/v1/screenshot` (PNG binario) y `/v1/evaluate` (JSON); parsea `LIENZO_RENDERER` (solo `http://127.0.0.1:<puerto>` o `localhost`). |
 | `src/svg.blood` | Exportador SVG nativo: parsea la medición de `svg_script` y emite `<svg>` con `@font-face`, fondo, nodos en orden DOM, textos por línea (`<tspan>` con baseline), `letter-spacing`, imágenes `<image>`, iconos inline, clips por frames ancestros, sombras (`feDropShadow`), rects/ellipses con borde inset; `page_dims` expone las medidas para PDF y film. |
-| `src/templates.blood` | Plantillas iniciales `blank`, `landing` (1440×900, tokens/estilos/grid de 3 tarjetas, ellipse, letter_spacing), `slide` (1920×1080, ellipse, kicker con letter_spacing y barra) y `poster` (1080×1350, gradiente, `path`, decimales y timeline animada); `list` y `build`. |
+| `src/templates.blood` | Catálogo de plantillas con categoría (`kind`) y cantidad de páginas: `blank` (base), `landing` (web), `slide` y `deck` (presentación; deck tiene 3 páginas), `poster`, `social` y `a4` (cartel/redes/impresión A4 150 ppp). `list` devuelve metadatos y `build` arma el `Doc`. |
 | `src/cli.blood` | Comandos, parseo de opciones, lectura/escritura atómica de `doc.json`, historial, salida JSON y códigos de error. |
 | `src/batch.blood` | Lote transaccional: aplica ops sobre una copia y valida al final; si algo falla no guarda nada. |
 | `src/history.blood` | Pilas de undo/redo en `.lienzo/history/{undo,redo}/NNNNNN.json`; cada mutación apila el documento previo y `push_undo` limpia redo. |
@@ -174,7 +177,7 @@ proyecto/
 | `src/mcp.blood` | Servidor MCP por stdio (JSON-RPC 2.0 por líneas); traduce `tools/call` a la CLI usando `self_path` y devuelve el texto JSON. |
 | `src/serve.blood` | Visor HTTP local (`std.sys.Net`): compila el HTML en cada request, sirve assets/render y expone `/__state` para auto-recarga. |
 | `src/model_tests.blood`, `batch_tests.blood`, `png_tests.blood`, `diff_tests.blood` | Tests unitarios (`blood test`: 25 tests). |
-| `tests/integration.sh` | Integración real: build, fixture demo (F1–F3), fixture terrenos con golden (F4), export/plantillas/MCP (F5) y F6 (poster v4, animación, video, MCP `export_video`, renderer compartido). |
+| `tests/integration.sh` | Integración real: build, fixture demo (F1–F3), fixture terrenos con golden (F4), export/plantillas/MCP (F5), F6 (poster v4, animación, video, MCP `export_video`, renderer compartido) y F7 (catálogo con categorías, presentación de 3 páginas, cartel social y afiche A4). |
 
 ## Comandos implementados
 
@@ -216,7 +219,7 @@ Reglas generales:
 - `node add`: asigna ID automático si el payload no trae `id`; el padre puede ser una página o un `frame`/`group`. Acepta todos los campos v2 (`style`, `pos`, `shadow`, `layout.grid`, etc.).
 - `node update`: combina el JSON sobre el nodo existente; `layout` reemplaza el objeto completo. No se puede cambiar `id` a uno existente.
 - `node remove`: quita el nodo y su subárbol; falla si el ID no existe.
-- `init [dir] [--name NOMBRE] [--template NOMBRE]`: crea `doc.json` canónico v4, `assets/` y `out/`; falla si ya hay documento. Sin `--template` usa `blank`; `--template landing|slide|poster` arma la plantilla, la valida antes de escribir y agrega `"template"` al JSON. `template list` devuelve `{ok,command:"template",templates:[{name,description,width,height}]}` en orden estable (`blank`, `landing`, `slide`, `poster`).
+- `init [dir] [--name NOMBRE] [--template NOMBRE]`: crea `doc.json` canónico v4, `assets/` y `out/`; falla si ya hay documento. Sin `--template` usa `blank`; `--template landing|slide|deck|poster|social|a4` arma la plantilla, la valida antes de escribir y agrega `"template"` al JSON. `template list` devuelve `{ok,command:"template",templates:[{name,kind,description,width,height,pages}]}` en orden estable (`blank`, `landing`, `slide`, `deck`, `poster`, `social`, `a4`); `kind` ∈ `base|web|presentacion|cartel`.
 - **`fonts` y `styles`:** se editan en `doc.json` (no hay comandos dedicados en F4); después se validan con `doc validate`. Los nodos los referencian con `style: "$nombre"` y `font: "Familia"`.
 - `render`: compila `<out>/render/index.html` y captura `index.png` + `<page_id>.png` (modo `full`, el de siempre). `--page` limita páginas, `--viewport WxH` pisa el viewport (por defecto ancho de la página más ancha × 900), `--out` cambia la carpeta de salida.
   - `--node ID`: captura solo ese nodo (selector `[data-id="ID"]`) en `<out>/render/<ID>.png` (modo `node`); el ID tiene que existir (y pertenecer a `--page` si se indicó). No captura `index.png` ni las páginas.
@@ -282,6 +285,25 @@ Reglas generales:
 - **`export --video <file.mp4> [--page] [--duration N] [--fps N] [--quality Q]`:** compila el film en `.lienzo/tmp/video`, copia assets, ejecuta `bloodmotion render <dir> -o <abs> --fps N --quality Q` (timeout 600 s), borra el temporal y devuelve `{target:"video",file,page,duration,fps,quality,width,height}`. `--fps` 1..120 (30), `--quality` `draft|looks|standard|high|delivery` (`standard`). Si `bloodmotion` no está, error `export`.
 - **Plantilla `poster`:** 1080×1350, 8 nodos (ellipse con gradiente, `path`, textos decimales, pill frame), 5 tracks de animación; lint limpio y `bloodmotion check` sin avisos.
 - **Renderer compartido (`src/pool.blood`):** `LIENZO_RENDERER` + inline de `url("...")`/`src="..."` como data URIs y POST a `/v1/screenshot` o `/v1/evaluate`. Verificado idéntico al subproceso; recomendado para documentos livianos / comandos encadenados, no para assets pesados.
+
+### F7: alcance general y catálogo de plantillas
+
+- **Alcance oficial:** Lienzo es un editor de diseño general (como Figma en ese sentido), no solo de páginas web: el mismo documento sirve para **web/apps**, **presentaciones**, **carteles**, **piezas para redes** e **impresión**. No cambia el esquema (sigue v4): el tamaño de página, la cantidad de páginas y los nodos ya alcanzan; las plantillas y la documentación hacen explícito el soporte.
+- **Catálogo (`template list`):** cada plantilla informa `name`, `kind`, `description`, `width`, `height` y `pages`.
+
+  | `name` | `kind` | Tamaño | Páginas | Uso y salidas recomendadas |
+  |---|---|---|---|---|
+  | `blank` | `base` | 1440×900 | 1 | Punto de partida libre. |
+  | `landing` | `web` | 1440×900 | 1 | Página web/app: HTML, PNG, SVG, PDF. |
+  | `slide` | `presentacion` | 1920×1080 | 1 | Diapositiva individual: SVG/PDF/film. |
+  | `deck` | `presentacion` | 1920×1080 | 3 | Presentación multipágina (portada, desarrollo, cierre): SVG/PDF por página, film o video. |
+  | `poster` | `cartel` | 1080×1350 | 1 | Cartel vertical animado: PNG, SVG, PDF, film o video. |
+  | `social` | `cartel` | 1080×1080 | 1 | Pieza cuadrada para redes: PNG, SVG, PDF. |
+  | `a4` | `cartel` | 1240×1754 | 1 | Afiche impreso A4 vertical (≈150 ppp): PDF y SVG. |
+
+- **Formatos y salidas:** la página define el tamaño en px (un A4 a 150 ppp mide 1240×1754); `export --pdf` imprime cada página a ese tamaño (`--paper Wpx Hpx`), `export --svg` produce un SVG por página, `export --film` arma un clip por página y `export --video` renderiza el film con `bloodmotion`. Las animaciones de `animations` se aplican por página/clip.
+- **Plantillas nuevas:** `deck` (3 páginas con tokens y estilos compartidos, grilla de 3 tarjetas en la página 2), `social` (gradiente decorativo, título, cuerpo y llamada a la acción) y `a4` (título grande, curva `path`, bloque de cierre). Las tres validan y tienen `lint` limpio e `inspect` sin alertas.
+- **Sin cambios de esquema:** `VERSION` sigue en 4 y los fixtures no cambian. `template list` suma campos (`kind`, `pages`) de forma aditiva; `init --template` acepta los nombres nuevos.
 
 ## Formato de `inspect.json`
 
@@ -352,8 +374,14 @@ Reglas generales:
 - **Export con temporales bajo `.lienzo/tmp/`:** el HTML de medición se escribe ahí con prefijo `../../assets/` y se borra al terminar; las salidas `--svg`/`--film` copian `assets/`, `--pdf` no (el PDF ya queda autocontenido).
 - **Plantillas validadas antes de escribir:** `init --template` arma el `Doc`, lo valida y recién ahí escribe, para que una plantilla rota nunca deje un `doc.json` inválido.
 
-## Pendiente / ideas (post F6)
+## Decisiones cerradas en F7
 
-- Definir nombre definitivo, remoto en GitHub y alcance oficial (las plantillas `poster`/`slide` ya cubren cartel y presentación).
+- **Alcance general:** se decide oficialmente que Lienzo cubre web, presentaciones, carteles/redes e impresión; no se agrega un campo de formato al documento porque el tamaño y las páginas ya lo expresan.
+- **Metadatos de plantilla:** `template list` suma `kind` (`base`, `web`, `presentacion`, `cartel`) y `pages` para que un agente elija la plantilla sin abrir el documento; los campos viejos se conservan.
+- **Plantillas nuevas por formato real:** `deck` (1920×1080 × 3), `social` (1080×1080) y `a4` (1240×1754, A4 a 150 ppp), además de las existentes.
+
+## Pendiente / ideas (post F7)
+
+- Definir nombre definitivo y si el repo tendrá remoto en GitHub.
 - Compatibilidad estricta hacia atrás recién cuando el usuario cierre todo lo planeado (hoy se lee v1–v4 y se guarda v4).
 - Edición de nodos Bézier/booleanas, gradientes cónicos en SVG y renderer compartido sin base64 para assets pesados si el uso real lo pide.

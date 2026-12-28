@@ -271,13 +271,13 @@ priv fn cmd_template(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Stdi
         for i in 0..items.len() {
             if i > 0 { out.push(",") }
             let t = items[i]
-            out.push("{\"name\":${jstr(t.name)},\"description\":${jstr(t.description)},\"width\":${t.width},\"height\":${t.height}}")
+            out.push("{\"name\":${jstr(t.name)},\"kind\":${jstr(t.kind)},\"description\":${jstr(t.description)},\"width\":${t.width},\"height\":${t.height},\"pages\":${t.pages}}")
         }
         out.push("]}\n")
         say(out)
     } else {
         for t in items {
-            say("${t.name}  ${t.width}x${t.height}  ${t.description}\n")
+            say("${t.name}  [${t.kind}]  ${t.width}x${t.height}  ${t.pages} pág.  ${t.description}\n")
         }
     }
     0
