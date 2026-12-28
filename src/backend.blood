@@ -1,0 +1,154 @@
+namespace lienzo.backend
+
+/// Result of a screenshot invocation.
+pub struct ShotResult { ok: bool, code: u8, message: str }
+
+/// Result of an eval invocation: json is the trimmed stdout on success.
+pub struct EvalResult { ok: bool, code: u8, json: str, message: str }
+
+priv fn exit_code(ex: std.sys.Exit) -> u8 {
+    if ex is .Code { code } { code } else { 1 }
+}
+
+priv fn exit_ok(ex: std.sys.Exit) -> bool {
+    if ex is .Code { code } { code == 0 } else { false }
+}
+
+/// Render a screenshot of html_url (file://...) to png_path with blood-browser.
+/// selector = "" captures the whole page; otherwise capture that CSS selector.
+pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool, selector: str) -> ShotResult needs { std.sys.Process } {
+    let cmd = std.sys.command("blood-browser")
+    std.sys.arg(mut cmd, "screenshot")
+    std.sys.arg(mut cmd, "--viewport")
+    std.sys.arg(mut cmd, "${w}x${h}")
+    if full_page { std.sys.arg(mut cmd, "--full-page") }
+    if !selector.is_empty() {
+        std.sys.arg(mut cmd, "--selector")
+        std.sys.arg(mut cmd, selector)
+    }
+    std.sys.arg(mut cmd, "-o")
+    std.sys.arg(mut cmd, png_path)
+    std.sys.arg(mut cmd, html_url)
+    std.sys.timeout(mut cmd, 120_000_000_000)
+    let out = try {
+        std.sys.Process.run_status(cmd)?
+    } catch {
+        std.sys.IoError { .. } => return ShotResult { ok: false, code: 127, message: "cannot start blood-browser (is it on PATH?)" },
+    }
+    let ok = exit_ok(out.status) && !out.timed_out
+    let msg = if ok {
+        ""
+    } else if out.timed_out {
+        "blood-browser timed out"
+    } else {
+        let e = out.stderr.trim()
+        if e.is_empty() { "blood-browser failed" } else { e }
+    }
+    ShotResult { ok: ok, code: exit_code(out.status), message: msg }
+}
+
+/// Evaluate a JavaScript snippet on html_url and return its JSON stdout.
+pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs { std.sys.Process } {
+    let cmd = std.sys.command("blood-browser")
+    std.sys.arg(mut cmd, "eval")
+    std.sys.arg(mut cmd, "--viewport")
+    std.sys.arg(mut cmd, "${w}x${h}")
+    std.sys.arg(mut cmd, "--script")
+    std.sys.arg(mut cmd, script)
+    std.sys.arg(mut cmd, html_url)
+    std.sys.timeout(mut cmd, 120_000_000_000)
+    let out = try {
+        std.sys.Process.run_status(cmd)?
+    } catch {
+        std.sys.IoError { .. } => return EvalResult { ok: false, code: 127, json: "", message: "cannot start blood-browser (is it on PATH?)" },
+    }
+    let ok = exit_ok(out.status) && !out.timed_out
+    let msg = if ok {
+        ""
+    } else if out.timed_out {
+        "blood-browser timed out"
+    } else {
+        let e = out.stderr.trim()
+        if e.is_empty() { "blood-browser eval failed" } else { e }
+    }
+    let json_out = if ok { out.stdout.trim() } else { "" }
+    EvalResult { ok: ok, code: exit_code(out.status), json: json_out, message: msg }
+}
+
+/// Script run by `lienzo inspect`: walks the rendered DOM and returns boxes,
+/// computed styles and layout alerts as one JSON object.
+pub fn inspect_script() -> str {
+    """
+(() => {
+  const pages = [];
+  const allAlerts = [];
+  document.querySelectorAll('section.page').forEach(function(p) {
+    const pr = p.getBoundingClientRect();
+    const pageId = p.getAttribute('data-id');
+    const nodes = [];
+    p.querySelectorAll('.n').forEach(function(el) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const id = el.getAttribute('data-id');
+      const type = el.getAttribute('data-type');
+      const alerts = [];
+      const ox = el.scrollWidth > el.clientWidth + 1;
+      const oy = el.scrollHeight > el.clientHeight + 1;
+      if (type === 'frame') {
+        if (ox) {
+          alerts.push('overflow_x');
+          allAlerts.push({ id: id, page: pageId, kind: 'overflow_x', message: 'content overflows horizontally (' + el.scrollWidth + ' > ' + el.clientWidth + ')' });
+        }
+        if (oy) {
+          alerts.push('overflow_y');
+          allAlerts.push({ id: id, page: pageId, kind: 'overflow_y', message: 'content overflows vertically (' + el.scrollHeight + ' > ' + el.clientHeight + ')' });
+        }
+        if (ox || oy) { alerts.push('overflow'); }
+      }
+      if (type === 'text' && el.textContent.trim().length === 0) {
+        alerts.push('empty_text');
+        allAlerts.push({ id: id, page: pageId, kind: 'empty_text', message: 'text node is empty' });
+      }
+      if (type === 'image' && (!el.complete || el.naturalWidth === 0)) {
+        alerts.push('image_missing');
+        allAlerts.push({ id: id, page: pageId, kind: 'image_missing', message: 'image failed to load: ' + el.getAttribute('src') });
+      }
+      nodes.push({
+        id: id,
+        type: type,
+        parent: el.parentElement ? el.parentElement.getAttribute('data-id') : null,
+        box: { x: Math.round(r.left - pr.left), y: Math.round(r.top - pr.top), w: Math.round(r.width), h: Math.round(r.height) },
+        style: {
+          display: cs.display,
+          backgroundColor: cs.backgroundColor,
+          color: cs.color,
+          fontFamily: cs.fontFamily,
+          fontSize: cs.fontSize,
+          fontWeight: cs.fontWeight,
+          lineHeight: cs.lineHeight,
+          textAlign: cs.textAlign,
+          borderRadius: cs.borderRadius,
+          gap: cs.gap,
+          paddingTop: cs.paddingTop,
+          paddingRight: cs.paddingRight,
+          paddingBottom: cs.paddingBottom,
+          paddingLeft: cs.paddingLeft,
+          alignItems: cs.alignItems,
+          justifyContent: cs.justifyContent,
+          flexDirection: cs.flexDirection,
+          objectFit: cs.objectFit
+        },
+        overflow: { x: ox, y: oy },
+        alerts: alerts
+      });
+    });
+    pages.push({
+      id: pageId,
+      box: { x: 0, y: 0, w: Math.round(pr.width), h: Math.round(pr.height) },
+      nodes: nodes
+    });
+  });
+  return { version: 1, pages: pages, alerts: allAlerts };
+})()
+"""
+}

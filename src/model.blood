@@ -1,0 +1,795 @@
+namespace lienzo.model
+
+/// Document format version understood by this build.
+pub const VERSION: u64 = 1
+
+/// A design token: CSS-ready value referenced from nodes as $name.
+pub struct Token {
+    pub name: str
+    pub value: str
+}
+
+/// Auto-layout of a frame or group. mode is "none" or "stack".
+pub struct Layout {
+    pub mode: str = "none"
+    pub dir: str = "col"
+    pub gap: u64 = 0
+    pub pad: u64 = 0
+    pub align: str = "start"
+    pub justify: str = "start"
+    pub wrap: bool = false
+}
+
+/// One design node. kind is frame, rect, text, image or group.
+/// w/h = 0 means automatic (hug content or natural size).
+pub struct Node {
+    pub id: str
+    pub kind: str
+    pub name: str = ""
+    pub w: u64 = 0
+    pub h: u64 = 0
+    pub fill: str = ""
+    pub radius: u64 = 0
+    pub grow: bool = false
+    pub layout: Layout = Layout {}
+    pub text: str = ""
+    pub font: str = ""
+    pub size: u64 = 0
+    pub weight: u64 = 0
+    pub color: str = ""
+    pub line_height: u64 = 0
+    pub align: str = "left"
+    pub src: str = ""
+    pub fit: str = "cover"
+    pub children: Vec<Node> = []
+}
+
+/// A page: a named canvas holding top-level nodes.
+pub struct Page {
+    pub id: str
+    pub name: str = ""
+    pub children: Vec<Node> = []
+}
+
+/// The whole document (doc.json).
+pub struct Doc {
+    pub version: u64 = VERSION
+    pub name: str = ""
+    pub tokens: Vec<Token> = []
+    pub pages: Vec<Page> = []
+}
+
+/// Validation or edit error, shown to the user / agent.
+@derive(std.Show)
+pub struct Invalid {
+    pub message: str
+}
+
+priv fn invalid(move message: str) fails { Invalid } {
+    fail Invalid { message }
+}
+
+/// Whether s is a valid identifier: starts with a lowercase ascii letter,
+/// then lowercase letters, digits or underscore.
+pub fn valid_id(s: str) -> bool {
+    if s.is_empty() { return false }
+    let b = s.byte(0)
+    if !(b >= 'a' && b <= 'z') { return false }
+    for i in 1..s.len() {
+        let c = s.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') { return false }
+    }
+    true
+}
+
+priv fn valid_token_name(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'
+        if !ok { return false }
+    }
+    true
+}
+
+priv fn is_kind(k: str) -> bool {
+    k == "frame" || k == "rect" || k == "text" || k == "image" || k == "group"
+}
+
+priv fn is_align(a: str) -> bool {
+    a == "start" || a == "center" || a == "end" || a == "stretch"
+}
+
+priv fn is_justify(j: str) -> bool {
+    j == "start" || j == "center" || j == "end" || j == "between"
+}
+
+// ---------- Parsing ----------
+
+priv fn parse_layout(c: std.json.Cursor) -> Layout fails { std.json.Bad, Invalid } {
+    let l = Layout {}
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "mode") { l.mode = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "dir") { l.dir = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "gap") { l.gap = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "pad") { l.pad = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "align") { l.align = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "justify") { l.justify = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "wrap") { l.wrap = f.value.as_bool()? }
+        else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    l
+}
+
+priv fn parse_children(c: std.json.Cursor) -> Vec<Node> fails { std.json.Bad, Invalid } {
+    let out = Vec.new<Node>()
+    let ec = c
+    while ec.next_elem()? is .Some(el) {
+        out.push(parse_node(el)?)
+    }
+    out
+}
+
+priv fn parse_node(c: std.json.Cursor) -> Node fails { std.json.Bad, Invalid } {
+    let n = Node { id: "", kind: "" }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "id") { n.id = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "type") { n.kind = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "name") { n.name = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "fill") { n.fill = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "grow") { n.grow = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "layout") { n.layout = parse_layout(f.value)? }
+        else if std.json.Field.key_eq(f, "text") { n.text = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "font") { n.font = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "children") { n.children = parse_children(f.value)? }
+        else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    n
+}
+
+priv fn parse_tokens(c: std.json.Cursor) -> Vec<Token> fails { std.json.Bad, Invalid, std.Malformed } {
+    let out = Vec.new<Token>()
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        let name = std.text.from_utf8_slice(f.key_raw)?
+        let value = f.value.as_str()?
+        out.push(Token { name: name, value: value })
+    }
+    out
+}
+
+priv fn parse_page(c: std.json.Cursor) -> Page fails { std.json.Bad, Invalid } {
+    let p = Page { id: "" }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "id") { p.id = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "name") { p.name = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "children") { p.children = parse_children(f.value)? }
+        else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    p
+}
+
+/// Parse a document from JSON text.
+pub fn parse(text: str) -> Doc fails { std.json.Bad, Invalid, std.Malformed } {
+    let bytes = std.bytes.of_str(text)
+    let c = std.json.Cursor.new(bytes)
+    let d = Doc { name: "" }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "version") { d.version = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "name") { d.name = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "tokens") { d.tokens = parse_tokens(f.value)? }
+        else if std.json.Field.key_eq(f, "pages") {
+            let pages = Vec.new<Page>()
+            let ec = f.value
+            while ec.next_elem()? is .Some(el) {
+                pages.push(parse_page(el)?)
+            }
+            d.pages = pages
+        }
+        else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    d
+}
+
+// ---------- Validation ----------
+
+priv fn check_ref(value: str, tokens: Vec<Token>, what: str) fails { Invalid } {
+    if !value.starts_with("$") { return }
+    let name = value[1..value.len()]
+    if name.is_empty() { invalid("$what: empty token reference")? }
+    for t in tokens {
+        if t.name == name { return }
+    }
+    invalid("$what: unknown token reference '$$name'")?
+}
+
+priv fn check_node(n: Node, tokens: Vec<Token>) fails { Invalid } {
+    if !valid_id(n.id) { invalid("node id '${n.id}' is invalid (use lowercase letter, digits, underscore)")? }
+    if !is_kind(n.kind) { invalid("node '${n.id}' has unknown type '${n.kind}'")? }
+    if n.kind != "frame" && n.kind != "group" && !n.children.is_empty() {
+        invalid("node '${n.id}' of type '${n.kind}' cannot have children")?
+    }
+    if n.kind == "image" {
+        if n.src.is_empty() { invalid("image '${n.id}' needs src")? }
+        if n.src.starts_with("/") || n.src.contains("..") { invalid("image '${n.id}' src must be relative to assets/ and stay inside it")? }
+        if !(n.fit == "cover" || n.fit == "contain" || n.fit == "fill") { invalid("image '${n.id}' has unknown fit '${n.fit}'")? }
+    }
+    if n.kind == "text" {
+        if !(n.align == "left" || n.align == "center" || n.align == "right") { invalid("text '${n.id}' has unknown align '${n.align}'")? }
+        if n.size == 0 { invalid("text '${n.id}' needs size")? }
+        if n.color.is_empty() { invalid("text '${n.id}' needs color")? }
+        if n.font.starts_with("$") { check_ref(n.font, tokens, "text '${n.id}' font")? }
+        check_ref(n.color, tokens, "text '${n.id}' color")?
+    }
+    if n.kind == "frame" || n.kind == "group" || n.kind == "rect" {
+        check_ref(n.fill, tokens, "node '${n.id}' fill")?
+    }
+    let l = n.layout
+    if !(l.mode == "none" || l.mode == "stack") { invalid("node '${n.id}' has unknown layout mode '${l.mode}'")? }
+    if !(l.dir == "col" || l.dir == "row") { invalid("node '${n.id}' has unknown layout dir '${l.dir}'")? }
+    if !is_align(l.align) { invalid("node '${n.id}' has unknown layout align '${l.align}'")? }
+    if !is_justify(l.justify) { invalid("node '${n.id}' has unknown layout justify '${l.justify}'")? }
+    for ch in n.children {
+        check_node(ch, tokens)?
+    }
+}
+
+/// Register and validate every node in a page.
+pub fn validate_tree(n: Node, tokens: Vec<Token>, mut ids: Set<str>) fails { Invalid } {
+    if ids.contains(n.id) { invalid("duplicate id '${n.id}'")? }
+    ids.insert(n.id.clone())
+    check_node(n, tokens)?
+    for ch in n.children {
+        validate_tree(ch, tokens, mut ids)?
+    }
+}
+
+/// Validate the whole document including node rules and unique ids.
+pub fn validate(d: Doc) fails { Invalid } {
+    if d.version != VERSION {
+        invalid("unsupported version ${d.version} (expected $VERSION)")?
+    }
+    for t in d.tokens {
+        if !valid_token_name(t.name) { invalid("token name '${t.name}' is invalid")? }
+        if t.value.is_empty() { invalid("token '${t.name}' has empty value")? }
+        if t.value.contains(";") || t.value.contains("{") || t.value.contains("}") || t.value.contains("\n") {
+            invalid("token '${t.name}' value cannot contain ';', '{', '}' or newlines")?
+        }
+    }
+    if d.pages.is_empty() { invalid("document needs at least one page")? }
+    let ids = Set.new<str>()
+    for p in d.pages {
+        if !valid_id(p.id) { invalid("page id '${p.id}' is invalid")? }
+        if ids.contains(p.id) { invalid("duplicate id '${p.id}'")? }
+        ids.insert(p.id.clone())
+    }
+    for p in d.pages {
+        for ch in p.children {
+            validate_tree(ch, d.tokens, mut ids)?
+        }
+    }
+}
+
+// ---------- Canonical JSON emission ----------
+
+priv fn push_hex_digit(mut out: str, d: u8) {
+    if d < 10 { std.text.push_byte(mut out, 48 + d) } else { std.text.push_byte(mut out, 87 + d) }
+}
+
+pub fn escape(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if c == 34 { out.push("\\\"") }
+        else if c == 92 { out.push("\\\\") }
+        else if c == 10 { out.push("\\n") }
+        else if c == 13 { out.push("\\r") }
+        else if c == 9 { out.push("\\t") }
+        else if c < 32 {
+            let b = c.to_u8()
+            out.push("\\u00")
+            push_hex_digit(mut out, b / 16)
+            push_hex_digit(mut out, b % 16)
+        } else {
+            std.text.push_scalar(mut out, c)
+        }
+    }
+    out
+}
+
+priv fn push_key(mut out: str, key: str, indent: str) {
+    out.push(indent)
+    out.push("\"")
+    out.push(escape(key))
+    out.push("\": ")
+}
+
+priv fn emit_layout(mut out: str, l: Layout, ind: str) {
+    let inner = "$ind  "
+    out.push("{\n")
+    push_key(mut out, "mode", inner)
+    out.push("\"")
+    out.push(escape(l.mode))
+    out.push("\"")
+    if l.dir != "col" { out.push(",\n"); push_key(mut out, "dir", inner); out.push("\"${l.dir}\"") }
+    if l.gap != 0 { out.push(",\n"); push_key(mut out, "gap", inner); out.push("${l.gap}") }
+    if l.pad != 0 { out.push(",\n"); push_key(mut out, "pad", inner); out.push("${l.pad}") }
+    if l.align != "start" { out.push(",\n"); push_key(mut out, "align", inner); out.push("\"${l.align}\"") }
+    if l.justify != "start" { out.push(",\n"); push_key(mut out, "justify", inner); out.push("\"${l.justify}\"") }
+    if l.wrap { out.push(",\n"); push_key(mut out, "wrap", inner); out.push("true") }
+    out.push("\n$ind}")
+}
+
+priv fn emit_node(mut out: str, n: Node, ind: str) {
+    let inner = "$ind  "
+    out.push(ind)
+    out.push("{\n")
+    push_key(mut out, "id", inner)
+    out.push("\"")
+    out.push(escape(n.id))
+    out.push("\"")
+    out.push(",\n")
+    push_key(mut out, "type", inner)
+    out.push("\"")
+    out.push(escape(n.kind))
+    out.push("\"")
+    if !n.name.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "name", inner)
+        out.push("\"")
+        out.push(escape(n.name))
+        out.push("\"")
+    }
+    if n.w != 0 { out.push(",\n"); push_key(mut out, "w", inner); out.push("${n.w}") }
+    if n.h != 0 { out.push(",\n"); push_key(mut out, "h", inner); out.push("${n.h}") }
+    if n.kind == "text" {
+        out.push(",\n")
+        push_key(mut out, "text", inner)
+        out.push("\"")
+        out.push(escape(n.text))
+        out.push("\"")
+        if !n.font.is_empty() { out.push(",\n"); push_key(mut out, "font", inner); out.push("\"${n.font}\"") }
+    }
+    if !n.fill.is_empty() { out.push(",\n"); push_key(mut out, "fill", inner); out.push("\"${n.fill}\"") }
+    if n.radius != 0 { out.push(",\n"); push_key(mut out, "radius", inner); out.push("${n.radius}") }
+    if n.grow { out.push(",\n"); push_key(mut out, "grow", inner); out.push("true") }
+    if n.kind == "text" {
+        if n.size != 0 { out.push(",\n"); push_key(mut out, "size", inner); out.push("${n.size}") }
+        if n.weight != 0 { out.push(",\n"); push_key(mut out, "weight", inner); out.push("${n.weight}") }
+        if !n.color.is_empty() { out.push(",\n"); push_key(mut out, "color", inner); out.push("\"${n.color}\"") }
+        if n.line_height != 0 { out.push(",\n"); push_key(mut out, "line_height", inner); out.push("${n.line_height}") }
+        if n.align != "left" { out.push(",\n"); push_key(mut out, "align", inner); out.push("\"${n.align}\"") }
+    }
+    if n.kind == "image" {
+        if !n.src.is_empty() { out.push(",\n"); push_key(mut out, "src", inner); out.push("\"${n.src}\"") }
+        if n.fit != "cover" { out.push(",\n"); push_key(mut out, "fit", inner); out.push("\"${n.fit}\"") }
+    }
+    if n.layout.mode == "stack" {
+        out.push(",\n")
+        push_key(mut out, "layout", inner)
+        emit_layout(mut out, n.layout, inner)
+    }
+    if !n.children.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "children", inner)
+        out.push("[\n")
+        for i in 0..n.children.len() {
+            if i > 0 { out.push(",\n") }
+            emit_node(mut out, n.children[i], "$inner  ")
+        }
+        out.push("\n$inner]")
+    }
+    out.push("\n$ind}")
+}
+
+priv fn emit_page(mut out: str, p: Page, ind: str) {
+    let inner = "$ind  "
+    out.push(ind)
+    out.push("{\n")
+    push_key(mut out, "id", inner)
+    out.push("\"")
+    out.push(escape(p.id))
+    out.push("\"")
+    if !p.name.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "name", inner)
+        out.push("\"")
+        out.push(escape(p.name))
+        out.push("\"")
+    }
+    if !p.children.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "children", inner)
+        out.push("[\n")
+        for i in 0..p.children.len() {
+            if i > 0 { out.push(",\n") }
+            emit_node(mut out, p.children[i], "$inner  ")
+        }
+        out.push("\n$inner]")
+    }
+    out.push("\n$ind}")
+}
+
+/// Canonical JSON text of the document: fixed key order, 2-space indent, UTF-8, trailing newline.
+pub fn to_json(d: Doc) -> str {
+    let out = ""
+    out.push("{\n")
+    push_key(mut out, "version", "  ")
+    out.push("${d.version},\n")
+    push_key(mut out, "name", "  ")
+    out.push("\"")
+    out.push(escape(d.name))
+    out.push("\"")
+    if !d.tokens.is_empty() {
+        out.push(",\n")
+        push_key(mut out, "tokens", "  ")
+        out.push("{\n")
+        let sorted = d.tokens.clone()
+        sorted.sort_by { a, b => a.name.cmp(b.name) }
+        for i in 0..sorted.len() {
+            if i > 0 { out.push(",\n") }
+            push_key(mut out, sorted[i].name, "    ")
+            out.push("\"")
+            out.push(escape(sorted[i].value))
+            out.push("\"")
+        }
+        out.push("\n  }")
+    }
+    out.push(",\n")
+    push_key(mut out, "pages", "  ")
+    out.push("[\n")
+    for i in 0..d.pages.len() {
+        if i > 0 { out.push(",\n") }
+        emit_page(mut out, d.pages[i], "    ")
+    }
+    out.push("\n  ]\n}\n")
+    out
+}
+
+/// Skeleton document for init.
+pub fn blank(move name: str) -> Doc {
+    let frame = Node {
+        id: "f_1"
+        kind: "frame"
+        name: "Frame"
+        w: 1440
+        h: 900
+        fill: "#ffffff"
+        layout: Layout { mode: "stack", dir: "col", gap: 24, pad: 64 }
+    }
+    let p = Page { id: "p_1", name: "Pagina 1", children: [frame] }
+    Doc {
+        version: VERSION
+        name: name
+        tokens: [
+            Token { name: "color.bg", value: "#f4efe3" },
+            Token { name: "color.text", value: "#1a1a1a" },
+            Token { name: "font.body", value: "Inter, sans-serif" },
+        ]
+        pages: [p]
+    }
+}
+
+// ---------- Patch / add helpers ----------
+
+/// Parse a single node JSON object (not validated against the document yet).
+pub fn parse_node_json(text: str) -> Node fails { std.json.Bad, Invalid, std.Malformed } {
+    let bytes = std.bytes.of_str(text)
+    let c = std.json.Cursor.new(bytes)
+    parse_node(c)?
+}
+
+/// Parse a layout JSON object (for CLI flags that update layout).
+pub fn parse_layout_json(text: str) -> Layout fails { std.json.Bad, Invalid, std.Malformed } {
+    let bytes = std.bytes.of_str(text)
+    let c = std.json.Cursor.new(bytes)
+    parse_layout(c)?
+}
+
+/// Apply node fields from a JSON object cursor onto an owned node.
+priv fn fill_node_fields(move n: Node, c: std.json.Cursor) -> Node fails { std.json.Bad, Invalid } {
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "id") { n.id = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "type") { n.kind = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "name") { n.name = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "fill") { n.fill = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "grow") { n.grow = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "layout") { n.layout = parse_layout(f.value)? }
+        else if std.json.Field.key_eq(f, "text") { n.text = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "font") { n.font = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "children") { n.children = parse_children(f.value)? }
+        else {
+            let v = f.value
+            v.skip_value()?
+        }
+    }
+    n
+}
+
+/// Apply only the fields present in a JSON object to a copy of orig.
+pub fn patch_node_json(orig: Node, text: str) -> Node fails { std.json.Bad, Invalid, std.Malformed } {
+    let bytes = std.bytes.of_str(text)
+    let c = std.json.Cursor.new(bytes)
+    fill_node_fields(orig.clone(), c)?
+}
+
+// ---------- Tree inspection ----------
+
+/// Count every node in the document.
+pub fn count_nodes(d: Doc) -> u64 {
+    let n = 0
+    for p in d.pages {
+        for ch in p.children {
+            n += count_tree(ch)
+        }
+    }
+    n
+}
+
+priv fn count_tree(n: Node) -> u64 {
+    let c = 1
+    for ch in n.children { c += count_tree(ch) }
+    c
+}
+
+/// Whether any page or node uses this id.
+pub fn id_exists(d: Doc, id: str) -> bool {
+    for p in d.pages {
+        if p.id == id { return true }
+        for ch in p.children {
+            if tree_has_id(ch, id) { return true }
+        }
+    }
+    false
+}
+
+priv fn tree_has_id(n: Node, id: str) -> bool {
+    if n.id == id { return true }
+    for ch in n.children {
+        if tree_has_id(ch, id) { return true }
+    }
+    false
+}
+
+/// Next free id with prefix (e.g. n -> n_1, n_2, ...).
+pub fn next_id(d: Doc, prefix: str) -> str {
+    let i: u64 = 1
+    while i < 1_000_000 {
+        let cand = "${prefix}_$i"
+        if !id_exists(d, cand) { return cand }
+        i += 1
+    }
+    "${prefix}_1"
+}
+
+/// Whether a page id exists.
+pub fn has_page(d: Doc, id: str) -> bool {
+    for p in d.pages { if p.id == id { return true } }
+    false
+}
+
+/// Find a node by id (returns a copy).
+pub fn find_node(d: Doc, id: str) -> Node fails { Invalid } {
+    for p in d.pages {
+        for ch in p.children {
+            if tree_has_id(ch, id) { return tree_find(ch, id)? }
+        }
+    }
+    fail Invalid { message: "node '$id' not found" }
+}
+
+priv fn tree_find(n: Node, id: str) -> Node fails { Invalid } {
+    if n.id == id { return n.clone() }
+    for ch in n.children {
+        if tree_has_id(ch, id) { return tree_find(ch, id)? }
+    }
+    fail Invalid { message: "node '$id' not found" }
+}
+
+/// Max width among top-level fixed frames, for the default render viewport.
+pub fn default_viewport_w(d: Doc) -> u64 {
+    let w = 0
+    for p in d.pages {
+        for ch in p.children {
+            if ch.w > w { w = ch.w }
+        }
+    }
+    if w == 0 { 1280 } else { w }
+}
+
+// ---------- Tree edits (copy-on-write) ----------
+
+/// Append a child to a page or a frame/group node. Fails with Invalid if the parent is missing.
+pub fn add_node(d: Doc, parent_id: str, node: Node) -> Doc fails { Invalid } {
+    let out = d.clone()
+    let found = false
+    let new_pages = Vec.new<Page>()
+    for p in out.pages.clone() {
+        if found {
+            new_pages.push(p.clone())
+            continue
+        }
+        if p.id == parent_id {
+            let np = p.clone()
+            np.children.push(node.clone())
+            new_pages.push(np)
+            found = true
+        } else {
+            let np = p.clone()
+            let new_kids = Vec.new<Node>()
+            for ch in p.children.clone() {
+                if found { new_kids.push(ch.clone()) }
+                else {
+                    let pair = tree_add(ch, parent_id, node)?
+                    new_kids.push(pair.0)
+                    if pair.1 { found = true }
+                }
+            }
+            np.children = new_kids
+            new_pages.push(np)
+        }
+    }
+    if !found { fail Invalid { message: "parent '$parent_id' not found" } }
+    out.pages = new_pages
+    out
+}
+
+priv fn tree_add(n: Node, parent_id: str, node: Node) -> (Node, bool) fails { Invalid } {
+    if n.id == parent_id {
+        if n.kind != "frame" && n.kind != "group" {
+            fail Invalid { message: "node '${n.id}' of type '${n.kind}' cannot contain children" }
+        }
+        let nx = n.clone()
+        nx.children.push(node.clone())
+        return (nx, true)
+    }
+    let nx = n.clone()
+    let new_kids = Vec.new<Node>()
+    let found = false
+    for ch in n.children.clone() {
+        if found { new_kids.push(ch.clone()) }
+        else {
+            let pair = tree_add(ch, parent_id, node)?
+            new_kids.push(pair.0)
+            if pair.1 { found = true }
+        }
+    }
+    nx.children = new_kids
+    (nx, found)
+}
+
+/// Replace the node with id by patch (keeping its children unless patch supplies them). Fails if not found.
+pub fn update_node(d: Doc, id: str, patch: Node) -> Doc fails { Invalid } {
+    let out = d.clone()
+    let found = false
+    let new_pages = Vec.new<Page>()
+    for p in out.pages.clone() {
+        let np = p.clone()
+        let new_kids = Vec.new<Node>()
+        for ch in p.children.clone() {
+            if found {
+                new_kids.push(ch.clone())
+            } else {
+                let pair = tree_update(ch, id, patch)?
+                new_kids.push(pair.0)
+                if pair.1 { found = true }
+            }
+        }
+        np.children = new_kids
+        new_pages.push(np)
+    }
+    if !found { fail Invalid { message: "node '$id' not found" } }
+    out.pages = new_pages
+    out
+}
+
+priv fn tree_update(n: Node, id: str, patch: Node) -> (Node, bool) fails { Invalid } {
+    if n.id == id {
+        let merged = n.clone()
+        merged.id = patch.id.clone()
+        if merged.id.is_empty() { merged.id = id.clone() }
+        if !patch.kind.is_empty() { merged.kind = patch.kind.clone() }
+        merged.name = patch.name.clone()
+        merged.w = patch.w
+        merged.h = patch.h
+        merged.fill = patch.fill.clone()
+        merged.radius = patch.radius
+        merged.grow = patch.grow
+        merged.layout = patch.layout.clone()
+        merged.text = patch.text.clone()
+        merged.font = patch.font.clone()
+        merged.size = patch.size
+        merged.weight = patch.weight
+        merged.color = patch.color.clone()
+        merged.line_height = patch.line_height
+        merged.align = patch.align.clone()
+        merged.src = patch.src.clone()
+        merged.fit = patch.fit.clone()
+        if !patch.children.is_empty() { merged.children = patch.children.clone() }
+        return (merged, true)
+    }
+    let nx = n.clone()
+    let new_kids = Vec.new<Node>()
+    let found = false
+    for ch in n.children.clone() {
+        if found {
+            new_kids.push(ch.clone())
+        } else {
+            let pair = tree_update(ch, id, patch)?
+            new_kids.push(pair.0)
+            if pair.1 { found = true }
+        }
+    }
+    nx.children = new_kids
+    (nx, found)
+}
+
+/// Merge a partial patch onto the existing node with id (only fields present in patch json change).
+pub fn patch_node(d: Doc, id: str, patch_json: str) -> Doc fails { Invalid, std.json.Bad, std.Malformed } {
+    let existing = find_node(d, id)?
+    let patched = patch_node_json(existing, patch_json)?
+    update_node(d, id, patched)?
+}
+
+/// Remove the node with id (and its subtree). Fails if not found.
+pub fn remove_node(d: Doc, id: str) -> Doc fails { Invalid } {
+    let out = d.clone()
+    let before = count_nodes(d)
+    let new_pages = Vec.new<Page>()
+    for p in out.pages.clone() {
+        let np = p.clone()
+        np.children = filter_removed(p.children.clone(), id)
+        new_pages.push(np)
+    }
+    out.pages = new_pages
+    if count_nodes(out) == before { fail Invalid { message: "node '$id' not found" } }
+    out
+}
+
+priv fn filter_removed(xs: Vec<Node>, id: str) -> Vec<Node> {
+    let out = Vec.new<Node>()
+    for x in xs {
+        if x.id != id {
+            let nx = x.clone()
+            nx.children = filter_removed(x.children.clone(), id)
+            out.push(nx)
+        }
+    }
+    out
+}

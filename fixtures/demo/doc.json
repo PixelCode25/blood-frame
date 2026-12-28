@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "name": "Demo Lienzo",
+  "tokens": {
+    "color.bg": "#f4efe3",
+    "color.text": "#1a1a1a",
+    "font.body": "Inter, sans-serif"
+  },
+  "pages": [
+    {
+      "id": "p_1",
+      "name": "Pagina 1",
+      "children": [
+        {
+          "id": "f_home",
+          "type": "frame",
+          "name": "Home",
+          "w": 960,
+          "h": 540,
+          "fill": "$color.bg",
+          "layout": {
+            "mode": "stack",
+            "gap": 20,
+            "pad": 48,
+            "justify": "center"
+          },
+          "children": [
+            {
+              "id": "t_title",
+              "type": "text",
+              "name": "Titulo",
+              "text": "Diseño headless en Blood",
+              "font": "$font.body",
+              "size": 48,
+              "weight": 700,
+              "color": "$color.text"
+            },
+            {
+              "id": "t_sub",
+              "type": "text",
+              "name": "Bajada",
+              "text": "Documento JSON, render liviano e inspect determinista.",
+              "font": "$font.body",
+              "size": 20,
+              "color": "#444444"
+            },
+            {
+              "id": "i_logo",
+              "type": "image",
+              "name": "Logo",
+              "w": 96,
+              "h": 96,
+              "src": "logo.png",
+              "fit": "contain"
+            },
+            {
+              "id": "r_bar",
+              "type": "rect",
+              "name": "Barra",
+              "w": 240,
+              "h": 8,
+              "fill": "#ff3366",
+              "radius": 4
+            }
+          ]
+        },
+        {
+          "id": "f_mobile",
+          "type": "frame",
+          "name": "Mobile",
+          "w": 360,
+          "h": 240,
+          "fill": "#111827",
+          "radius": 24,
+          "layout": {
+            "mode": "stack",
+            "dir": "row",
+            "gap": 12,
+            "pad": 24,
+            "align": "center"
+          },
+          "children": [
+            {
+              "id": "t_mobile",
+              "type": "text",
+              "name": "Mobile titulo",
+              "text": "Hola desde 360",
+              "font": "$font.body",
+              "size": 24,
+              "weight": 600,
+              "color": "#ffffff"
+            },
+            {
+              "id": "i_logo_small",
+              "type": "image",
+              "name": "Logo chico",
+              "w": 48,
+              "h": 48,
+              "src": "logo.png"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

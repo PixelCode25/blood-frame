@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: plan escrito; **F0 ejecutado** (resultado en `docs/notas/F0-spike.md`). F1 aún no empezó.
+> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`) y **F1 implementado** (`docs/ARQUITECTURA.md`). Próximo: F2.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -24,6 +24,8 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - Compilador documento → HTML/CSS.
 - `inspect` básico: cajas, desbordes, estilos computados, imágenes faltantes.
 - Test mínimo: documento de ejemplo de 2 frames renderiza y el JSON de inspect coincide con las cajas esperadas.
+
+**Estado: HECHO (2026-12-28).** Implementado en `src/{model,html,backend,cli}.blood`, fixture en `fixtures/demo/` (1 página, 2 frames, 8 nodos, 0 alertas), 6 tests unitarios y `tests/integration.sh` (build + fixture + alertas forzadas + determinismo) pasando. Detalle del esquema y formatos en `docs/ARQUITECTURA.md`.
 
 ## F2 — Edición por lotes, diff y snapshots
 

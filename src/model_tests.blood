@@ -1,0 +1,80 @@
+namespace lienzo.model_tests
+
+test "blank document round trips canonically" {
+    let d = lienzo.model.blank("Demo")
+    let a = lienzo.model.to_json(d)
+    let d2 = lienzo.model.parse(a)?
+    let b = lienzo.model.to_json(d2)
+    assert a == b
+    lienzo.model.validate(d2)?
+    assert d2.pages.len() == 1
+    assert d2.pages[0].children.len() == 1
+    assert d2.pages[0].children[0].layout.mode == "stack"
+}
+
+test "parses fields in any order and nested children" {
+    let text = """
+{
+  "pages": [
+    {
+      "children": [
+        { "type": "frame", "id": "f_a", "w": 400, "h": 300, "layout": { "pad": 16, "mode": "stack", "gap": 8, "dir": "row" }, "children": [
+          { "type": "text", "id": "t_a", "text": "Hola mundo", "size": 32, "color": "#111111", "font": "Inter" }
+        ] }
+      ],
+      "id": "p_a",
+      "name": "Home"
+    }
+  ],
+  "name": "Otro",
+  "version": 1,
+  "tokens": { "color.brand": "#ff0000" }
+}
+"""
+    let d = lienzo.model.parse(text)?
+    lienzo.model.validate(d)?
+    assert d.name == "Otro"
+    assert d.pages[0].id == "p_a"
+    let f = d.pages[0].children[0]
+    assert f.kind == "frame" && f.w == 400 && f.h == 300
+    assert f.layout.mode == "stack" && f.layout.dir == "row" && f.layout.gap == 8 && f.layout.pad == 16
+    assert f.children[0].kind == "text"
+    assert f.children[0].text == "Hola mundo"
+    assert d.tokens.len() == 1 && d.tokens[0].name == "color.brand"
+    let canon = lienzo.model.to_json(d)
+    assert canon.contains("\"gap\": 8")
+    assert lienzo.model.escape("a\"b\\c\nd") == "a\\\"b\\\\c\\nd"
+}
+
+test "rejects unknown token reference and duplicate ids" {
+    let text = "{ \"version\": 1, \"name\": \"X\", \"tokens\": {}, \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"f_1\", \"type\": \"rect\", \"fill\": \"$$color.nope\" } ] } ] }"
+    let d = lienzo.model.parse(text)?
+    let err = try { lienzo.model.validate(d)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert err.contains("unknown token reference")
+    let text2 = "{ \"version\": 1, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"f_1\", \"type\": \"rect\" }, { \"id\": \"f_1\", \"type\": \"rect\" } ] } ] }"
+    let d2 = lienzo.model.parse(text2)?
+    let err2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert err2.contains("duplicate id")
+}
+
+test "wrong version and bad json fail cleanly" {
+    let text = "{ \"version\": 9, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\" } ] }"
+    let d = lienzo.model.parse(text)?
+    let err = try { lienzo.model.validate(d)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert err.contains("unsupported version")
+    let bad = try { let _ = lienzo.model.parse("{ nope")?; "" } catch { std.json.Bad { .. } => "bad", _ => "other" }
+    assert bad == "bad"
+}
+
+test "handles utf8 names and tokens" {
+    let d = lienzo.model.blank("Diseño")
+    let text = lienzo.model.to_json(d)
+    assert text.contains("Diseño")
+    let d2 = lienzo.model.parse(text)?
+    assert d2.name == "Diseño"
+    assert lienzo.model.escape("ñandú") == "ñandú"
+}
+
+test "html escapes attributes keeping utf8" {
+    assert lienzo.html.escape_attr("a<b> & \"ñ\"") == "a&lt;b&gt; &amp; &quot;ñ&quot;"
+}

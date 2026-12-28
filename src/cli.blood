@@ -1,0 +1,470 @@
+namespace lienzo.cli
+
+/// Error controlled by the CLI with a machine-readable kind.
+pub struct CliError { kind: str, message: str }
+
+// ---------- output helpers ----------
+
+priv fn say(s: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(s)? } catch { std.sys.IoError { .. } => () }
+}
+
+priv fn emit_err(json_mode: bool, kind: str, message: str) needs { std.sys.Stdio } {
+    if json_mode {
+        let out = "{\"ok\":false,\"error\":{\"kind\":"
+        out.push(std.json.encode(kind))
+        out.push(",\"message\":")
+        out.push(std.json.encode(message))
+        out.push("}}\n")
+        say(out)
+    } else {
+        say("error: $message\n")
+    }
+}
+
+priv fn usage_text() -> str {
+    "lienzo — editor de diseño headless\n\nuso:\n  lienzo init [dir] [--name NOMBRE]\n  lienzo doc validate\n  lienzo node add <parent_id> '<json>'\n  lienzo node update <id> '<json>'\n  lienzo node remove <id>\n  lienzo render [--page ID] [--viewport WxH] [--out DIR]\n  lienzo inspect [--page ID] [--viewport WxH] [--out DIR]\n\n--json devuelve resultados en JSON.\n"
+}
+
+// ---------- args helpers ----------
+
+priv fn has_json(args: Vec<str>) -> bool {
+    for a in args {
+        if a == "--json" { return true }
+    }
+    false
+}
+
+priv fn strip_json_flag(args: Vec<str>) -> Vec<str> {
+    let out = Vec.new<str>()
+    for a in args {
+        if a != "--json" { out.push(a.clone()) }
+    }
+    out
+}
+
+pub struct Opts { page: str, viewport: str, out_dir: str }
+
+priv fn parse_opts(rest: Vec<str>) -> Opts fails { CliError } {
+    let o = Opts { page: "", viewport: "", out_dir: "out" }
+    let i: u64 = 1
+    while i < rest.len() {
+        let a = rest[i]
+        if a == "--page" {
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page necesita un id" } }
+            o.page = rest[i + 1].clone()
+            i += 2
+        } else if a == "--viewport" {
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--viewport necesita WxH" } }
+            o.viewport = rest[i + 1].clone()
+            i += 2
+        } else if a == "--out" {
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--out necesita un directorio" } }
+            o.out_dir = rest[i + 1].clone()
+            i += 2
+        } else {
+            fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+        }
+    }
+    o
+}
+
+priv fn parse_dim(s: str) -> u64 {
+    if s.is_empty() || s.len() > 9 { return 0 }
+    let v: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < '0' || c > '9' { return 0 }
+        v = v * 10 + (c - '0').to_u64()
+    }
+    v
+}
+
+priv fn parse_viewport(vp: str, dw: u64, dh: u64) -> (u64, u64) fails { CliError } {
+    if vp.is_empty() { return (dw, dh) }
+    let parts = vp.split("x")
+    if parts.len() != 2 { fail CliError { kind: "usage", message: "viewport debe verse así: WxH" } }
+    let w = parse_dim(parts[0])
+    let h = parse_dim(parts[1])
+    if w == 0 || h == 0 { fail CliError { kind: "usage", message: "viewport inválido: $vp" } }
+    (w, h)
+}
+
+// ---------- doc io ----------
+
+priv fn read_doc() -> lienzo.model.Doc needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, lienzo.model.Invalid } {
+    let text = std.sys.Fs.read_text("doc.json")?
+    let d = lienzo.model.parse(text)?
+    lienzo.model.validate(d)?
+    d
+}
+
+priv fn save_doc(d: lienzo.model.Doc) needs { std.sys.Fs } fails { std.sys.IoError, lienzo.model.Invalid } {
+    lienzo.model.validate(d)?
+    let text = lienzo.model.to_json(d)
+    std.sys.write_text("doc.json.tmp", text)?
+    std.sys.Fs.rename("doc.json.tmp", "doc.json")?
+}
+
+// ---------- init ----------
+
+priv fn cmd_init(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let rest = strip_json_flag(args)
+        let dir = "."
+        let name = "Lienzo"
+        let i: u64 = 1
+        while i < rest.len() {
+            let a = rest[i]
+            if a == "--name" {
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--name necesita un valor" } }
+                name = rest[i + 1].clone()
+                i += 2
+            } else if a.starts_with("-") {
+                fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+            } else {
+                dir = a.clone()
+                i += 1
+            }
+        }
+        if dir != "." { std.sys.Fs.make_dir_all(dir)? }
+        let doc_path = if dir == "." { "doc.json".clone() } else { "$dir/doc.json" }
+        let assets_path = if dir == "." { "assets".clone() } else { "$dir/assets" }
+        if std.sys.Fs.exists(doc_path)? {
+            fail CliError { kind: "exists", message: "ya existe $doc_path" }
+        }
+        std.sys.Fs.make_dir_all(assets_path)?
+        let d = lienzo.model.blank(name.clone())
+        let text = lienzo.model.to_json(d)
+        std.sys.write_text(doc_path, text)?
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"init\",\"dir\":"
+            out.push(std.json.encode(dir))
+            out.push(",\"file\":")
+            out.push(std.json.encode(doc_path))
+            out.push(",\"name\":")
+            out.push(std.json.encode(name))
+            out.push("}\n")
+            say(out)
+        } else {
+            say("Listo: creé $doc_path y $assets_path/\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+// ---------- doc validate ----------
+
+priv fn cmd_validate(json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let d = read_doc()?
+        let pages = d.pages.len()
+        let nodes = lienzo.model.count_nodes(d)
+        let tokens = d.tokens.len()
+        if json_mode {
+            let out = "{\"ok\":true,\"valid\":true,\"file\":\"doc.json\",\"pages\":$pages,\"nodes\":$nodes,\"tokens\":$tokens}\n"
+            say(out)
+        } else {
+            say("ok: doc.json válido ($pages páginas, $nodes nodos, $tokens tokens)\n")
+        }
+        0
+    } catch {
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "doc.json no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "no se pudo leer $path"); 1 },
+    }
+}
+
+// ---------- node ----------
+
+priv fn prefix_for(kind: str) -> str {
+    if kind == "frame" { return "f" }
+    if kind == "group" { return "g" }
+    if kind == "text" { return "t" }
+    if kind == "image" { return "i" }
+    if kind == "rect" { return "r" }
+    "n"
+}
+
+priv fn cmd_node_add(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let rest = strip_json_flag(args)
+        if rest.len() != 4 {
+            fail CliError { kind: "usage", message: "uso: lienzo node add <parent_id> '<json>'" }
+        }
+        let parent = rest[2].clone()
+        let payload = rest[3].clone()
+        let d = read_doc()?
+        let node = lienzo.model.parse_node_json(payload)?
+        if node.id.is_empty() {
+            node.id = lienzo.model.next_id(d, prefix_for(node.kind))
+        }
+        let nid = node.id.clone()
+        let kind = node.kind.clone()
+        let d2 = lienzo.model.add_node(d, parent, node)?
+        save_doc(d2)?
+        let total = lienzo.model.count_nodes(d2)
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"node add\",\"id\":"
+            out.push(std.json.encode(nid))
+            out.push(",\"parent\":")
+            out.push(std.json.encode(parent))
+            out.push(",\"type\":")
+            out.push(std.json.encode(kind))
+            out.push(",\"nodes\":$total,\"file\":\"doc.json\"}\n")
+            say(out)
+        } else {
+            say("ok: agregué $nid ($kind) a $parent\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "el nodo no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+priv fn cmd_node_update(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let rest = strip_json_flag(args)
+        if rest.len() != 4 {
+            fail CliError { kind: "usage", message: "uso: lienzo node update <id> '<json>'" }
+        }
+        let id = rest[2].clone()
+        let payload = rest[3].clone()
+        let d = read_doc()?
+        let probe = lienzo.model.parse_node_json(payload)?
+        let new_id = if probe.id.is_empty() { id.clone() } else { probe.id.clone() }
+        let d2 = lienzo.model.patch_node(d, id, payload)?
+        save_doc(d2)?
+        let total = lienzo.model.count_nodes(d2)
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"node update\",\"id\":"
+            out.push(std.json.encode(new_id))
+            out.push(",\"nodes\":$total,\"file\":\"doc.json\"}\n")
+            say(out)
+        } else {
+            say("ok: actualicé $new_id\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "el parche no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+priv fn cmd_node_remove(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let rest = strip_json_flag(args)
+        if rest.len() != 3 {
+            fail CliError { kind: "usage", message: "uso: lienzo node remove <id>" }
+        }
+        let id = rest[2].clone()
+        let d = read_doc()?
+        let d2 = lienzo.model.remove_node(d, id)?
+        save_doc(d2)?
+        let total = lienzo.model.count_nodes(d2)
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"node remove\",\"id\":"
+            out.push(std.json.encode(id))
+            out.push(",\"nodes\":$total,\"file\":\"doc.json\"}\n")
+            say(out)
+        } else {
+            say("ok: quité $id\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+// ---------- render / inspect ----------
+
+priv fn page_width(p: lienzo.model.Page, fallback: u64) -> u64 {
+    let w: u64 = 0
+    for ch in p.children {
+        if ch.w > w { w = ch.w }
+    }
+    if w == 0 { fallback } else { w }
+}
+
+priv fn count_occurrences(text: str, needle: str) -> u64 {
+    let parts = text.split(needle)
+    if parts.len() == 0 { return 0 }
+    parts.len() - 1
+}
+
+priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+    try {
+        let rest = strip_json_flag(args)
+        let o = parse_opts(rest)?
+        let d = read_doc()?
+        if !o.page.is_empty() && !lienzo.model.has_page(d, o.page) {
+            fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
+        }
+        let def_w = lienzo.model.default_viewport_w(d)
+        let (vw, vh) = parse_viewport(o.viewport, def_w, 900)?
+        let render_dir = std.path.join(o.out_dir, "render")
+        std.sys.Fs.make_dir_all(render_dir)?
+        let cwd = std.sys.Fs.resolve(".")?
+        let html_path = std.path.join(render_dir, "index.html")
+        let html_abs = std.path.join(cwd, html_path)
+        let url = "file://${html_abs}"
+        let html_text = lienzo.html.compile(d, o.page)
+        std.sys.write_text(html_path, html_text)?
+        let shots = Vec.new<str>()
+        let index_rel = std.path.join(render_dir, "index.png")
+        let index_abs = std.path.join(cwd, index_rel)
+        let shot = lienzo.backend.screenshot(url, index_abs, vw, vh, true, "")
+        if !shot.ok {
+            fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
+        }
+        shots.push(index_rel)
+        for p in d.pages {
+            if !o.page.is_empty() && p.id != o.page { continue }
+            let pw = page_width(p, def_w)
+            let sel = "[data-id=\"${p.id}\"]"
+            let rel = std.path.join(render_dir, "${p.id}.png")
+            let abs = std.path.join(cwd, rel)
+            let s2 = lienzo.backend.screenshot(url, abs, pw, vh, true, sel)
+            if !s2.ok {
+                fail CliError { kind: "render", message: "no se pudo capturar ${p.id}.png: ${s2.message}" }
+            }
+            shots.push(rel)
+        }
+        let count = shots.len()
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"render\",\"html\":"
+            out.push(std.json.encode(html_path))
+            out.push(",\"screenshots\":[")
+            for i in 0..shots.len() {
+                if i > 0 { out.push(",") }
+                out.push(std.json.encode(shots[i]))
+            }
+            out.push("],\"viewport\":{\"w\":$vw,\"h\":$vh},\"file\":\"doc.json\"}\n")
+            say(out)
+        } else {
+            say("ok: render listo en $render_dir ($count imágenes, ${vw}x${vh})\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+    try {
+        let rest = strip_json_flag(args)
+        let o = parse_opts(rest)?
+        let d = read_doc()?
+        if !o.page.is_empty() && !lienzo.model.has_page(d, o.page) {
+            fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
+        }
+        let def_w = lienzo.model.default_viewport_w(d)
+        let (vw, vh) = parse_viewport(o.viewport, def_w, 900)?
+        let render_dir = std.path.join(o.out_dir, "render")
+        std.sys.Fs.make_dir_all(render_dir)?
+        let cwd = std.sys.Fs.resolve(".")?
+        let html_path = std.path.join(render_dir, "index.html")
+        let html_abs = std.path.join(cwd, html_path)
+        let url = "file://${html_abs}"
+        let html_text = lienzo.html.compile(d, o.page)
+        std.sys.write_text(html_path, html_text)?
+        let res = lienzo.backend.eval_json(url, lienzo.backend.inspect_script(), vw, vh)
+        if !res.ok {
+            fail CliError { kind: "inspect", message: "falló la inspección: ${res.message}" }
+        }
+        let inspect_path = std.path.join(o.out_dir, "inspect.json")
+        let text = res.json.clone()
+        text.push("\n")
+        std.sys.write_text(inspect_path, text)?
+        let alert_count = count_occurrences(res.json, "\"kind\":")
+        let total_nodes = lienzo.model.count_nodes(d)
+        let pages = d.pages.len()
+        if json_mode {
+            let out = "{\"ok\":true,\"command\":\"inspect\",\"file\":"
+            out.push(std.json.encode(inspect_path))
+            out.push(",\"html\":")
+            out.push(std.json.encode(html_path))
+            out.push(",\"pages\":$pages,\"nodes\":$total_nodes,\"alerts\":$alert_count}\n")
+            say(out)
+        } else {
+            say("ok: inspect listo → $inspect_path ($alert_count alertas, $total_nodes nodos)\n")
+        }
+        0
+    } catch {
+        CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
+        lienzo.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+    }
+}
+
+// ---------- dispatch / main ----------
+
+priv fn dispatch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+    let cmd = args[0]
+    if cmd == "init" { return cmd_init(args, json_mode) }
+    if cmd == "doc" {
+        if args.len() >= 2 && args[1] == "validate" { return cmd_validate(json_mode) }
+        emit_err(json_mode, "usage", "uso: lienzo doc validate")
+        return 2
+    }
+    if cmd == "node" {
+        if args.len() < 2 {
+            emit_err(json_mode, "usage", "falta subcomando de node (add, update, remove)")
+            return 2
+        }
+        let sub = args[1]
+        if sub == "add" { return cmd_node_add(args, json_mode) }
+        if sub == "update" { return cmd_node_update(args, json_mode) }
+        if sub == "remove" { return cmd_node_remove(args, json_mode) }
+        emit_err(json_mode, "usage", "subcomando desconocido de node: $sub")
+        return 2
+    }
+    if cmd == "render" { return cmd_render(args, json_mode) }
+    if cmd == "inspect" { return cmd_inspect(args, json_mode) }
+    if cmd == "version" || cmd == "--version" {
+        say("lienzo 0.1.0\n")
+        return 0
+    }
+    if cmd == "help" || cmd == "--help" || cmd == "-h" {
+        say(usage_text())
+        return 0
+    }
+    emit_err(json_mode, "usage", "comando desconocido: $cmd")
+    2
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } {
+    let args = std.os.args()
+    let json_mode = has_json(args)
+    let clean = strip_json_flag(args)
+    if clean.is_empty() {
+        if json_mode {
+            emit_err(true, "usage", "falta un comando")
+        } else {
+            say(usage_text())
+        }
+        return 2
+    }
+    dispatch(clean, json_mode)
+}

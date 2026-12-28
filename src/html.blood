@@ -1,0 +1,188 @@
+namespace lienzo.html
+
+priv fn push_attr(mut out: str, name: str, value: str) {
+    out.push(" ")
+    out.push(name)
+    out.push("=\"")
+    out.push(escape_attr(value))
+    out.push("\"")
+}
+
+pub fn escape_attr(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if c == 38 { out.push("&amp;") }
+        else if c == 60 { out.push("&lt;") }
+        else if c == 62 { out.push("&gt;") }
+        else if c == 34 { out.push("&quot;") }
+        else { std.text.push_scalar(mut out, c) }
+    }
+    out
+}
+
+/// CSS custom property name for a token: color.bg -> --color-bg
+pub fn css_var(token_name: str) -> str {
+    let out = "--"
+    for i in 0..token_name.len() {
+        let c = token_name.byte(i)
+        if c == '.' { out.push("-") } else { out.push(token_name[i..i + 1]) }
+    }
+    out
+}
+
+/// Resolve a token reference ($name) to var(--name) or return the raw value.
+pub fn resolve(value: str, tokens: Vec<lienzo.model.Token>) -> str {
+    if value.starts_with("$") {
+        let name = value[1..value.len()]
+        return "var(${css_var(name)})"
+    }
+    value.clone()
+}
+
+priv fn align_css(a: str) -> str {
+    if a == "center" { return "center" }
+    if a == "end" { return "flex-end" }
+    if a == "stretch" { return "stretch" }
+    "flex-start"
+}
+
+priv fn justify_css(j: str) -> str {
+    if j == "center" { return "center" }
+    if j == "end" { return "flex-end" }
+    if j == "between" { return "space-between" }
+    "flex-start"
+}
+
+priv fn font_css(font: str, tokens: Vec<lienzo.model.Token>) -> str {
+    if font.is_empty() { return "sans-serif" }
+    if font.starts_with("$") { return resolve(font, tokens) }
+    if font.contains(",") || font.contains("var(") { return font.clone() }
+    "\"$font\", sans-serif"
+}
+
+priv fn push_size(mut style: str, n: lienzo.model.Node) {
+    if n.w != 0 { style.push("width: ${n.w}px;") }
+    if n.h != 0 { style.push("height: ${n.h}px;") }
+    if n.grow { style.push("flex: 1 1 0%; min-width: 0; min-height: 0;") }
+    else { style.push("flex-shrink: 0;") }
+}
+
+priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>) -> str {
+    let s = ""
+    if !n.fill.is_empty() {
+        s.push("background: ${resolve(n.fill, tokens)};")
+    }
+    if n.radius != 0 { s.push("border-radius: ${n.radius}px;") }
+    push_size(mut s, n)
+    if n.kind == "text" {
+        s.push("font-family: ${font_css(n.font, tokens)};")
+        if n.size != 0 { s.push("font-size: ${n.size}px;") }
+        if n.weight != 0 { s.push("font-weight: ${n.weight};") }
+        if !n.color.is_empty() { s.push("color: ${resolve(n.color, tokens)};") }
+        if n.line_height != 0 { s.push("line-height: ${n.line_height}px;") }
+        s.push("text-align: ${n.align};")
+        s.push("white-space: pre-wrap;")
+        s.push("overflow-wrap: break-word;")
+        s.push("margin: 0;")
+    }
+    if n.kind == "image" {
+        s.push("display: block;")
+        s.push("object-fit: ${n.fit};")
+    }
+    if n.layout.mode == "stack" {
+        s.push("display: flex;")
+        if n.layout.dir == "row" { s.push("flex-direction: row;") }
+        else { s.push("flex-direction: column;") }
+        if n.layout.gap != 0 { s.push("gap: ${n.layout.gap}px;") }
+        if n.layout.pad != 0 { s.push("padding: ${n.layout.pad}px;") }
+        s.push("align-items: ${align_css(n.layout.align)};")
+        s.push("justify-content: ${justify_css(n.layout.justify)};")
+        if n.layout.wrap { s.push("flex-wrap: wrap;") }
+    }
+    s
+}
+
+priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, ind: str) {
+    out.push(ind)
+    if n.kind == "image" {
+        out.push("<img class=\"n image\"")
+        push_attr(mut out, "data-id", n.id)
+        push_attr(mut out, "data-type", n.kind)
+        if !n.name.is_empty() { push_attr(mut out, "data-name", n.name) }
+        push_attr(mut out, "src", "../../assets/${n.src}")
+        push_attr(mut out, "alt", n.name)
+        push_attr(mut out, "style", style_for(n, tokens))
+        out.push(">\n")
+        return
+    }
+    out.push("<div class=\"n ${n.kind}\"")
+    push_attr(mut out, "data-id", n.id)
+    push_attr(mut out, "data-type", n.kind)
+    if !n.name.is_empty() { push_attr(mut out, "data-name", n.name) }
+    out.push(" style=\"")
+    out.push(escape_attr(style_for(n, tokens)))
+    out.push("\">")
+    if n.kind == "text" {
+        out.push(escape_attr(n.text))
+        out.push("</div>\n")
+        return
+    }
+    if n.children.is_empty() {
+        out.push("</div>\n")
+        return
+    }
+    out.push("\n")
+    for ch in n.children {
+        emit_node(mut out, ch, tokens, "${ind}  ")
+    }
+    out.push(ind)
+    out.push("</div>\n")
+}
+
+priv fn emit_page(mut out: str, p: lienzo.model.Page, tokens: Vec<lienzo.model.Token>) {
+    out.push("  <section class=\"page\"")
+    push_attr(mut out, "data-id", p.id)
+    push_attr(mut out, "data-type", "page")
+    if !p.name.is_empty() { push_attr(mut out, "data-name", p.name) }
+    out.push(">\n")
+    for ch in p.children {
+        emit_node(mut out, ch, tokens, "    ")
+    }
+    out.push("  </section>\n")
+}
+
+/// Compile a document to a standalone HTML file (assets resolved relative to out/render/).
+/// only_page = "" renders every page; otherwise only the page with that id.
+pub fn compile(d: lienzo.model.Doc, only_page: str) -> str {
+    let out = ""
+    out.push("<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n")
+    out.push("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    out.push("<title>")
+    out.push(escape_attr(d.name))
+    out.push("</title>\n<style>\n")
+    if !d.tokens.is_empty() {
+        let sorted = d.tokens.clone()
+        sorted.sort_by { a, b => a.name.cmp(b.name) }
+        out.push(":root {\n")
+        for t in sorted {
+            out.push("  ${css_var(t.name)}: ${t.value};\n")
+        }
+        out.push("}\n")
+    }
+    out.push("* { box-sizing: border-box; }\n")
+    out.push("html, body { margin: 0; padding: 0; }\n")
+    out.push("body { background: #dfe1e6; font-family: system-ui, sans-serif; }\n")
+    out.push(".page { display: flex; flex-direction: column; align-items: flex-start; width: fit-content; }\n")
+    out.push(".page + .page { margin-top: 40px; }\n")
+    out.push(".n { position: relative; }\n")
+    out.push(".frame { overflow: hidden; }\n")
+    out.push(".group { overflow: visible; }\n")
+    out.push("</style>\n</head>\n<body>\n")
+    for p in d.pages {
+        if only_page.is_empty() || p.id == only_page {
+            emit_page(mut out, p, d.tokens)
+        }
+    }
+    out.push("</body>\n</html>\n")
+    out
+}
