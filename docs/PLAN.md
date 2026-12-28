@@ -1,0 +1,60 @@
+# Plan de trabajo — Lienzo
+
+> Estado al 2026-12-28: plan escrito, nada ejecutado. Orden pensado para descubrir riesgos temprano y entregar valor mostrable en cada fase.
+
+## F0 — Spike de validación (primero de todo)
+
+Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fidelidad, peso y velocidad.
+
+1. Pedir permiso al usuario para instalar Blood y Blood Browser (no se instaló nada aún).
+2. Instalar: Blood (`https://blood-lang.org/install.sh`) y Blood Browser (`npx -y @context-dot-dev/blood-browser` o su `install.sh`). Anotar versiones.
+3. Probar con un diseño real: usar `~/Documents/Programación/Encargos/Trabajo Terrenos/web/dist/index.html` o una página mínima de prueba con stack, grid, sombras, gradientes, `border-radius`, fuentes propias (`@font-face`), imágenes webp y texto largo.
+4. Medir: `blood-browser screenshot` a 1440 y 390; tiempo de arranque y de captura; pico de RAM; tamaño en disco; `blood-browser eval` con `getBoundingClientRect` y `scrollHeight`; comparar la captura con la que ya existe hecha con Brave (`/tmp/opencode/review2/pub_1440.png` puede servir de referencia si sigue en el equipo).
+5. Probar también un «hola mundo» en Blood con `blood new`, `blood check`, `blood run` para confirmar que compila en este equipo (Linux x86-64, revisar requisitos: glibc, Clang 16+).
+6. Entregable: nota `docs/notas/F0-spike.md` con versiones, mediciones, capturas y recomendación: subproceso vs. embebido, fidelidad aceptable o no.
+
+**Criterio de salida:** captura legible, fiel al diseño de prueba (diferencias anotadas) y consumo bajo (idealmente < 100 MB de RAM y < 100 ms por captura en página liviana).
+
+## F1 — Documento + render + inspect
+
+- Esquema v1 del documento (frame, rect, text, image, group; stack layout; tokens; assets).
+- CLI `init`, `doc validate`, `node add/update/remove`, `render`.
+- Compilador documento → HTML/CSS.
+- `inspect` básico: cajas, desbordes, estilos computados, imágenes faltantes.
+- Test mínimo: documento de ejemplo de 2 frames renderiza y el JSON de inspect coincide con las cajas esperadas.
+
+## F2 — Edición por lotes, diff y snapshots
+
+- `batch` transaccional con rollback; historial/undo.
+- `diff` semántico y de píxeles; `snapshot`/`verify`.
+- `lint` básico (desbordes, solapamientos, contraste, fuentes).
+- Formato canónico del JSON y tests de determinismo (mismo hash).
+
+## F3 — Agentes y visor
+
+- Servidor MCP (stdio) con las herramientas de `docs/ARQUITECTURA.md`.
+- `render` por nodo/región/escala; `observe` (render + inspect juntos).
+- Visor local `serve` con auto-recore; `export --html` estático.
+
+## F4 — Fidelidad y caso real
+
+- Grid y restricciones; estilos reutilizables y tokens completos.
+- Fuentes propias (Fraunces/Inter) y fallback.
+- Armar como fixture una parte del diseño de terrenos (especificación en `~/Documents/Programación/Encargos/Trabajo Terrenos/diseno/fuente/SPEC.md`) y comparar contra las vistas previas de Lunacy (`preview-desktop.png`, `preview-mobile.png`).
+- Tests dorados por fixture.
+
+## F5 — Extras
+
+- Export SVG y PDF; iconos/SVG; más tipos de nodo; plantillas; integración con el flujo de trabajo del usuario (por ejemplo, alimentar `bloodmotion` con el HTML generado).
+
+## Riesgos y mitigaciones
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| Blood está en pre-alpha y cambia sin compatibilidad | Alto | Fijar versión en `package.blood`/`package.lock`; cambios pequeños; `blood check`/`blood test` frecuentes. |
+| Fidelidad de Blood Browser «no igual a Chrome» | Alto | Medir en F0; si no alcanza: embeber paquetes del motor, aportar al proyecto o usar otro backend tras la interfaz. |
+| Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
+| Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
+| Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
+| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. |
+| Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |
