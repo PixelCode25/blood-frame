@@ -1,13 +1,13 @@
-# Arquitectura — Lienzo (F1 a F4 implementados)
+# Arquitectura — Lienzo (F1 a F5 implementados)
 
-> Actualizado el 2026-12-28 al cerrar F4. Describe el **esquema v2** y los comandos
+> Actualizado el 2026-12-28 al cerrar F5. Describe el **esquema v3** y los comandos
 > tal como están implementados en `src/`.
 
 ## Principios
 
 1. **Headless primero:** todo se maneja por CLI (`--json`) o MCP por stdio; el visor es un servidor HTTP local mínimo.
-2. **Liviano:** sin Chromium/Electron; render con Blood Browser como subproceso; sin procesos residentes salvo `serve` mientras se lo usa. Binario de la CLI ≈ 1,52 MB (1.521.896 bytes); `serve` ocioso ≈ 3,3 MB de RSS; comandos comunes (`validate`, `lint`, `diff`, `token list`) ≈ 1–1,5 ms y pico ≈ 12 MB; `render` del fixture terrenos ≈ 155 ms / 40 MB; `inspect` ≈ 29 ms / 31 MB.
-3. **El documento es el contrato:** `doc.json` versionado, con IDs estables, diffable y editable por agentes. **F4 sube el formato a v2** (fuentes, estilos, grid y geometría); los documentos v1 se siguen leyendo y se guardan normalizados como v2.
+2. **Liviano:** sin Chromium/Electron; render con Blood Browser como subproceso; sin procesos residentes salvo `serve` mientras se lo usa. Binario de la CLI ≈ 1,68 MB (1.678.568 bytes); `serve` ocioso ≈ 3,3 MB de RSS; comandos comunes (`validate`, `lint`, `diff`, `token list`, `template list`) ≈ 1 ms y pico ≈ 12 MB; `init --template` ≈ 4 ms; `render` del fixture terrenos ≈ 155 ms / 40 MB; `inspect` ≈ 29 ms / 31 MB; `export --svg/--pdf/--film` del fixture ≈ 34/68/40 ms con pico ≈ 31–33 MB.
+3. **El documento es el contrato:** `doc.json` versionado, con IDs estables, diffable y editable por agentes. **F5 sube el formato a v3** (nodos `icon` y `ellipse`, `letter_spacing`); `parse` lee v1, v2 y v3 y guarda normalizado como v3.
 4. **Renderizador intercambiable:** la CLI solo llama a `lienzo.backend` (`screenshot`, `eval_json`, `inspect_script`). Cambiar de motor es reemplazar ese módulo.
 5. **Determinista:** mismo documento → mismo JSON canónico (orden fijo, 2 espacios, UTF-8, `\n` final), mismos IDs, mismo orden y mismo hash. `inspect.json`, `lint`, `diff`, las respuestas `--json`/MCP y el render (HTML y PNG) también son deterministas.
 6. **Todo output para agentes tiene modo `--json`** y códigos de salida 0 (ok), 1 (error de comando o verificación fallida), 2 (uso).
@@ -16,12 +16,13 @@
 
 ```
 proyecto/
-  doc.json        documento (esquema v2); es la fuente de verdad
+  doc.json        documento (esquema v3); es la fuente de verdad
   assets/         imágenes (`src` de nodos) y fuentes (`src` de fonts), relativos a esta carpeta
   .lienzo/
     history/undo/000001.json   pila de undo (textos canónicos previos)
     history/redo/000001.json   pila de redo
     tmp/batch.json             temporal del lote por MCP (se borra al terminar)
+    tmp/export.html            temporal para medir páginas con Blood Browser (se borra al terminar)
   out/
     render/index.html   HTML/CSS autónomo generado
     render/index.png    captura de todas las páginas (viewport)
@@ -29,15 +30,16 @@ proyecto/
     inspect.json        análisis de cajas/estilos/alertas
     snapshots/<name>/   doc.json, index.html, index.png, <page>.png, inspect.json, snapshot.json
     verify/             salida temporal de `verify` (se regenera y compara)
-  <export>/           salida de `export --html`: index.html + assets/
+  <export>/           salida de export: --html (index.html + assets/); --pdf (<page>.pdf);
+                      --svg (<page>.svg + assets/); --film (index.html + assets/)
   golden/             (fixtures) salida de referencia: index.html, inspect.json, PNG
 ```
 
-## Esquema del documento (versión 2)
+## Esquema del documento (versión 3)
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "name": "Demo Lienzo",
   "tokens": {
     "color.bg": "#f4efe3",
@@ -56,7 +58,8 @@ proyecto/
       "stroke_w": 1,
       "shadow": "0 18px 40px rgba(20,35,27,0.15)"
     },
-    "h1": { "font": "Fraunces", "size": 96, "weight": 700, "line_height": 96, "color": "$color.ink" }
+    "h1": { "font": "Fraunces", "size": 96, "weight": 700, "line_height": 96, "color": "$color.ink" },
+    "kicker": { "font": "Inter", "size": 13, "weight": 600, "color": "$color.ink", "letter_spacing": 140 }
   },
   "pages": [
     {
@@ -96,7 +99,9 @@ proyecto/
               "h": 96,
               "src": "logo.png",
               "fit": "contain"
-            }
+            },
+            { "id": "dot", "type": "ellipse", "w": 24, "h": 24, "fill": "$color.accent" },
+            { "id": "wa", "type": "icon", "w": 24, "h": 24, "src": "icons/wa.svg", "fill": "$color.ink" }
           ]
         }
       ]
@@ -105,7 +110,7 @@ proyecto/
 }
 ```
 
-- **Raíz:** `version` (se exige `2` al validar; `parse` acepta `1` y lo normaliza a 2; otras versiones se conservan y `validate` falla con `unsupported version`), `name`, `tokens`, `fonts`, `styles`, `pages` (al menos una).
+- **Raíz:** `version` (se exige `3` al validar; `parse` acepta `1`, `2` y `3` y los normaliza a 3; otras versiones se conservan y `validate` falla con `unsupported version`), `name`, `tokens`, `fonts`, `styles`, `pages` (al menos una).
 - **Página:** `id`, `name` (opcional), `children` (nodos de nivel superior).
 - **Tokens:** nombre `a-zA-Z0-9_-.`; valor no vacío y sin `;`, `{`, `}` ni saltos de línea. Se referencian con `$nombre` en `fill`, `stroke`, `font` y `color`; el compilador los emite como variables CSS `--nombre` en `:root`.
 - **Fuentes (`fonts`):** lista de `@font-face`:
@@ -114,8 +119,8 @@ proyecto/
   - `weight`: `"400"` por defecto, o un rango ascendente `"100 900"` (1..1000).
   - `style`: `normal` (por defecto) o `italic`.
   - Se emiten como `@font-face` con `font-display: block` y `format(...)` según extensión (`woff2`, `woff`, `ttf`, `otf`); ordenadas por `family|style|weight|src`.
-- **Estilos (`styles`):** mapa `nombre → objeto` con nombre de estilo válido (`valid_id`, único) y un subconjunto de campos de nodo en orden fijo: `w, h, fill, radius, grow, stroke, stroke_w, shadow, italic, min_w, max_w, min_h, max_h, font, size, weight, color, line_height, align, layout`. Se validan las refs de tokens (`fill`, `stroke`, `font`, `color`), el `layout` y el `shadow`. Se emiten ordenados por nombre.
-  - **Resolución (`merge_style` / `apply_style` / `resolve_tree`):** un nodo con `style: "$nombre"` (se acepta también `"nombre"` sin `$`, y `to_json` siempre emite `"$nombre"`) hereda del estilo los campos que dejó en default: `w=0`, `h=0`, `fill=""`, `radius=0`, `grow=false`, `stroke=""`, `stroke_w=0`, `shadow=""`, `min/max=0`, `layout.mode="none"` y, si es texto, `font=""`, `size=0`, `weight=0`, `color=""`, `line_height=0`, `italic=false`, `align="left"`. El nodo pisa con cualquier valor no-default. La validación de texto/layout se hace sobre el nodo efectivo; HTML y lint resuelven estilos recursivamente por subárbol.
+- **Estilos (`styles`):** mapa `nombre → objeto` con nombre de estilo válido (`valid_id`, único) y un subconjunto de campos de nodo en orden fijo: `w, h, fill, radius, grow, stroke, stroke_w, shadow, italic, min_w, max_w, min_h, max_h, font, size, weight, color, line_height, letter_spacing, align, layout`. Se validan las refs de tokens (`fill`, `stroke`, `font`, `color`), el `layout`, el `shadow` y `letter_spacing` (-200..1000). Se emiten ordenados por nombre.
+  - **Resolución (`merge_style` / `apply_style` / `resolve_tree`):** un nodo con `style: "$nombre"` (se acepta también `"nombre"` sin `$`, y `to_json` siempre emite `"$nombre"`) hereda del estilo los campos que dejó en default: `w=0`, `h=0`, `fill=""`, `radius=0`, `grow=false`, `stroke=""`, `stroke_w=0`, `shadow=""`, `min/max=0`, `layout.mode="none"` y, si es texto, `font=""`, `size=0`, `weight=0`, `color=""`, `line_height=0`, `letter_spacing=0`, `italic=false`, `align="left"`. El nodo pisa con cualquier valor no-default. La validación de texto/layout se hace sobre el nodo efectivo; HTML y lint resuelven estilos recursivamente por subárbol.
 - **Nodos:** campos de v1 (`id`, `type`, `name`, `w`, `h`, `fill`, `radius`, `grow`, `layout`, `children`; según tipo: `text`, `font`, `size`, `weight`, `color`, `line_height`, `align` para texto; `src`, `fit` para imagen) más los de v2:
   - `stroke` (color o `$token`) y `stroke_w` (1..64; si falta, el borde se dibuja de 1 px).
   - `shadow`: valor CSS de `box-shadow` (sin `;`, `{`, `}` ni saltos de línea).
@@ -123,7 +128,11 @@ proyecto/
   - `min_w`, `max_w`, `min_h`, `max_h`: restricciones de tamaño (`min ≤ max` cuando el máximo está definido).
   - `pos`: `{ "x": i64, "y": i64 }` (posicionamiento absoluto respecto del frame padre, admite negativos); se omite si no está.
   - `style`: referencia `"$nombre"` a un estilo de `styles`.
-- **Tipos:** `frame`, `group`, `rect`, `text`, `image`. Solo `frame` y `group` admiten `children`.
+  y los de **v3**:
+  - `letter_spacing` (solo texto): entero `i64` en milésimas de em (-200..1000; `-30` = `-0.03em`, `140` = `0.14em`). Se compila a `letter-spacing: N em` (decimal recortado con `fmt_em`); también vale en estilos.
+  - `icon`: nodo de tipo `icon` con `src` obligatorio, relativo a `assets/`, sin `..` ni `/` inicial, terminado en `.svg`; el color se toma de `fill` (token o color) y el SVG se pinta como máscara CSS (`mask`/`-webkit-mask` center/contain) en HTML; en SVG exportado se incrusta el contenido del archivo con el `fill` del nodo.
+  - `ellipse`: nodo de tipo `ellipse` (círculo/elipse); usa `fill` y borde como `rect`, pero se compila con `border-radius: 50%`.
+- **Tipos:** `frame`, `group`, `rect`, `ellipse`, `text`, `image`, `icon`. Solo `frame` y `group` admiten `children`; `fill` es válido en `frame`, `group`, `rect`, `ellipse` e `icon`.
 - **IDs:** empiezan con letra minúscula y siguen con `a-z`, `0-9` o `_`; únicos en todo el documento (incluidas páginas).
 - **Medidas:** enteros sin signo en píxeles (`u64`); `w: 0` o `h: 0` significa automático. `pos` usa enteros con signo (`i64`). No hay tamaños ni radios decimales.
 - **Layout:** `mode` ∈ `"none" | "stack" | "grid"`; `dir` ∈ `"col" | "row"`; `gap`, `pad`, `pad_x`, `pad_y` en px (0..2000; `pad_x/pad_y` pisan `pad` por eje); `cols` (1..24) obligatorio en `grid` y prohibido si el modo no es grid; `align` ∈ `start | center | end | stretch`; `justify` ∈ `start | center | end | between`; `wrap` booleano. `stack` compila a flexbox; `grid` a `display: grid; grid-template-columns: repeat(cols, 1fr)`; `grow` agrega `flex: 1 1 0%`.
@@ -131,7 +140,7 @@ proyecto/
 - **Texto:** `size` > 0 y `color` obligatorios (también si vienen de un estilo); `align` ∈ `left | center | right`. El compilador fija `font-optical-sizing: none` en todos los textos para usar los ejes por defecto de la fuente (ver decisiones de F4).
 - **JSON canónico:** claves en orden fijo:
   - raíz: `version, name, tokens, fonts, styles, pages`; `tokens` ordenados por nombre; `fonts` por `family|style|weight|src`; `styles` por nombre; valores por defecto omitidos.
-  - nodos: `id, type, name, w, h, text, font, fill, radius, grow, stroke, stroke_w, shadow, italic, min_w, max_w, min_h, max_h, pos, style, size, weight, color, line_height, align, src, fit, layout, children`.
+  - nodos: `id, type, name, w, h, text, font, fill, radius, grow, stroke, stroke_w, shadow, italic, min_w, max_w, min_h, max_h, pos, style, size, weight, color, line_height, letter_spacing, align, src, fit, layout, children`.
   - layout: `mode, dir, gap, pad, pad_x, pad_y, cols, align, justify, wrap`.
   - fuente: `family, src, weight` (si ≠ `"400"`), `style` (si ≠ `"normal"`).
   - 2 espacios de sangría, UTF-8, `\n` final. El orden de entrada de claves no importa al parsear. `node update` sin cambios no altera el hash.
@@ -140,24 +149,27 @@ proyecto/
 
 | Archivo | Responsabilidad |
 |---|---|
-| `src/model.blood` | Tipos, parseo (v1→v2), validación, emisión canónica, consultas y edición de árbol (copy-on-write), documento `blank`, tokens, fuentes (`check_font`), estilos (`find_style`, `has_style`, `merge_style`, `apply_style`, `resolve_tree`), `validate_tree` y chequeos de refs/CSS. |
-| `src/html.blood` | Compilador documento → HTML/CSS autónomo: `data-id`/`data-type`, tokens `:root`, `@font-face`, resolución de estilos, estilos inline (borde, sombra, min/max, posición absoluta, grid, padding asimétrico, itálica, `font-optical-sizing: none`), prefijo de assets parametrizable (`compile_with_prefix`; `compile` usa `../../assets/`). |
-| `src/backend.blood` | Interfaz con el renderizador: `screenshot`, `eval_json` e `inspect_script` sobre `blood-browser` como subproceso (timeout 120 s). |
+| `src/model.blood` | Tipos, parseo (v1/v2/v3→v3), validación, emisión canónica, consultas y edición de árbol (copy-on-write), documento `blank`, tokens, fuentes (`check_font`), estilos (`find_style`, `has_style`, `merge_style`, `apply_style`, `resolve_tree`), `validate_tree` y chequeos de refs/CSS (iconos, `letter_spacing`). |
+| `src/html.blood` | Compilador documento → HTML/CSS autónomo: `data-id`/`data-type`/`data-src`, tokens `:root`, `@font-face`, resolución de estilos, estilos inline (borde, sombra, min/max, posición absoluta, grid, padding asimétrico, itálica, `font-optical-sizing: none`, `letter-spacing`, `ellipse` con `border-radius: 50%`, `icon` con máscara), prefijo de assets parametrizable (`compile_with_prefix`; `compile` usa `../../assets/`), `fmt_em` y `compile_film` (composición HyperFrames-style). |
+| `src/backend.blood` | Interfaz con el renderizador: `screenshot`, `eval_json`, `inspect_script`, `svg_script` (mide cajas, líneas, caracteres, clips y estilos para exportar) y `pdf` (`blood-browser pdf`) sobre `blood-browser` como subproceso (timeout 120 s). |
+| `src/svg.blood` | Exportador SVG nativo: parsea la medición de `svg_script` y emite `<svg>` con `@font-face`, fondo, nodos en orden DOM, textos por línea (`<tspan>` con baseline), `letter-spacing`, imágenes `<image>`, iconos inline, clips por frames ancestros, sombras (`feDropShadow`), rects/ellipses con borde inset; `page_dims` expone las medidas para PDF y film. |
+| `src/templates.blood` | Plantillas iniciales `blank`, `landing` (1440×900, tokens/estilos/grid de 3 tarjetas, ellipse, letter_spacing) y `slide` (1920×1080, ellipse, kicker con letter_spacing y barra); `list` y `build`. |
 | `src/cli.blood` | Comandos, parseo de opciones, lectura/escritura atómica de `doc.json`, historial, salida JSON y códigos de error. |
 | `src/batch.blood` | Lote transaccional: aplica ops sobre una copia y valida al final; si algo falla no guarda nada. |
 | `src/history.blood` | Pilas de undo/redo en `.lienzo/history/{undo,redo}/NNNNNN.json`; cada mutación apila el documento previo y `push_undo` limpia redo. |
-| `src/lint.blood` | Lint estático (sin Blood Browser): `empty_text`, `image_missing`, `font_missing` (fuente literal no declarada en `fonts`, solo si el doc declara fuentes) y contraste WCAG (`contrast`) con herencia de fondo, tokens y estilos resueltos. |
+| `src/lint.blood` | Lint estático (sin Blood Browser): `empty_text`, `image_missing`, `icon_missing` (icono sin `src` o sin `assets/<src>`), `font_missing` (fuente literal no declarada en `fonts`, solo si el doc declara fuentes) y contraste WCAG (`contrast`) con herencia de fondo, tokens y estilos resueltos. |
 | `src/png.blood` | Decodificador/encoder PNG 8-bit (RGB/RGBA/gris, sin entrelazar, filtros 0–4; `paeth` con aritmética `i64`) y `diff_files` con imagen de diferencias opcional. |
-| `src/diff.blood` | Diff semántico de documentos: versión, nodos/páginas/tokens, fuentes (`font_added/removed/changed`) y estilos (`style_added/removed/changed`, `style_node_changed`). |
+| `src/diff.blood` | Diff semántico de documentos: versión, nodos/páginas/tokens, fuentes (`font_added/removed/changed`), estilos (`style_added/removed/changed`, `style_node_changed`) y `letter_spacing` en campos cambiados. |
 | `src/mcp.blood` | Servidor MCP por stdio (JSON-RPC 2.0 por líneas); traduce `tools/call` a la CLI usando `self_path` y devuelve el texto JSON. |
 | `src/serve.blood` | Visor HTTP local (`std.sys.Net`): compila el HTML en cada request, sirve assets/render y expone `/__state` para auto-recarga. |
-| `src/model_tests.blood`, `batch_tests.blood`, `png_tests.blood`, `diff_tests.blood` | Tests unitarios (`blood test`: 21 tests). |
-| `tests/integration.sh` | Integración real: build, fixture demo (F1–F3) y fixture terrenos con golden (F4). |
+| `src/model_tests.blood`, `batch_tests.blood`, `png_tests.blood`, `diff_tests.blood` | Tests unitarios (`blood test`: 23 tests). |
+| `tests/integration.sh` | Integración real: build, fixture demo (F1–F3), fixture terrenos con golden (F4) y export/plantillas/MCP nuevos (F5). |
 
 ## Comandos implementados
 
 ```
-lienzo init [dir] [--name NOMBRE]
+lienzo init [dir] [--name NOMBRE] [--template NOMBRE]
+lienzo template list
 lienzo doc validate
 lienzo node add <parent_id> '<json>'
 lienzo node update <id> '<json>'
@@ -175,6 +187,9 @@ lienzo lint
 lienzo snapshot <nombre> [--page ID] [--viewport WxH]
 lienzo verify <nombre> [--tolerance N]
 lienzo export --html <dir> [--page ID]
+lienzo export --pdf <dir> [--page ID]
+lienzo export --svg <dir> [--page ID]
+lienzo export --film <dir> [--page ID] [--duration SEGUNDOS]
 lienzo mcp
 lienzo serve [--port N]
 lienzo version
@@ -188,7 +203,7 @@ Reglas generales:
 - `node add`: asigna ID automático si el payload no trae `id`; el padre puede ser una página o un `frame`/`group`. Acepta todos los campos v2 (`style`, `pos`, `shadow`, `layout.grid`, etc.).
 - `node update`: combina el JSON sobre el nodo existente; `layout` reemplaza el objeto completo. No se puede cambiar `id` a uno existente.
 - `node remove`: quita el nodo y su subárbol; falla si el ID no existe.
-- `init`: crea `doc.json` canónico v2, `assets/` y `out/`; falla si ya hay documento.
+- `init [dir] [--name NOMBRE] [--template NOMBRE]`: crea `doc.json` canónico v3, `assets/` y `out/`; falla si ya hay documento. Sin `--template` usa `blank`; `--template landing|slide` arma la plantilla, la valida antes de escribir y agrega `"template"` al JSON. `template list` devuelve `{ok,command:"template",templates:[{name,description,width,height}]}` en orden estable (`blank`, `landing`, `slide`).
 - **`fonts` y `styles`:** se editan en `doc.json` (no hay comandos dedicados en F4); después se validan con `doc validate`. Los nodos los referencian con `style: "$nombre"` y `font: "Familia"`.
 - `render`: compila `<out>/render/index.html` y captura `index.png` + `<page_id>.png` (modo `full`, el de siempre). `--page` limita páginas, `--viewport WxH` pisa el viewport (por defecto ancho de la página más ancha × 900), `--out` cambia la carpeta de salida.
   - `--node ID`: captura solo ese nodo (selector `[data-id="ID"]`) en `<out>/render/<ID>.png` (modo `node`); el ID tiene que existir (y pertenecer a `--page` si se indicó). No captura `index.png` ni las páginas.
@@ -214,10 +229,11 @@ Reglas generales:
 - `snapshot <nombre>`: nombre válido `[A-Za-z0-9._-]+`; borra el snapshot previo de ese nombre y escribe en `out/snapshots/<nombre>/`: `doc.json`, `index.html` (prefijo `../../../assets/`), `index.png`, `<page>.png`, `inspect.json` y `snapshot.json` (`name`, `page`, `viewport_w`, `viewport_h`). El `inspect.json` del snapshot/verify normaliza el prefijo de assets a `assets/` para que sea comparable entre carpetas.
 - `verify <nombre> [--tolerance N]`: renderiza el estado actual en `out/verify/` con el page/viewport del snapshot y compara: (1) diff semántico del doc, (2) `inspect.json` exacto, (3) cada PNG por píxeles distintos con umbral `tolerance` (por defecto 0). Devuelve `match`, `doc_changes`, `inspect_match`, `images:[{file,pixels,ok}]`, `differing_pixels`, `tolerance`, `mismatches`; sale 0 si todo coincide y 1 si no.
 - `export --html <dir> [--page ID]`: compila el HTML con prefijo `assets/`, lo escribe en `<dir>/index.html`, copia recursivamente `assets/` a `<dir>/assets/` y devuelve `dir`, `html`, `assets`, `page`. Es autocontenido para abrir con un servidor estático o `file://`.
+- **F5 suma los otros tres destinos de `export`** (mutuamente excluyentes entre sí y con `--html`; ver «F5»): `--pdf <dir>`, `--svg <dir>` y `--film <dir>`.
 
 ### F3: MCP, visor y export
 
-- **MCP por stdio (`lienzo mcp`):** JSON-RPC 2.0, un mensaje por línea (sin Content-Length). Métodos: `initialize` (devuelve protocolVersion, `capabilities.tools`, `serverInfo:{name:"lienzo",version:"0.1.0"}`), `ping`, `tools/list`, `tools/call`; ignora `notifications/*`. Errores JSON-RPC: -32700 JSON inválido, -32600 falta `method`, -32601 método desconocido, -32602 params inválidos; los `tools/call` devuelven `{"content":[{"type":"text","text":"<json o error>"}],"isError":bool}` en vez de error de protocolo. `isError:true` trae el JSON de error de la CLI. Son **19 herramientas**: `get_document` (lee `doc.json` directo), `validate`, `add_node`, `update_node`, `remove_node`, `token_set`, `token_remove`, `list_tokens`, `batch` (acepta `ops` o `file`; con `ops` escribe un temporal `.lienzo/tmp/batch.json` y lo borra), `undo`, `redo`, `render` (acepta `node`, `region` y `scale`), `inspect`, `observe`, `diff`, `lint`, `snapshot`, `verify`, `export_html`. Cada herramienta reutiliza la CLI ejecutando el propio binario (`self_path`) con `--json` y timeout de 180 s; el proceso MCP no duplica lógica.
+- **MCP por stdio (`lienzo mcp`):** JSON-RPC 2.0, un mensaje por línea (sin Content-Length). Métodos: `initialize` (devuelve protocolVersion, `capabilities.tools`, `serverInfo:{name:"lienzo",version:"0.1.0"}`), `ping`, `tools/list`, `tools/call`; ignora `notifications/*`. Errores JSON-RPC: -32700 JSON inválido, -32600 falta `method`, -32601 método desconocido, -32602 params inválidos; los `tools/call` devuelven `{"content":[{"type":"text","text":"<json o error>"}],"isError":bool}` en vez de error de protocolo. `isError:true` trae el JSON de error de la CLI. Son **23 herramientas**: `get_document` (lee `doc.json` directo), `validate`, `add_node`, `update_node`, `remove_node`, `token_set`, `token_remove`, `list_tokens`, `batch` (acepta `ops` o `file`; con `ops` escribe un temporal `.lienzo/tmp/batch.json` y lo borra), `undo`, `redo`, `render` (acepta `node`, `region` y `scale`), `inspect`, `observe`, `diff`, `lint`, `snapshot`, `verify`, `export_html`, `export_pdf`, `export_svg`, `export_film` (acepta `duration`) y `list_templates` (F5). Cada herramienta reutiliza la CLI ejecutando el propio binario (`self_path`) con `--json` y timeout de 180 s; el proceso MCP no duplica lógica.
 - **Visor (`lienzo serve [--port N]`):** por defecto puerto 4173 (1..65535 validado); valida `doc.json` antes de arrancar y escucha en `127.0.0.1`. HTTP/1.1 mínimo, una conexión a la vez (aceptación bloqueante), `Connection: close` y `Cache-Control: no-store`.
   - `GET /` (o `/index.html`): compila `doc.json` en cada request con prefijo `/assets/` e inyecta al final un script que consulta `/__state` cada 600 ms y hace `location.reload()` cuando cambia la revisión.
   - `GET /__state`: `{"rev":"<fnv1a-64 en hex de 16 dígitos>"}` calculado sobre el texto de `doc.json`.
@@ -228,11 +244,22 @@ Reglas generales:
 
 ### F4: esquema v2, fuentes, estilos, grid y fixture terrenos
 
-- **Documento v2:** ver «Esquema del documento (versión 2)» arriba. `parse` acepta v1 y lo guarda como v2; `validate` exige v2. Los tests cubren ida y vuelta canónica, resolución de estilos, validaciones de fuentes/estilos/grid y el HTML v2.
+- **Documento v2 (histórico; F5 lo migró a v3):** al cerrar F4, `parse` aceptaba v1 y guardaba como v2 y `validate` exigía v2. Los tests cubren ida y vuelta canónica, resolución de estilos y validaciones de fuentes/estilos/grid (hoy sobre v3).
 - **Compilador:** `@font-face` por cada fuente declarada (con `font-display: block` para que la captura espere la carga); estilos resueltos recursivamente antes de emitir; grid (`display: grid` + `grid-template-columns: repeat(cols, 1fr)`), `border`, `box-shadow`, `min/max-width/height`, `position: absolute; left; top` para `pos`, `font-style: italic`, `padding: py px` cuando hay `pad_x`/`pad_y`, y `font-optical-sizing: none` en texto.
 - **Lint y diff:** `font_missing` (lint), resolución de estilos antes de analizar; diff con versión, fuentes y estilos.
-- **Fixture `fixtures/terrenos/`:** recorte real del diseño de terrenos (header + hero + cinta, página 1440×950, 56 nodos, 11 tokens, 3 fuentes variables reales, 6 estilos) con `assets/{fotos,fonts}` y `golden/{index.html, inspect.json, p_desktop.png}`. La integración verifica: validate (56 nodos), lint = 26 `contrast` esperados, inspect con la única alerta esperada `overflow_x` en `cinta` (ticker recortado), comparación exacta de HTML/inspect/PNG con el golden, `snapshot`/`verify` y determinismo de `doc.json`.
-- **Comparación con Lunacy y desvíos:** documento completo en `docs/notas/F4-terrenos.md`. Medido: H1 643 px vs 642 del preview, marca 134 vs 134, tarjeta 271 vs 270 (con `opsz` automático el H1 daba 536). Desvíos anotados: sin ícono de WhatsApp, sin `letter-spacing`, medidas decimales redondeadas, flechas como texto `↗`.
+- **Fixture `fixtures/terrenos/`:** recorte real del diseño de terrenos (header + hero + cinta, página 1440×950, **57 nodos en v3** —56 al cerrar F4—, 11 tokens, 3 fuentes variables reales, 6 estilos, 2 iconos SVG con licencia Apache 2.0) con `assets/{fotos,fonts,icons}` y `golden/{index.html, inspect.json, p_desktop.png}`. La integración verifica: validate (57 nodos), lint = 24 `contrast` esperados, inspect con la única alerta esperada `overflow_x` en `cinta` (ticker recortado), comparación exacta de HTML/inspect/PNG con el golden, `snapshot`/`verify` y determinismo de `doc.json`.
+- **Comparación con Lunacy y desvíos:** documento completo en `docs/notas/F4-terrenos.md` (con banner de los cambios de F5). Medido: H1 643 px vs 642 del preview, marca 134 vs 134, tarjeta 271 vs 270 (con `opsz` automático el H1 daba 536). Desvíos anotados en F4: sin ícono de WhatsApp, sin `letter-spacing`, medidas decimales redondeadas, flechas como texto `↗`; F5 resolvió el ícono de WhatsApp, las flechas (ahora iconos SVG) y el `letter-spacing`.
+
+### F5: esquema v3, export SVG/PDF/film, plantillas e iconos
+
+- **Documento v3:** `letter_spacing` (texto y estilos, milésimas de em, -200..1000), tipos de nodo `ellipse` (border-radius 50 %) e `icon` (SVG en `assets/`, tintado con `fill`). `parse` lee v1, v2 y v3 y normaliza a 3; `validate` exige 3. Lint suma `icon_missing`; diff suma `letter_spacing`.
+- **HTML:** `ellipse` emite `border-radius: 50%`; `icon` emite `mask`/`-webkit-mask` con `url("<assets><src>") center / contain no-repeat`, `background-color` del `fill` y `data-src`; los textos emiten `letter-spacing: <em>em` con `fmt_em`.
+- **`export --svg <dir> [--page ID]`:** exporta cada página a `<dir>/<page_id>.svg` y copia `assets/` a `<dir>/assets/`. Mide la página con `svg_script` sobre un HTML temporal `.lienzo/tmp/export.html` (prefijo `../../assets/`, se borra al terminar) y `src/svg.blood` emite SVG nativo: `@font-face`, fondo `#dfe1e6`, nodos en orden DOM, `<text><tspan>` por línea con baseline, `letter-spacing` en px, `<image>`, iconos inline (contenido SVG del asset + `fill` del nodo), `clipPath` por frames ancestros, sombras con `feDropShadow` y rects/elipses con borde inset. JSON: `{ok,command,target:"svg",dir,page,files:[...]}`.
+- **`export --pdf <dir> [--page ID]`:** compila cada página a un HTML temporal, lo mide con `svg_script` y llama a `blood-browser pdf --viewport WxH --paper "Wpx Hpx" --margin 0 --print-background`; escribe `<dir>/<page_id>.pdf` (sin copiar assets). JSON: `{ok,command,target:"pdf",dir,page,files:[...]}`.
+- **`export --film <dir> [--page ID] [--duration SEGUNDOS]`:** `--duration` es entero > 0 por página (por defecto 2). Escribe `<dir>/index.html` con una composición `#root data-composition-id="main" data-start="0" data-width data-height data-duration` y un `.clip` por página (`data-start = índice × duración`, `data-track-index="0"`), y copia `assets/`. JSON: `{ok,command,target:"film",dir,html,assets,page,duration,files:[html]}`. El HTML resultante se puede pasar a `bloodmotion` (`bloodmotion check` acepta los films de `slide`/`landing` con el aviso `sweep_static`; el del fixture terrenos hereda sus issues de contraste/overflow).
+- **Plantillas (`template list` + `init --template NOMBRE`):** `blank` (documento mínimo), `landing` (1440×900, tokens/estilos, hero, grid de 3 tarjetas, `ellipse`, `letter_spacing`) y `slide` (1920×1080, `ellipse`, kicker 220 y título -30 en `letter_spacing`, barra). `init --template` valida el documento antes de escribir y agrega `"template"` al JSON.
+- **MCP:** suma `export_pdf`, `export_svg`, `export_film` (acepta `duration`) y `list_templates` → **23 herramientas**.
+- **Fixture terrenos v3:** migrado a versión 3 con iconos reales Material Icons (`assets/icons/wa.svg` en `cta_icon` y `ne.svg` en `link_arrow`/`card_arrow`); 57 nodos, 24 `contrast` (bajaron 2 al reemplazar las flechas de texto), 3 iconos inline en el SVG exportado y 1 imagen. Golden regenerado (HTML/inspect/PNG) y determinista.
 
 ## Formato de `inspect.json`
 
@@ -291,9 +318,21 @@ Reglas generales:
 - **`font-optical-sizing: none` en textos:** los diseños se comparan contra los previews de Lunacy, que usan los ejes por defecto de la variable (Fraunces opsz 9) y no el `auto` del CSS web. Además evita que el render cambie según el tamaño de fuente. Medido: reproduce el H1 del preview con ±1 px.
 - **Validación de fuentes:** se exigen `family`, `src` relativo a `assets/` sin escape y `weight`/`style` válidos antes de emitir `@font-face`, para no inyectar CSS. El compilador agrega los valores por defecto al emitir y ordena `fonts` por `family|style|weight|src`.
 - **Golden por fixture:** el golden se guarda como archivos (`index.html`, `inspect.json`, `p_desktop.png`) en `fixtures/terrenos/golden/`, no como hash opaco; así el diff en git es legible (HTML/JSON) y el PNG se compara byte a byte (o con `diff --json` = 0 píxeles). El render y el inspect son deterministas byte a byte en este equipo.
-- **Lint del fixture:** los 26 `contrast` (todos 3.92:1, color de marca `terra` sobre `bone`) son un hallazgo real de la paleta del diseño; la integración los tolera explícitamente (cuenta exacta y tipo) para que cualquier issue nuevo falle.
+- **Lint del fixture:** los `contrast` (3.92:1, color de marca `terra` sobre `bone`) son un hallazgo real de la paleta del diseño; la integración los tolera explícitamente (cuenta exacta y tipo; 26 al cerrar F4, 24 desde los iconos de F5) para que cualquier issue nuevo falle.
 - **Bug de PNG corregido:** `paeth` usaba `u64` y desbordaba con predictor negativo al comparar PNGs ajenos (p. ej. el preview de Lunacy); ahora usa `i64` con test de regresión.
 
-## Pendiente (F5)
+## Decisiones cerradas en F5
 
-- F5: export SVG/PDF, iconos/SVG (permitiría el ícono de WhatsApp y las flechas reales del fixture), más tipos de nodo, plantillas, integración con `bloodmotion`. Evaluar `letter-spacing`, medidas decimales y pistas de layout (p. ej. cinta animada) si el uso real lo pide.
+- **Versión del formato 2 → 3.** Agrega nodos `icon`/`ellipse`, `letter_spacing` y validaciones nuevas; incompatible hacia adelante. `parse` acepta v1, v2 y v3 y normaliza a v3; `validate` exige `version == 3` (error `unsupported version N (expected 3)`). `fixtures/demo/doc.json` y `fixtures/terrenos/doc.json` quedaron en v3.
+- **Iconos como máscara CSS:** en HTML el SVG se usa como `mask` con `background-color` igual al `fill`, así cualquier SVG monocromo se tiñe con tokens sin duplicar archivos ni rasterizar; en SVG exportado se inyecta el contenido del archivo y el `fill` del nodo. Los iconos del fixture son trazos de Google Material Icons (Apache 2.0) con `NOTICE.md` y `LICENSE-Apache-2.0.txt` en `fixtures/terrenos/assets/icons/`.
+- **`letter_spacing` en milésimas de em:** entero con signo para evitar decimales en JSON (-200..1000); HTML emite `em` y SVG emite px calculados por el navegador. Se hereda de estilos como los demás campos de texto.
+- **SVG nativo sin motor extra:** el SVG no se rasteriza ni se pide a una librería: se mide con Blood Browser (cajas, líneas, caracteres, clips, estilos) y `src/svg.blood` reconstruye el árbol vectorial con textos por línea, imágenes e iconos inline. PDF sí usa `blood-browser pdf`. Film es HTML estático compatible con `bloodmotion`.
+- **Export con temporales bajo `.lienzo/tmp/`:** el HTML de medición se escribe ahí con prefijo `../../assets/` y se borra al terminar; las salidas `--svg`/`--film` copian `assets/`, `--pdf` no (el PDF ya queda autocontenido).
+- **Plantillas validadas antes de escribir:** `init --template` arma el `Doc`, lo valida y recién ahí escribe, para que una plantilla rota nunca deje un `doc.json` inválido.
+
+## Pendiente / ideas (post F5)
+
+- Medir cuándo conviene reusar el proceso de Blood Browser (`serve --cdp`) en comandos encadenados.
+- Films con animación/timeline reales (hoy los clips son estáticos; `bloodmotion` avisa `sweep_static`); eventual integración directa con `bloodmotion` para renderizar video.
+- Medidas decimales, gradientes/curvas, más tipos de nodo o fuentes de iconos si el uso real lo pide.
+- Remoto en git todavía sin definir.

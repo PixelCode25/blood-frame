@@ -23,6 +23,7 @@ struct ArgBag {
     diff: str = ""
     tolerance: str = ""
     dir: str = ""
+    duration: str = ""
     a: str = ""
     b: str = ""
 }
@@ -44,6 +45,7 @@ priv fn parse_args(text: str) -> ArgBag fails { std.json.Bad, std.Malformed } {
         else if std.json.Field.key_eq(f, "diff") { bag.diff = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "tolerance") { bag.tolerance = "${f.value.as_u64()?}" }
         else if std.json.Field.key_eq(f, "dir") { bag.dir = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "duration") { bag.duration = "${f.value.as_u64()?}" }
         else if std.json.Field.key_eq(f, "a") { bag.a = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "b") { bag.b = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "node") {
@@ -219,6 +221,26 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         return run_cli(a)
     }
+    if name == "export_pdf" {
+        if bag.dir.is_empty() { return tool_err("export_pdf necesita 'dir'") }
+        let a: Vec<str> = ["export", "--pdf", bag.dir, "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        return run_cli(a)
+    }
+    if name == "export_svg" {
+        if bag.dir.is_empty() { return tool_err("export_svg necesita 'dir'") }
+        let a: Vec<str> = ["export", "--svg", bag.dir, "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        return run_cli(a)
+    }
+    if name == "export_film" {
+        if bag.dir.is_empty() { return tool_err("export_film necesita 'dir'") }
+        let a: Vec<str> = ["export", "--film", bag.dir, "--json"]
+        if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
+        if !bag.duration.is_empty() { a.push("--duration".clone()); a.push(bag.duration.clone()) }
+        return run_cli(a)
+    }
+    if name == "list_templates" { return run_cli(["template", "list", "--json"]) }
     tool_err("herramienta desconocida '$name'")
 }
 
@@ -243,7 +265,11 @@ priv fn tools_json() -> str {
   {"name":"lint","description":"Lint estático: contraste WCAG, imágenes faltantes y textos vacíos.","inputSchema":{"type":"object","properties":{}}},
   {"name":"snapshot","description":"Guarda un snapshot de referencia (doc, inspect y PNGs).","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string"},"viewport":{"type":"string"}},"required":["name"]}},
   {"name":"verify","description":"Compara el estado actual contra un snapshot.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"tolerance":{"type":"integer"}},"required":["name"]}},
-  {"name":"export_html","description":"Exporta HTML estático y assets a un directorio.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}}
+  {"name":"export_html","description":"Exporta HTML estático y assets a un directorio.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
+  {"name":"export_pdf","description":"Exporta cada página como PDF de una página.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
+  {"name":"export_svg","description":"Exporta cada página como SVG nativo con capas y texto.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
+  {"name":"export_film","description":"Exporta un film estático HyperFrames-style (index.html + assets).","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"}},"required":["dir"]}},
+  {"name":"list_templates","description":"Lista las plantillas disponibles para init.","inputSchema":{"type":"object","properties":{}}}
 ]
 """
 }

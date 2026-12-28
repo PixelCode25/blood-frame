@@ -84,12 +84,39 @@ priv fn push_padding(mut style: str, l: lienzo.model.Layout) {
     }
 }
 
-priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>) -> str {
+/// Format thousandths of an em as a CSS em value: -30 -> "-0.03", 140 -> "0.14", 1000 -> "1".
+pub fn fmt_em(v: i64) -> str {
+    let neg = v < 0
+    let a = if neg { -v } else { v }
+    let whole = a / 1000
+    let frac = a % 1000
+    let out = ""
+    if neg && a != 0 { out.push("-") }
+    out.push("${whole}")
+    if frac != 0 {
+        out.push(".")
+        let d3 = frac / 100
+        let r1 = frac % 100
+        let d2 = r1 / 10
+        let d1 = r1 % 10
+        out.push("${d3}")
+        if d1 != 0 { out.push("${d2}${d1}") }
+        else if d2 != 0 { out.push("${d2}") }
+    }
+    out
+}
+
+priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>, assets: str) -> str {
     let s = ""
     if !n.fill.is_empty() {
         s.push("background: ${resolve(n.fill, tokens)};")
     }
-    if n.radius != 0 { s.push("border-radius: ${n.radius}px;") }
+    if n.kind == "ellipse" { s.push("border-radius: 50%;") }
+    else if n.radius != 0 { s.push("border-radius: ${n.radius}px;") }
+    if n.kind == "icon" {
+        s.push("-webkit-mask: url(\"${assets}${n.src}\") center / contain no-repeat;")
+        s.push("mask: url(\"${assets}${n.src}\") center / contain no-repeat;")
+    }
     if !n.stroke.is_empty() {
         let sw = if n.stroke_w != 0 { n.stroke_w } else { 1 }
         s.push("border: ${sw}px solid ${resolve(n.stroke, tokens)};")
@@ -103,6 +130,7 @@ priv fn style_for(n: lienzo.model.Node, tokens: Vec<lienzo.model.Token>) -> str 
         if n.italic { s.push("font-style: italic;") }
         if !n.color.is_empty() { s.push("color: ${resolve(n.color, tokens)};") }
         if n.line_height != 0 { s.push("line-height: ${n.line_height}px;") }
+        if n.letter_spacing != 0 { s.push("letter-spacing: ${fmt_em(n.letter_spacing)}em;") }
         s.push("font-optical-sizing: none;")
         s.push("text-align: ${n.align};")
         s.push("white-space: pre-wrap;")
@@ -168,7 +196,7 @@ priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.T
         if !n.name.is_empty() { push_attr(mut out, "data-name", n.name) }
         push_attr(mut out, "src", "${assets}${n.src}")
         push_attr(mut out, "alt", n.name)
-        push_attr(mut out, "style", style_for(n, tokens))
+        push_attr(mut out, "style", style_for(n, tokens, assets))
         out.push(">\n")
         return
     }
@@ -176,8 +204,9 @@ priv fn emit_node(mut out: str, n: lienzo.model.Node, tokens: Vec<lienzo.model.T
     push_attr(mut out, "data-id", n.id)
     push_attr(mut out, "data-type", n.kind)
     if !n.name.is_empty() { push_attr(mut out, "data-name", n.name) }
+    if n.kind == "icon" { push_attr(mut out, "data-src", n.src) }
     out.push(" style=\"")
-    out.push(escape_attr(style_for(n, tokens)))
+    out.push(escape_attr(style_for(n, tokens, assets)))
     out.push("\">")
     if n.kind == "text" {
         out.push(escape_attr(n.text))
@@ -241,6 +270,55 @@ pub fn compile_with_prefix(d: lienzo.model.Doc, only_page: str, assets: str) -> 
         }
     }
     out.push("</body>\n</html>\n")
+    out
+}
+
+/// Compile a document as a static HyperFrames-style film: a #root composition with one
+/// .clip per page (secs seconds each) and assets resolved through the given URL prefix.
+pub fn compile_film(d: lienzo.model.Doc, only_page: str, w: u64, h: u64, secs: u64, assets: str) -> str {
+    let out = ""
+    out.push("<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n")
+    out.push("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    out.push("<title>")
+    out.push(escape_attr(d.name))
+    out.push("</title>\n<style>\n")
+    if !d.tokens.is_empty() {
+        let sorted = d.tokens.clone()
+        sorted.sort_by { a, b => a.name.cmp(b.name) }
+        out.push(":root {\n")
+        for t in sorted {
+            out.push("  ${css_var(t.name)}: ${t.value};\n")
+        }
+        out.push("}\n")
+    }
+    emit_fonts(mut out, d.fonts, assets)
+    out.push("* { box-sizing: border-box; }\n")
+    out.push("html, body { margin: 0; padding: 0; }\n")
+    out.push("body { background: #dfe1e6; font-family: system-ui, sans-serif; }\n")
+    out.push("#root { position: relative; width: ${w}px; height: ${h}px; overflow: hidden; background: #dfe1e6; }\n")
+    out.push(".clip { position: absolute; top: 0; left: 0; width: ${w}px; height: ${h}px; overflow: hidden; }\n")
+    out.push(".page { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: fit-content; }\n")
+    out.push(".n { position: relative; }\n")
+    out.push(".frame { overflow: hidden; }\n")
+    out.push(".group { overflow: visible; }\n")
+    out.push("</style>\n</head>\n<body>\n")
+    let count: u64 = 0
+    for p in d.pages {
+        if only_page.is_empty() || p.id == only_page { count += 1 }
+    }
+    let total = count * secs
+    out.push("<div id=\"root\" data-composition-id=\"main\" data-start=\"0\" data-width=\"${w}\" data-height=\"${h}\" data-duration=\"${total}\">\n")
+    let idx: u64 = 0
+    for p in d.pages {
+        if only_page.is_empty() || p.id == only_page {
+            let start = idx * secs
+            out.push("<div class=\"clip\" id=\"${p.id}\" data-start=\"${start}\" data-duration=\"${secs}\" data-track-index=\"0\">\n")
+            emit_page(mut out, p, d, assets)
+            out.push("</div>\n")
+            idx += 1
+        }
+    }
+    out.push("</div>\n</body>\n</html>\n")
     out
 }
 

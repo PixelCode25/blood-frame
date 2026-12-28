@@ -52,6 +52,7 @@ priv fn changed_fields(a: NEntry, b: NEntry, mut fields: Vec<str>) {
     if na.weight != nb.weight { fields.push("weight".clone()) }
     if na.color != nb.color { fields.push("color".clone()) }
     if na.line_height != nb.line_height { fields.push("line_height".clone()) }
+    if na.letter_spacing != nb.letter_spacing { fields.push("letter_spacing".clone()) }
     if na.align != nb.align { fields.push("align".clone()) }
     if na.src != nb.src { fields.push("src".clone()) }
     if na.fit != nb.fit { fields.push("fit".clone()) }
@@ -83,7 +84,7 @@ priv fn style_node_changed(a: lienzo.model.Node, b: lienzo.model.Node) -> bool {
         || a.stroke != b.stroke || a.stroke_w != b.stroke_w || a.shadow != b.shadow || a.italic != b.italic
         || a.min_w != b.min_w || a.max_w != b.max_w || a.min_h != b.min_h || a.max_h != b.max_h
         || a.font != b.font || a.size != b.size || a.weight != b.weight || a.color != b.color
-        || a.line_height != b.line_height || a.align != b.align || layout_changed(a.layout, b.layout)
+        || a.line_height != b.line_height || a.letter_spacing != b.letter_spacing || a.align != b.align || layout_changed(a.layout, b.layout)
 }
 
 priv fn find_style_def(d: lienzo.model.Doc, name: str) -> Option<lienzo.model.Node> {

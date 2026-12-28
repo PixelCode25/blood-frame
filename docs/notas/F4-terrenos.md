@@ -1,5 +1,15 @@
 # F4 — Fixture «terrenos» y fidelidad
 
+> **Actualización F5 (2026-12-28):** el fixture migró a **esquema v3** y ahora tiene
+> **57 nodos** (suma 3 nodos `icon`: `cta_icon`, `link_arrow`, `card_arrow`; los dos
+> últimos reemplazan las flechas de texto y bajan el lint de 26 a **24 `contrast`**).
+> Se agregaron `assets/icons/{ne,wa}.svg` (Material Icons, Apache 2.0 con
+> `NOTICE.md` y `LICENSE-Apache-2.0.txt`), se regeneró el **golden**
+> (`index.html`, `inspect.json`, `p_desktop.png`) y `doc.json` se canonicalizó con
+> `font` ordenado por `family|style|weight|src`. Los desvíos de abajo («sin ícono de
+> WhatsApp», «sin letter-spacing», «flechas como texto») quedan como contexto
+> histórico de F4; el cierre está en `docs/notas/F5-export.md`.
+
 Nota de cierre de F4 (2026-12-28). Documenta el fixture real armado con parte del
 diseño de terrenos, la comparación contra las vistas previas de Lunacy, los
 desvíos conocidos, el golden y las mediciones de peso/tiempo/RAM.

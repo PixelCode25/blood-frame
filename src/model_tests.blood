@@ -96,13 +96,13 @@ test "rejects bad token names and values" {
     assert (try { lienzo.model.remove_token(d, "nope")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
 }
 
-test "v1 documents parse and save as v2" {
+test "v1 documents parse and save as v3" {
     let text = "{ \"version\": 1, \"name\": \"Viejo\", \"pages\": [ { \"id\": \"p_1\" } ] }"
     let d = lienzo.model.parse(text)?
-    assert d.version == 2
+    assert d.version == 3
     lienzo.model.validate(d)?
     let canon = lienzo.model.to_json(d)
-    assert canon.contains("\"version\": 2")
+    assert canon.contains("\"version\": 3")
 }
 
 test "v2 styles, fonts, grid and geometry round trip and resolve" {
@@ -256,4 +256,81 @@ test "v2 validation rejects bad fonts, styles and grids" {
     let d5 = lienzo.model.parse(stray_cols)?
     let e5 = try { lienzo.model.validate(d5)?; "" } catch { lienzo.model.Invalid { message } => message }
     assert e5.contains("not grid")
+}
+
+test "v3 parses v2 and round-trips ellipse, icon and letter_spacing" {
+    let text = """
+{
+  "version": 2,
+  "name": "V3",
+  "tokens": { "color.ink": "#111111", "color.accent": "#ff0000" },
+  "styles": {
+    "kicker": { "font": "Inter", "size": 13, "weight": 600, "line_height": 18, "color": "$$color.accent", "letter_spacing": 140 }
+  },
+  "pages": [
+    {
+      "id": "p_1",
+      "children": [
+        { "id": "dot", "type": "ellipse", "w": 24, "h": 24, "fill": "$$color.accent" },
+        { "id": "wa", "type": "icon", "w": 24, "h": 24, "src": "icons/wa.svg", "fill": "$$color.ink" },
+        { "id": "k", "type": "text", "text": "Kicker", "style": "kicker" },
+        { "id": "t", "type": "text", "text": "Hola", "font": "Inter", "size": 16, "color": "#111111", "letter_spacing": -30 }
+      ]
+    }
+  ]
+}
+"""
+    let d = lienzo.model.parse(text)?
+    assert d.version == 3
+    lienzo.model.validate(d)?
+    let canon = lienzo.model.to_json(d)
+    assert canon.contains("\"version\": 3")
+    assert canon.contains("\"type\": \"ellipse\"")
+    assert canon.contains("\"type\": \"icon\"")
+    assert canon.contains("\"src\": \"icons/wa.svg\"")
+    assert canon.contains("\"letter_spacing\": -30")
+    let d2 = lienzo.model.parse(canon)?
+    assert lienzo.model.to_json(d2) == canon
+    let el = lienzo.model.find_node(d, "dot")?
+    assert el.kind == "ellipse"
+    let ic = lienzo.model.find_node(d, "wa")?
+    assert ic.kind == "icon" && ic.src == "icons/wa.svg" && ic.fill == "$$color.ink"
+    let t = lienzo.model.find_node(d, "t")?
+    assert t.letter_spacing == -30
+    let k = lienzo.model.find_node(d, "k")?
+    let rk = lienzo.model.apply_style(d, k)
+    assert rk.letter_spacing == 140
+    let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
+    assert html.contains("border-radius: 50%")
+    assert html.contains("mask: url(&quot;../../assets/icons/wa.svg&quot;) center / contain no-repeat")
+    assert html.contains("-webkit-mask: url(&quot;../../assets/icons/wa.svg&quot;) center / contain no-repeat")
+    assert html.contains("data-src=\"icons/wa.svg\"")
+    assert html.contains("letter-spacing: -0.03em")
+    assert html.contains("letter-spacing: 0.14em")
+    assert lienzo.html.fmt_em(-30) == "-0.03"
+    assert lienzo.html.fmt_em(140) == "0.14"
+    assert lienzo.html.fmt_em(1000) == "1"
+}
+
+test "v3 validation rejects bad icons and letter_spacing ranges" {
+    let bad_icon = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"i\", \"type\": \"icon\", \"src\": \"../a.svg\" } ] } ] }"
+    let d1 = lienzo.model.parse(bad_icon)?
+    let e1 = try { lienzo.model.validate(d1)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e1.contains("relative to assets")
+    let non_svg = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"i\", \"type\": \"icon\", \"src\": \"icons/a.png\" } ] } ] }"
+    let d2 = lienzo.model.parse(non_svg)?
+    let e2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e2.contains(".svg")
+    let empty_src = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"i\", \"type\": \"icon\" } ] } ] }"
+    let d3 = lienzo.model.parse(empty_src)?
+    let e3 = try { lienzo.model.validate(d3)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e3.contains("needs src")
+    let bad_ls = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"text\", \"text\": \"A\", \"font\": \"Inter\", \"size\": 16, \"letter_spacing\": 1001, \"color\": \"#111111\" } ] } ] }"
+    let d4 = lienzo.model.parse(bad_ls)?
+    let e4 = try { lienzo.model.validate(d4)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e4.contains("letter_spacing")
+    let bad_style_ls = "{ \"version\": 3, \"name\": \"X\", \"styles\": { \"s\": { \"letter_spacing\": -201 } }, \"pages\": [ { \"id\": \"p_1\" } ] }"
+    let d5 = lienzo.model.parse(bad_style_ls)?
+    let e5 = try { lienzo.model.validate(d5)?; "" } catch { lienzo.model.Invalid { message } => message }
+    assert e5.contains("letter_spacing")
 }

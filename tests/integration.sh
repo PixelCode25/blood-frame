@@ -203,7 +203,7 @@ for l in lines:
         out[m["id"]] = m
 assert out[1]["result"]["serverInfo"]["name"] == "lienzo", out[1]
 tools = [t["name"] for t in out[2]["result"]["tools"]]
-assert len(tools) == 19 and "get_document" in tools and "verify" in tools and "observe" in tools, tools
+assert len(tools) == 23 and "get_document" in tools and "verify" in tools and "observe" in tools and "export_svg" in tools, tools
 v = out[3]["result"]
 assert v["isError"] is False and '"valid":true' in v["content"][0]["text"], v
 doc = json.loads(out[4]["result"]["content"][0]["text"])
@@ -269,7 +269,7 @@ assert rp['mode'] == 'region' and rp['screenshots'] == ['out/render/region.png']
 assert dims('regp.png') == (40, 30)
 lines = [json.loads(l) for l in open('mcp_extras.jsonl')]
 tools = [t['name'] for t in lines[0]['result']['tools']]
-assert len(tools) == 19 and 'observe' in tools, tools
+assert len(tools) == 23 and 'observe' in tools and 'list_templates' in tools, tools
 for ln in lines[1:]:
     assert ln['result']['isError'] is False, ln
     assert '"ok":true' in ln['result']['content'][0]['text'], ln
@@ -351,17 +351,17 @@ kill "$SERVER_PID" 2>/dev/null || true
 wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
 
-echo "== F4: fixture terrenos (v2, fuentes, estilos y golden)"
+echo "== F4: fixture terrenos (v3, fuentes, estilos, iconos y golden)"
 cp -r "$ROOT/fixtures/terrenos" "$WORK/terrenos"
 cd "$WORK/terrenos"
-"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":56'
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":57'
 "$BIN" lint --json > lint.json
 python3 - <<'PY'
 import json
 d = json.load(open('lint.json'))
-assert d['ok'] and d['clean'] is False and d['count'] == 26, d
+assert d['ok'] and d['clean'] is False and d['count'] == 24, d
 assert {i['kind'] for i in d['issues']} == {'contrast'}, d
-print('ok: lint terrenos = 26 contrast (paleta real, esperado)')
+print('ok: lint terrenos = 24 contrast (paleta real, esperado)')
 PY
 "$BIN" render --json | grep -q '"ok":true'
 "$BIN" inspect --json >/dev/null
@@ -379,8 +379,8 @@ import json
 a = json.load(open('out/inspect.json'))
 g = json.load(open('golden/inspect.json'))
 assert a == g, 'inspect no coincide con el golden'
-assert len(a['pages'][0]['nodes']) == 56, len(a['pages'][0]['nodes'])
-print('ok: HTML e inspect coinciden con el golden (56 nodos)')
+assert len(a['pages'][0]['nodes']) == 57, len(a['pages'][0]['nodes'])
+print('ok: HTML e inspect coinciden con el golden (57 nodos)')
 PY
 if cmp -s out/render/p_desktop.png golden/p_desktop.png; then
     echo "ok: PNG idéntico al golden"
@@ -391,12 +391,104 @@ else
 fi
 "$BIN" snapshot base --json | grep -q '"ok":true.*"name":"base"'
 "$BIN" verify base --json | grep -q '"match":true.*"doc_changes":0.*"inspect_match":true'
-# El guardado canónico conserva la versión 2 sin cambios.
+# El guardado canónico conserva la versión 3 sin cambios.
 H1="$(sha256sum doc.json | cut -d' ' -f1)"
 "$BIN" node update brand_dot '{}' --json >/dev/null
 H2="$(sha256sum doc.json | cut -d' ' -f1)"
 [ "$H1" = "$H2" ] || { echo "doc.json terrenos no es determinista"; exit 1; }
-grep -q '"version": 2' doc.json
-echo "ok: snapshot/verify y v2 determinista en terrenos"
+grep -q '"version": 3' doc.json
+echo "ok: snapshot/verify y v3 determinista en terrenos"
 
+echo "== F5: export PDF/SVG/film, plantillas, iconos y MCP"
+"$BIN" template list --json > tpl.json
+python3 - <<'PY'
+import json
+d = json.load(open('tpl.json'))
+names = [t['name'] for t in d['templates']]
+assert d['ok'] and names == ['blank', 'landing', 'slide'], d
+assert d['templates'][1]['width'] == 1440 and d['templates'][2]['height'] == 1080, d
+print('ok: template list devuelve blank, landing y slide')
+PY
+# Export SVG del fixture terrenos: textos, imagen, iconos inline y clip de cinta.
+"$BIN" export --svg svg-out --json > svg.json
+python3 - <<'PY'
+import json, os
+j = json.load(open('svg.json'))
+assert j['ok'] and j['target'] == 'svg' and j['files'] == ['svg-out/p_desktop.svg'], j
+assert os.path.exists('svg-out/p_desktop.svg') and os.path.exists('svg-out/assets/icons/wa.svg')
+s = open('svg-out/p_desktop.svg').read()
+assert '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="950"' in s, s[:160]
+assert s.count('<text') == 43 and s.count('<tspan') == 46, (s.count('<text'), s.count('<tspan'))
+assert s.count('<image') == 1 and s.count('<svg x=') == 3, (s.count('<image'), s.count('<svg x='))
+assert 'data-id="cta_icon"' in s and 'fill="rgb(244, 239, 227)"' in s
+assert 'clip-path="url(#c_' in s and '<filter id="fs_card_bg"' in s
+assert 'Uno en San José de los Arroyos' in s and 'TODO AMURALLADO' in s
+print('ok: SVG nativo con texto por línea, imagen, iconos inline, clips y sombra')
+PY
+# Export PDF del fixture: una página y cabecera %PDF.
+"$BIN" export --pdf pdf-out --json > pdf.json
+python3 - <<'PY'
+import json
+j = json.load(open('pdf.json'))
+assert j['ok'] and j['target'] == 'pdf' and j['files'] == ['pdf-out/p_desktop.pdf'], j
+b = open('pdf-out/p_desktop.pdf', 'rb').read()
+assert b[:5] == b'%PDF-' and len(b) > 10000, (b[:8], len(b))
+print('ok: PDF de una página generado con Blood Browser')
+PY
+# Film del fixture: composición estática HyperFrames-style.
+"$BIN" export --film film-out --page p_desktop --duration 3 --json > film.json
+python3 - <<'PY'
+import json
+j = json.load(open('film.json'))
+assert j['ok'] and j['target'] == 'film' and j['duration'] == 3 and j['files'] == ['film-out/index.html'], j
+h = open('film-out/index.html').read()
+assert 'data-composition-id="main"' in h and 'data-width="1440" data-height="950" data-duration="3"' in h, h[:500]
+assert h.count('class="clip"') == 1 and 'data-start="0" data-duration="3"' in h
+print('ok: film exportado con clip por página y duración')
+PY
+# Plantillas: init --template slide usa ellipse y letter_spacing; lint limpio.
+"$BIN" init "$WORK/tpl-slide" --template slide --json | grep -q '"ok":true.*"template":"slide"'
+"$BIN" init "$WORK/tpl-landing" --template landing --json | grep -q '"ok":true.*"template":"landing"'
+cd "$WORK/tpl-slide"
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":6'
+"$BIN" lint --json | grep -q '"clean":true'
+"$BIN" export --svg s --json >/dev/null
+python3 - <<'PY'
+s = open('s/p_1.svg').read()
+assert 'width="1920" height="1080"' in s and '<ellipse' in s
+assert 'letter-spacing="4.84"' in s and 'letter-spacing="-2.52"' in s
+print('ok: plantilla slide valida y exporta ellipse/letter_spacing')
+PY
+"$BIN" export --film film-slide --duration 2 --json >/dev/null
+if command -v bloodmotion >/dev/null 2>&1; then
+    out="$(bloodmotion check film-slide 2>&1 || true)"
+    echo "$out" | grep -qx ok || { echo "$out" | tail -5; echo "bloodmotion check falló en slide"; exit 1; }
+    echo "ok: bloodmotion check acepta el film de la plantilla (estático)"
+fi
+cd "$WORK/tpl-landing"
+"$BIN" lint --json | grep -q '"clean":true'
+"$BIN" export --pdf p --json >/dev/null
+[ -s p/p_1.pdf ] || { echo "falta PDF de landing"; exit 1; }
+# MCP: las 4 herramientas nuevas.
+printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_templates","arguments":{}}}' \
+  '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"export_svg","arguments":{"dir":"mcp-svg"}}}' \
+  '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"export_pdf","arguments":{"dir":"mcp-pdf","page":"p_1"}}}' \
+  '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"export_film","arguments":{"dir":"mcp-film","duration":4}}}' \
+  | "$BIN" mcp > mcp_f5.jsonl
+python3 - <<'PY'
+import json, os
+lines = [json.loads(l) for l in open('mcp_f5.jsonl')]
+tools = [t['name'] for t in lines[0]['result']['tools']]
+assert len(tools) == 23, tools
+for name in ('export_pdf', 'export_svg', 'export_film', 'list_templates'):
+    assert name in tools, name
+for ln in lines[1:]:
+    assert ln['result']['isError'] is False, ln
+tpl = json.loads(lines[1]['result']['content'][0]['text'])
+assert [t['name'] for t in tpl['templates']] == ['blank', 'landing', 'slide'], tpl
+assert os.path.exists('mcp-svg/p_1.svg') and os.path.exists('mcp-pdf/p_1.pdf') and os.path.exists('mcp-film/index.html')
+print('ok: MCP con export_pdf, export_svg, export_film y list_templates')
+PY
 echo "ok: integración completa"

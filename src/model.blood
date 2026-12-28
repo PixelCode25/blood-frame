@@ -1,7 +1,7 @@
 namespace lienzo.model
 
 /// Document format version understood by this build.
-pub const VERSION: u64 = 2
+pub const VERSION: u64 = 3
 
 /// A design token: CSS-ready value referenced from nodes as $name.
 pub struct Token {
@@ -33,8 +33,9 @@ pub struct Layout {
     pub wrap: bool = false
 }
 
-/// One design node. kind is frame, rect, text, image or group.
+/// One design node. kind is frame, rect, ellipse, text, image, icon or group.
 /// w/h = 0 means automatic (hug content or natural size).
+/// letter_spacing (text only) is in thousandths of an em: -30 = -0.03em.
 pub struct Node {
     pub id: str
     pub kind: str
@@ -51,6 +52,7 @@ pub struct Node {
     pub weight: u64 = 0
     pub color: str = ""
     pub line_height: u64 = 0
+    pub letter_spacing: i64 = 0
     pub align: str = "left"
     pub src: str = ""
     pub fit: str = "cover"
@@ -126,7 +128,7 @@ priv fn valid_token_name(s: str) -> bool {
 }
 
 priv fn is_kind(k: str) -> bool {
-    k == "frame" || k == "rect" || k == "text" || k == "image" || k == "group"
+    k == "frame" || k == "rect" || k == "ellipse" || k == "text" || k == "image" || k == "icon" || k == "group"
 }
 
 priv fn is_align(a: str) -> bool {
@@ -210,6 +212,7 @@ priv fn parse_node(c: std.json.Cursor) -> Node fails { std.json.Bad, Invalid } {
         else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "letter_spacing") { n.letter_spacing = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
@@ -304,7 +307,7 @@ pub fn parse(text: str) -> Doc fails { std.json.Bad, Invalid, std.Malformed } {
     while fc.next_field()? is .Some(f) {
         if std.json.Field.key_eq(f, "version") {
             let v = f.value.as_u64()?
-            if v == 1 || v == VERSION { d.version = VERSION } else { d.version = v }
+            if v >= 1 && v <= VERSION { d.version = VERSION } else { d.version = v }
         }
         else if std.json.Field.key_eq(f, "name") { d.name = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "tokens") { d.tokens = parse_tokens(f.value)? }
@@ -410,6 +413,9 @@ priv fn check_style(st: StyleDef, tokens: Vec<Token>) fails { Invalid } {
     check_ref(n.stroke, tokens, "style '${st.name}' stroke")?
     check_ref(n.font, tokens, "style '${st.name}' font")?
     check_ref(n.color, tokens, "style '${st.name}' color")?
+    if n.letter_spacing < -200 || n.letter_spacing > 1000 {
+        invalid("style '${st.name}' letter_spacing is out of range (-200..1000)")?
+    }
     check_layout(n.layout, "style '${st.name}' layout")?
 }
 
@@ -432,6 +438,11 @@ priv fn check_node(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>) fails { I
         if n.src.starts_with("/") || n.src.contains("..") { invalid("image '${n.id}' src must be relative to assets/ and stay inside it")? }
         if !(n.fit == "cover" || n.fit == "contain" || n.fit == "fill") { invalid("image '${n.id}' has unknown fit '${n.fit}'")? }
     }
+    if n.kind == "icon" {
+        if n.src.is_empty() { invalid("icon '${n.id}' needs src")? }
+        if n.src.starts_with("/") || n.src.contains("..") { invalid("icon '${n.id}' src must be relative to assets/ and stay inside it")? }
+        if !n.src.ends_with(".svg") { invalid("icon '${n.id}' src must be an .svg file")? }
+    }
     let eff = if n.style.is_empty() { n.clone() } else { merge_style(style_fields(styles.clone(), n.style.clone()), n) }
     if eff.kind == "text" {
         if !(eff.align == "left" || eff.align == "center" || eff.align == "right") { invalid("text '${n.id}' has unknown align '${eff.align}'")? }
@@ -439,8 +450,11 @@ priv fn check_node(n: Node, tokens: Vec<Token>, styles: Vec<StyleDef>) fails { I
         if eff.color.is_empty() { invalid("text '${n.id}' needs color")? }
         if eff.font.starts_with("$") { check_ref(eff.font, tokens, "text '${n.id}' font")? }
         check_ref(eff.color, tokens, "text '${n.id}' color")?
+        if eff.letter_spacing < -200 || eff.letter_spacing > 1000 {
+            invalid("text '${n.id}' letter_spacing is out of range (-200..1000)")?
+        }
     }
-    if n.kind == "frame" || n.kind == "group" || n.kind == "rect" {
+    if n.kind == "frame" || n.kind == "group" || n.kind == "rect" || n.kind == "ellipse" || n.kind == "icon" {
         check_ref(n.fill, tokens, "node '${n.id}' fill")?
     }
     check_layout(eff.layout, "node '${n.id}' layout")?
@@ -629,11 +643,12 @@ priv fn emit_node(mut out: str, n: Node, ind: str) {
         if n.weight != 0 { out.push(",\n"); push_key(mut out, "weight", inner); out.push("${n.weight}") }
         if !n.color.is_empty() { out.push(",\n"); push_key(mut out, "color", inner); out.push("\"${n.color}\"") }
         if n.line_height != 0 { out.push(",\n"); push_key(mut out, "line_height", inner); out.push("${n.line_height}") }
+        if n.letter_spacing != 0 { out.push(",\n"); push_key(mut out, "letter_spacing", inner); out.push("${n.letter_spacing}") }
         if n.align != "left" { out.push(",\n"); push_key(mut out, "align", inner); out.push("\"${n.align}\"") }
     }
-    if n.kind == "image" {
+    if n.kind == "image" || n.kind == "icon" {
         if !n.src.is_empty() { out.push(",\n"); push_key(mut out, "src", inner); out.push("\"${n.src}\"") }
-        if n.fit != "cover" { out.push(",\n"); push_key(mut out, "fit", inner); out.push("\"${n.fit}\"") }
+        if n.kind == "image" && n.fit != "cover" { out.push(",\n"); push_key(mut out, "fit", inner); out.push("\"${n.fit}\"") }
     }
     if n.layout.mode == "stack" || n.layout.mode == "grid" {
         out.push(",\n")
@@ -782,6 +797,10 @@ priv fn emit_style_obj(mut out: str, n: Node, ind: str) {
     if n.line_height != 0 {
         if !first { out.push(",\n") }
         push_key(mut out, "line_height", inner); out.push("${n.line_height}"); first = false
+    }
+    if n.letter_spacing != 0 {
+        if !first { out.push(",\n") }
+        push_key(mut out, "letter_spacing", inner); out.push("${n.letter_spacing}"); first = false
     }
     if n.align != "left" {
         if !first { out.push(",\n") }
@@ -971,6 +990,7 @@ priv fn fill_node_fields(move n: Node, c: std.json.Cursor) -> Node fails { std.j
         else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
         else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "line_height") { n.line_height = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "letter_spacing") { n.letter_spacing = f.value.as_i64()? }
         else if std.json.Field.key_eq(f, "align") { n.align = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
         else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
@@ -1150,6 +1170,7 @@ pub fn merge_style(st: Node, n: Node) -> Node {
         if out.weight == 0 { out.weight = st.weight }
         if out.color.is_empty() { out.color = st.color.clone() }
         if out.line_height == 0 { out.line_height = st.line_height }
+        if out.letter_spacing == 0 { out.letter_spacing = st.letter_spacing }
         if !out.italic { out.italic = st.italic }
         if out.align == "left" { out.align = st.align.clone() }
     }

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "name": "Terrenos · Header + Hero + Cinta",
   "tokens": {
     "color.bone": "#F4EFE3",
@@ -179,6 +179,19 @@
               },
               "children": [
                 {
+                  "id": "cta_icon",
+                  "type": "icon",
+                  "name": "CTA · icono WhatsApp",
+                  "w": 24,
+                  "h": 24,
+                  "fill": "$color.bone",
+                  "pos": {
+                    "x": 22,
+                    "y": 12
+                  },
+                  "src": "icons/wa.svg"
+                },
+                {
                   "id": "cta_text",
                   "type": "text",
                   "name": "CTA · texto",
@@ -347,19 +360,16 @@
             },
             {
               "id": "link_arrow",
-              "type": "text",
+              "type": "icon",
               "name": "Hero · flecha NE",
-              "w": 24,
-              "text": "↗",
-              "font": "Inter",
+              "w": 20,
+              "h": 20,
+              "fill": "$color.terra",
               "pos": {
                 "x": 501,
-                "y": 572
+                "y": 571
               },
-              "size": 18,
-              "weight": 400,
-              "color": "$color.terra",
-              "line_height": 22
+              "src": "icons/ne.svg"
             },
             {
               "id": "hero_line",
@@ -518,19 +528,16 @@
                 },
                 {
                   "id": "card_arrow",
-                  "type": "text",
+                  "type": "icon",
                   "name": "Tarjeta · flecha NE",
                   "w": 24,
-                  "text": "↗",
-                  "font": "Inter",
+                  "h": 24,
+                  "fill": "$color.terra",
                   "pos": {
                     "x": 302,
                     "y": 20
                   },
-                  "size": 20,
-                  "weight": 400,
-                  "color": "$color.terra",
-                  "line_height": 24
+                  "src": "icons/ne.svg"
                 }
               ]
             }

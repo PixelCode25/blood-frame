@@ -52,6 +52,38 @@ pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool,
     ShotResult { ok: ok, code: exit_code(out.status), message: msg }
 }
 
+/// Print html_url (file://...) to a one-page PDF sized w x h px with blood-browser.
+pub fn pdf(html_url: str, pdf_path: str, w: u64, h: u64) -> ShotResult needs { std.sys.Process } {
+    let cmd = std.sys.command("blood-browser")
+    std.sys.arg(mut cmd, "pdf")
+    std.sys.arg(mut cmd, "--viewport")
+    std.sys.arg(mut cmd, "${w}x${h}")
+    std.sys.arg(mut cmd, "--paper")
+    std.sys.arg(mut cmd, "${w}px ${h}px")
+    std.sys.arg(mut cmd, "--margin")
+    std.sys.arg(mut cmd, "0")
+    std.sys.arg(mut cmd, "--print-background")
+    std.sys.arg(mut cmd, "-o")
+    std.sys.arg(mut cmd, pdf_path)
+    std.sys.arg(mut cmd, html_url)
+    std.sys.timeout(mut cmd, 120_000_000_000)
+    let out = try {
+        std.sys.Process.run_status(cmd)?
+    } catch {
+        std.sys.IoError { .. } => return ShotResult { ok: false, code: 127, message: "cannot start blood-browser (is it on PATH?)" },
+    }
+    let ok = exit_ok(out.status) && !out.timed_out
+    let msg = if ok {
+        ""
+    } else if out.timed_out {
+        "blood-browser timed out"
+    } else {
+        let e = out.stderr.trim()
+        if e.is_empty() { "blood-browser pdf failed" } else { e }
+    }
+    ShotResult { ok: ok, code: exit_code(out.status), message: msg }
+}
+
 /// Evaluate a JavaScript snippet on html_url and return its JSON stdout.
 pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs { std.sys.Process } {
     let cmd = std.sys.command("blood-browser")
@@ -78,6 +110,148 @@ pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs
     }
     let json_out = if ok { out.stdout.trim() } else { "" }
     EvalResult { ok: ok, code: exit_code(out.status), json: json_out, message: msg }
+}
+
+/// Script run by `lienzo export --svg`: walks the rendered DOM and returns
+/// geometry, computed paint values and text line boxes (hundredths of px) as JSON.
+pub fn svg_script() -> str {
+    """
+(() => {
+  const h = (v) => Math.round(v * 100);
+  const pages = [];
+  document.querySelectorAll('section.page').forEach(function(p) {
+    const pr = p.getBoundingClientRect();
+    const nodes = [];
+    p.querySelectorAll('.n').forEach(function(el) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const type = el.getAttribute('data-type');
+      const o = {
+        id: el.getAttribute('data-id'), type: type,
+        x: h(r.left - pr.left), y: h(r.top - pr.top), w: h(r.width), h: h(r.height),
+        bg: cs.backgroundColor,
+        radius: type === 'ellipse' ? 0 : h(parseFloat(cs.borderTopLeftRadius) || 0),
+        has_bw: false, bw: 0, bcolor: '',
+        has_sh: false, sdx: 0, sdy: 0, sblur: 0, scolor: '', salpha: 100,
+        text: '', font: '', size: 0, weight: 0, italic: false, color: '', tracking: 0, base: 0,
+        src: '', fit: '', lines: [], ltexts: [], clips: []
+      };
+      if (o.bg === 'rgba(0, 0, 0, 0)' || o.bg === 'transparent') { o.bg = ''; }
+      const bstyle = cs.borderTopStyle;
+      const bwp = parseFloat(cs.borderTopWidth) || 0;
+      if (bwp > 0 && bstyle !== 'none' && bstyle !== '') {
+        o.has_bw = true; o.bw = h(bwp); o.bcolor = cs.borderTopColor;
+      }
+      const sh = cs.boxShadow;
+      if (sh && sh !== 'none') {
+        const close = sh.indexOf(')');
+        if (close > 0) {
+          const scol = sh.slice(0, close + 1);
+          let rest = sh.slice(close + 1).trim();
+          const comma = rest.indexOf(',');
+          if (comma >= 0) { rest = rest.slice(0, comma); }
+          const toks = rest.split(' ');
+          const nums = [];
+          for (let i = 0; i < toks.length; i++) {
+            const v = parseFloat(toks[i]);
+            if (!isNaN(v)) { nums.push(v); }
+          }
+          if (nums.length >= 2) {
+            o.has_sh = true;
+            o.sdx = h(nums[0]); o.sdy = h(nums[1]);
+            o.sblur = h(nums.length > 2 ? nums[2] : 0);
+            const op = scol.indexOf('(');
+            const inner = scol.slice(op + 1, scol.length - 1);
+            const parts = inner.split(',');
+            o.scolor = 'rgb(' + parts[0].trim() + ', ' + parts[1].trim() + ', ' + parts[2].trim() + ')';
+            if (parts.length === 4) { o.salpha = h(parseFloat(parts[3])); }
+            else { o.salpha = 100; }
+          }
+        }
+      }
+      let anc = el.parentElement;
+      while (anc && anc !== p) {
+        if (anc.getAttribute('data-type') === 'frame') {
+          const ar = anc.getBoundingClientRect();
+          const acs = getComputedStyle(anc);
+          o.clips.push({
+            x: h(ar.left - pr.left), y: h(ar.top - pr.top),
+            w: h(ar.width), h: h(ar.height),
+            r: h(parseFloat(acs.borderTopLeftRadius) || 0)
+          });
+        }
+        anc = anc.parentElement;
+      }
+      if (type === 'text') {
+        o.text = el.textContent;
+        o.font = cs.fontFamily;
+        o.size = h(parseFloat(cs.fontSize) || 0);
+        o.weight = parseInt(cs.fontWeight, 10) || 400;
+        o.italic = cs.fontStyle === 'italic';
+        o.color = cs.color;
+        if (cs.letterSpacing && cs.letterSpacing !== 'normal') {
+          o.tracking = h(parseFloat(cs.letterSpacing) || 0);
+        }
+        const tn = el.firstChild;
+        if (tn && tn.nodeType === 3) {
+          const range = document.createRange();
+          range.selectNodeContents(tn);
+          const rects = range.getClientRects();
+          for (let i = 0; i < rects.length; i++) {
+            const q = rects[i];
+            if (q.width <= 0 && q.height <= 0) { continue; }
+            o.lines.push({
+              x: h(q.left - pr.left), y: h(q.top - pr.top),
+              w: h(q.width), h: h(q.height)
+            });
+          }
+          const span = document.createElement('span');
+          span.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline;';
+          el.appendChild(span);
+          const sr = span.getBoundingClientRect();
+          el.removeChild(span);
+          if (o.lines.length > 0) {
+            const last = o.lines[o.lines.length - 1];
+            o.base = h(sr.bottom - pr.top) - last.y;
+            for (let li = 0; li < o.lines.length; li++) { o.ltexts.push(''); }
+            const chars = Array.from(tn.textContent || '');
+            let ci = 0;
+            for (let k = 0; k < chars.length; k++) {
+              const ch = chars[k];
+              const cw = ch.length;
+              if (ch !== '\\n' && ch !== '\\r') {
+                const cr2 = document.createRange();
+                cr2.setStart(tn, ci); cr2.setEnd(tn, ci + cw);
+                const cr = cr2.getBoundingClientRect();
+                if (cr.height > 0 || cr.width > 0) {
+                  let best = 0;
+                  let bestd = 1e9;
+                  for (let li = 0; li < o.lines.length; li++) {
+                    const d2 = Math.abs(h(cr.top - pr.top) - o.lines[li].y);
+                    if (d2 < bestd) { bestd = d2; best = li; }
+                  }
+                  o.ltexts[best] += ch;
+                }
+              }
+              ci += cw;
+            }
+          }
+        }
+      } else if (type === 'image') {
+        const src = el.getAttribute('src') || '';
+        const idx = src.indexOf('assets/');
+        o.src = idx >= 0 ? src.slice(idx) : src;
+        o.fit = cs.objectFit || 'fill';
+      } else if (type === 'icon') {
+        o.src = el.getAttribute('data-src') || '';
+      }
+      nodes.push(o);
+    });
+    pages.push({ id: p.getAttribute('data-id'), pw: Math.round(pr.width), ph: Math.round(pr.height), nodes: nodes });
+  });
+  return { pages: pages };
+})()
+"""
 }
 
 /// Script run by `lienzo inspect`: walks the rendered DOM and returns boxes,

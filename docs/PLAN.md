@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)** y **F4 (esquema v2 + fixture terrenos + fidelidad)** implementados. Próximo: F5.
+> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)**, **F4 (esquema v2 + fixture terrenos + fidelidad)** y **F5 (esquema v3 + export SVG/PDF/film + plantillas + iconos)** implementados.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -57,6 +57,8 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 
 - Export SVG y PDF; iconos/SVG; más tipos de nodo; plantillas; integración con el flujo de trabajo del usuario (por ejemplo, alimentar `bloodmotion` con el HTML generado).
 
+**Estado: HECHO (2026-12-28).** Esquema **v3** (parse lee v1/v2/v3 y normaliza a 3, validate exige 3): nodos `icon` (SVG en `assets/`, tintado con `fill` vía máscara CSS) y `ellipse`, `letter_spacing` (texto/estilos, milésimas de em, -200..1000), lint `icon_missing`, diff de `letter_spacing`. `export` suma `--svg` (SVG nativo por página, iconos inline, clips y sombras), `--pdf` (Blood Browser PDF) y `--film` (composición HyperFrames-style con un clip por página y `--duration`); mantiene `--html`. Plantillas `blank`/`landing`/`slide` con `template list` e `init --template`. MCP con 23 herramientas (suma `export_pdf`, `export_svg`, `export_film`, `list_templates`). Fixture terrenos migrado a v3 con iconos Material Icons (Apache 2.0, `NOTICE.md` + licencia): 57 nodos, 24 `contrast`, golden regenerado. Tests: 23 unitarios; `tests/integration.sh` verde completo (F1–F5). Medido: binario 1.678.568 B (≈ 1,68 MB), `validate`/`lint`/`template list` ≈ 1 ms, `init --template` ≈ 4 ms, `export --svg/--pdf/--film` del fixture ≈ 34/68/40 ms con pico ≈ 31–33 MB; SVG 22 KB, PDF 218 KB, film HTML 24 KB. Detalle en `docs/notas/F5-export.md`.
+
 ## Riesgos y mitigaciones
 
 | Riesgo | Impacto | Mitigación |
@@ -66,5 +68,5 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 | Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
 | Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
 | Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
-| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F4: binario ≈ 1,45 MiB (1.521.896 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint` ≈ 1,3–1,4 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB. |
+| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F5: binario ≈ 1,68 MB (1.678.568 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint`/`template list` ≈ 1 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB, `export --svg/--pdf/--film` ≈ 34/68/40 ms con pico ≈ 31–33 MB, `init --template` ≈ 4 ms. |
 | Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |

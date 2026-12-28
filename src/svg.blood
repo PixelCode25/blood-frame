@@ -1,0 +1,467 @@
+namespace lienzo.svg
+
+/// Native SVG export: turns measured layout from Blood Browser into one SVG per page.
+/// All measured lengths arrive in hundredths of a pixel as integers.
+struct MLine { pub x: i64, pub y: i64, pub w: i64, pub h: i64 }
+
+struct MClip { pub x: i64, pub y: i64, pub w: i64, pub h: i64, pub r: i64 }
+
+struct MNode {
+    pub id: str
+    pub kind: str
+    pub x: i64
+    pub y: i64
+    pub w: i64
+    pub h: i64
+    pub bg: str
+    pub radius: i64
+    pub has_bw: bool
+    pub bw: i64
+    pub bcolor: str
+    pub has_sh: bool
+    pub sdx: i64
+    pub sdy: i64
+    pub sblur: i64
+    pub scolor: str
+    pub salpha: i64
+    pub font: str
+    pub size: i64
+    pub weight: u64
+    pub italic: bool
+    pub color: str
+    pub tracking: i64
+    pub base: i64
+    pub src: str
+    pub fit: str
+    pub ltexts: Vec<str>
+    pub lines: Vec<MLine>
+    pub clips: Vec<MClip>
+}
+
+struct MPage { pub id: str, pub pw: u64, pub ph: u64, pub nodes: Vec<MNode> }
+
+/// Format an integer in hundredths as a compact decimal: 13719 -> "137.19", 500 -> "5", -5 -> "-0.05".
+pub fn fmt_px2(v: i64) -> str {
+    let neg = v < 0
+    let a = if neg { -v } else { v }
+    let w = a / 100
+    let f = a % 100
+    let out = ""
+    if neg && a != 0 { out.push("-") }
+    out.push("${w}")
+    if f != 0 {
+        out.push(".")
+        let d2 = f / 10
+        let d1 = f % 10
+        out.push("${d2}")
+        if d1 != 0 { out.push("${d1}") }
+    }
+    out
+}
+
+priv fn push_num_attr(mut out: str, name: str, v: i64) {
+    out.push(" ${name}=\"${fmt_px2(v)}\"")
+}
+
+priv fn push_str_attr(mut out: str, name: str, v: str) {
+    out.push(" ${name}=\"")
+    out.push(lienzo.html.escape_attr(v))
+    out.push("\"")
+}
+
+priv fn find_idx(s: str, needle: str, from: u64) -> Option<u64> {
+    let r: Option<u64> = try { .Some(std.text.find_from(s, needle, from)?) } catch { std.NotFound { .. } => .None }
+    r
+}
+
+priv fn last_idx(s: str, needle: str) -> Option<u64> {
+    let last: Option<u64> = .None
+    let at: u64 = 0
+    while at < s.len() {
+        match find_idx(s, needle, at) {
+            .Some(i) => { last = .Some(i); at = i + 1 },
+            .None => { at = s.len() },
+        }
+    }
+    last
+}
+
+priv fn parse_line(c: std.json.Cursor) -> MLine fails { std.json.Bad } {
+    let l = MLine { x: 0, y: 0, w: 0, h: 0 }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "x") { l.x = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "y") { l.y = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "w") { l.w = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "h") { l.h = f.value.as_i64()? }
+        else { let v = f.value; v.skip_value()? }
+    }
+    l
+}
+
+priv fn parse_clip(c: std.json.Cursor) -> MClip fails { std.json.Bad } {
+    let m = MClip { x: 0, y: 0, w: 0, h: 0, r: 0 }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "x") { m.x = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "y") { m.y = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "w") { m.w = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "h") { m.h = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "r") { m.r = f.value.as_i64()? }
+        else { let v = f.value; v.skip_value()? }
+    }
+    m
+}
+
+priv fn parse_mnode(c: std.json.Cursor) -> MNode fails { std.json.Bad } {
+    let n = MNode {
+        id: "", kind: "", x: 0, y: 0, w: 0, h: 0, bg: "", radius: 0,
+        has_bw: false, bw: 0, bcolor: "", has_sh: false, sdx: 0, sdy: 0, sblur: 0, scolor: "", salpha: 100,
+        font: "", size: 0, weight: 0, italic: false, color: "", tracking: 0, base: 0,
+        src: "", fit: "", ltexts: [], lines: [], clips: [],
+    }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "id") { n.id = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "type") { n.kind = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "x") { n.x = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "y") { n.y = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "w") { n.w = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "h") { n.h = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "bg") { n.bg = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "radius") { n.radius = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "has_bw") { n.has_bw = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "bw") { n.bw = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "bcolor") { n.bcolor = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "has_sh") { n.has_sh = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "sdx") { n.sdx = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "sdy") { n.sdy = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "sblur") { n.sblur = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "scolor") { n.scolor = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "salpha") { n.salpha = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "font") { n.font = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "size") { n.size = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "weight") { n.weight = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "italic") { n.italic = f.value.as_bool()? }
+        else if std.json.Field.key_eq(f, "color") { n.color = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "tracking") { n.tracking = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "base") { n.base = f.value.as_i64()? }
+        else if std.json.Field.key_eq(f, "src") { n.src = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "fit") { n.fit = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "lines") {
+            let ec = f.value
+            let lc = ec
+            while lc.next_elem()? is .Some(el) {
+                n.lines.push(parse_line(el)?)
+            }
+        }
+        else if std.json.Field.key_eq(f, "ltexts") {
+            let ec = f.value
+            let lc = ec
+            while lc.next_elem()? is .Some(el) {
+                n.ltexts.push(el.as_str()?)
+            }
+        }
+        else if std.json.Field.key_eq(f, "clips") {
+            let ec = f.value
+            let lc = ec
+            while lc.next_elem()? is .Some(el) {
+                n.clips.push(parse_clip(el)?)
+            }
+        }
+        else { let v = f.value; v.skip_value()? }
+    }
+    n
+}
+
+priv fn parse_mpage(c: std.json.Cursor) -> MPage fails { std.json.Bad } {
+    let p = MPage { id: "", pw: 0, ph: 0, nodes: [] }
+    let fc = c
+    while fc.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "id") { p.id = f.value.as_str()? }
+        else if std.json.Field.key_eq(f, "pw") { p.pw = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "ph") { p.ph = f.value.as_u64()? }
+        else if std.json.Field.key_eq(f, "nodes") {
+            let ec = f.value
+            let nc = ec
+            while nc.next_elem()? is .Some(el) {
+                p.nodes.push(parse_mnode(el)?)
+            }
+        }
+        else { let v = f.value; v.skip_value()? }
+    }
+    p
+}
+
+priv fn parse_pages(measure_json: str) -> Vec<MPage> fails { std.json.Bad, std.Malformed } {
+    let bytes = std.bytes.of_str(measure_json)
+    let c = std.json.Cursor.new(bytes)
+    let pages = Vec.new<MPage>()
+    while c.next_field()? is .Some(f) {
+        if std.json.Field.key_eq(f, "pages") {
+            let ec = f.value
+            let pc = ec
+            while pc.next_elem()? is .Some(el) {
+                pages.push(parse_mpage(el)?)
+            }
+        }
+        else { let v = f.value; v.skip_value()? }
+    }
+    pages
+}
+
+priv fn emit_fonts(mut out: str, d: lienzo.model.Doc, assets: str) {
+    out.push("<defs><style><![CDATA[")
+    for f in d.fonts {
+        out.push("@font-face { font-family: \"${f.family}\"; src: url(\"${assets}${f.src}\"); ")
+        out.push("font-weight: ${f.weight}; font-style: ${f.style}; font-display: block; }")
+    }
+    out.push("]]></style></defs>\n")
+}
+
+priv fn emit_shadow(mut out: str, n: MNode) {
+    out.push("<defs><filter id=\"fs_${n.id}\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\">")
+    out.push("<feDropShadow")
+    push_num_attr(mut out, "dx", n.sdx)
+    push_num_attr(mut out, "dy", n.sdy)
+    push_num_attr(mut out, "stdDeviation", n.sblur / 2)
+    push_str_attr(mut out, "flood-color", n.scolor)
+    push_num_attr(mut out, "flood-opacity", n.salpha)
+    out.push("/></filter></defs>\n")
+}
+
+/// Emit an icon by inlining the inner markup of its SVG file (fill inherited from the wrapper).
+priv fn emit_icon(mut out: str, n: MNode, assets: str) -> bool needs { std.sys.Fs } {
+    let path = "assets/${n.src}"
+    let text = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+    if text.is_empty() { return false }
+    let gt = find_idx(text, ">", 0)
+    let end = last_idx(text, "</svg>")
+    let gt_i: u64 = match gt { .Some(i) => i, .None => return false }
+    let end_i: u64 = match end { .Some(i) => i, .None => return false }
+    if end_i <= gt_i + 1 { return false }
+    let inner = text[gt_i + 1..end_i]
+    let vb = "0 0 24 24"
+    let vb_found = false
+    match find_idx(text, "viewBox=\"", 0) {
+        .Some(i) => {
+            let start = i + 9
+            match find_idx(text, "\"", start) {
+                .Some(j) => { if j > start { vb = text[start..j]; vb_found = true } },
+                .None => (),
+            }
+        },
+        .None => (),
+    }
+    let _ = vb_found
+    out.push("<svg")
+    push_num_attr(mut out, "x", n.x)
+    push_num_attr(mut out, "y", n.y)
+    push_num_attr(mut out, "width", n.w)
+    push_num_attr(mut out, "height", n.h)
+    push_str_attr(mut out, "viewBox", vb)
+    out.push(" preserveAspectRatio=\"xMidYMid meet\"")
+    let tint = if n.bg.is_empty() { "#000000".clone() } else { n.bg.clone() }
+    push_str_attr(mut out, "fill", tint)
+    out.push(">")
+    out.push(inner)
+    out.push("</svg>\n")
+    let _ = assets
+    true
+}
+
+priv fn emit_node(mut out: str, n: MNode, assets: str) needs { std.sys.Fs } {
+    for k in 0..n.clips.len() {
+        let c = n.clips[k]
+        let cid = "c_${n.id}_${k}"
+        out.push("<defs><clipPath id=\"${cid}\"><rect")
+        push_num_attr(mut out, "x", c.x)
+        push_num_attr(mut out, "y", c.y)
+        push_num_attr(mut out, "width", c.w)
+        push_num_attr(mut out, "height", c.h)
+        if c.r > 0 { push_num_attr(mut out, "rx", c.r) }
+        out.push("/></clipPath></defs>\n")
+        out.push("<g clip-path=\"url(#${cid})\">\n")
+    }
+    out.push("<g")
+    push_str_attr(mut out, "data-id", n.id)
+    push_str_attr(mut out, "data-type", n.kind)
+    out.push(">\n")
+
+    if n.kind == "text" {
+        if !n.lines.is_empty() {
+            out.push("<text")
+            push_str_attr(mut out, "font-family", n.font)
+            push_num_attr(mut out, "font-size", n.size)
+            out.push(" font-weight=\"${n.weight}\"")
+            if n.italic { out.push(" font-style=\"italic\"") }
+            push_str_attr(mut out, "fill", n.color)
+            if n.tracking != 0 { push_num_attr(mut out, "letter-spacing", n.tracking) }
+            out.push(" xml:space=\"preserve\">")
+            for i in 0..n.lines.len() {
+                let l = n.lines[i]
+                out.push("<tspan")
+                push_num_attr(mut out, "x", l.x)
+                push_num_attr(mut out, "y", l.y + n.base)
+                out.push(">")
+                if i < n.ltexts.len() {
+                    out.push(lienzo.html.escape_attr(n.ltexts[i]))
+                }
+                out.push("</tspan>")
+            }
+            out.push("</text>\n")
+        }
+        out.push("</g>\n")
+        for _ in 0..n.clips.len() { out.push("</g>\n") }
+        return
+    }
+
+    if n.kind == "image" {
+        let fit = if n.fit == "cover" { "xMidYMid slice" }
+            else if n.fit == "contain" { "xMidYMid meet" }
+            else { "none" }
+        let clipped = n.radius > 0
+        if clipped {
+            let cid = "ci_${n.id}"
+            out.push("<defs><clipPath id=\"${cid}\"><rect")
+            push_num_attr(mut out, "x", n.x)
+            push_num_attr(mut out, "y", n.y)
+            push_num_attr(mut out, "width", n.w)
+            push_num_attr(mut out, "height", n.h)
+            push_num_attr(mut out, "rx", n.radius)
+            out.push("/></clipPath></defs>\n")
+            out.push("<g clip-path=\"url(#${cid})\">\n")
+        }
+        out.push("<image")
+        push_str_attr(mut out, "href", "${assets}${n.src}")
+        push_num_attr(mut out, "x", n.x)
+        push_num_attr(mut out, "y", n.y)
+        push_num_attr(mut out, "width", n.w)
+        push_num_attr(mut out, "height", n.h)
+        push_str_attr(mut out, "preserveAspectRatio", fit)
+        out.push("/>\n")
+        if clipped { out.push("</g>\n") }
+        out.push("</g>\n")
+        for _ in 0..n.clips.len() { out.push("</g>\n") }
+        return
+    }
+
+    if n.kind == "icon" {
+        let clipped = n.radius > 0
+        if clipped {
+            let cid = "ci_${n.id}"
+            out.push("<defs><clipPath id=\"${cid}\"><rect")
+            push_num_attr(mut out, "x", n.x)
+            push_num_attr(mut out, "y", n.y)
+            push_num_attr(mut out, "width", n.w)
+            push_num_attr(mut out, "height", n.h)
+            push_num_attr(mut out, "rx", n.radius)
+            out.push("/></clipPath></defs>\n")
+            out.push("<g clip-path=\"url(#${cid})\">\n")
+        }
+        let ok = emit_icon(mut out, n, assets)
+        if !ok {
+            out.push("<image")
+            push_str_attr(mut out, "href", "${assets}${n.src}")
+            push_num_attr(mut out, "x", n.x)
+            push_num_attr(mut out, "y", n.y)
+            push_num_attr(mut out, "width", n.w)
+            push_num_attr(mut out, "height", n.h)
+            push_str_attr(mut out, "preserveAspectRatio", "xMidYMid meet")
+            out.push("/>\n")
+        }
+        if clipped { out.push("</g>\n") }
+        out.push("</g>\n")
+        for _ in 0..n.clips.len() { out.push("</g>\n") }
+        return
+    }
+
+    // frame, group, rect, ellipse
+    if n.has_sh { emit_shadow(mut out, n) }
+    if !n.bg.is_empty() {
+        if n.kind == "ellipse" {
+            out.push("<ellipse")
+            push_num_attr(mut out, "cx", n.x + n.w / 2)
+            push_num_attr(mut out, "cy", n.y + n.h / 2)
+            push_num_attr(mut out, "rx", n.w / 2)
+            push_num_attr(mut out, "ry", n.h / 2)
+            push_str_attr(mut out, "fill", n.bg)
+            if n.has_sh { out.push(" filter=\"url(#fs_${n.id})\"") }
+            out.push("/>\n")
+        } else {
+            out.push("<rect")
+            push_num_attr(mut out, "x", n.x)
+            push_num_attr(mut out, "y", n.y)
+            push_num_attr(mut out, "width", n.w)
+            push_num_attr(mut out, "height", n.h)
+            if n.radius > 0 { push_num_attr(mut out, "rx", n.radius) }
+            push_str_attr(mut out, "fill", n.bg)
+            if n.has_sh { out.push(" filter=\"url(#fs_${n.id})\"") }
+            out.push("/>\n")
+        }
+    }
+    if n.has_bw && n.bw > 0 {
+        let inset = n.bw / 2
+        if n.kind == "ellipse" {
+            out.push("<ellipse")
+            push_num_attr(mut out, "cx", n.x + n.w / 2)
+            push_num_attr(mut out, "cy", n.y + n.h / 2)
+            push_num_attr(mut out, "rx", n.w / 2 - inset)
+            push_num_attr(mut out, "ry", n.h / 2 - inset)
+            out.push(" fill=\"none\"")
+            push_str_attr(mut out, "stroke", n.bcolor)
+            push_num_attr(mut out, "stroke-width", n.bw)
+            out.push("/>\n")
+        } else {
+            out.push("<rect")
+            push_num_attr(mut out, "x", n.x + inset)
+            push_num_attr(mut out, "y", n.y + inset)
+            push_num_attr(mut out, "width", n.w - n.bw)
+            push_num_attr(mut out, "height", n.h - n.bw)
+            if n.radius > inset { push_num_attr(mut out, "rx", n.radius - inset) }
+            out.push(" fill=\"none\"")
+            push_str_attr(mut out, "stroke", n.bcolor)
+            push_num_attr(mut out, "stroke-width", n.bw)
+            out.push("/>\n")
+        }
+    }
+    out.push("</g>\n")
+    for _ in 0..n.clips.len() { out.push("</g>\n") }
+}
+
+/// Return page width and height in px from a measurement JSON; page_id = "" picks the first page.
+pub fn page_dims(measure_json: str, page_id: str) -> (u64, u64) fails { std.json.Bad, std.Malformed } {
+    let pages = parse_pages(measure_json)?
+    for i in 0..pages.len() {
+        let pg = pages[i]
+        if page_id.is_empty() || pg.id == page_id { return (pg.pw, pg.ph) }
+    }
+    if pages.len() > 0 { return (pages[0].pw, pages[0].ph) }
+    (0, 0)
+}
+
+/// Emit one page as a standalone SVG using the measurement JSON from Blood Browser.
+/// page_id = "" picks the first measured page.
+pub fn emit(d: lienzo.model.Doc, measure_json: str, assets: str, page_id: str) -> str needs { std.sys.Fs } fails { std.json.Bad, std.Malformed, std.sys.IoError } {
+    let pages = parse_pages(measure_json)?
+    let p = MPage { id: "", pw: 0, ph: 0, nodes: [] }
+    let found = false
+    for i in 0..pages.len() {
+        let pg = pages[i]
+        if !found && (page_id.is_empty() || pg.id == page_id) {
+            p = pg.clone()
+            found = true
+        }
+    }
+    if !found { p = pages[0].clone() }
+    let out = ""
+    out.push("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${p.pw}\" height=\"${p.ph}\" viewBox=\"0 0 ${p.pw} ${p.ph}\">\n")
+    out.push("<title>${lienzo.html.escape_attr(d.name)} · ${lienzo.html.escape_attr(p.id)}</title>\n")
+    emit_fonts(mut out, d.clone(), assets)
+    out.push("<rect x=\"0\" y=\"0\" width=\"${p.pw}\" height=\"${p.ph}\" fill=\"#dfe1e6\"/>\n")
+    for i in 0..p.nodes.len() {
+        emit_node(mut out, p.nodes[i], assets)
+    }
+    out.push("</svg>\n")
+    out
+}
