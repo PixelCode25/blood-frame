@@ -8,7 +8,7 @@ Proyecto independiente del resto (no forma parte de «Trabajo Terrenos» ni de Q
 
 ## Estado
 
-**Solo contexto y plan.** Al 2026-12-28 no hay código, no se instaló Blood en este equipo y no hay remoto en git.
+**Contexto, plan y spike F0 hecho** (lenguaje elegido: Blood; render validado con Blood Browser sobre la página de terrenos, ver `docs/notas/F0-spike.md`). Todavía no hay código de Lienzo ni remoto en git.
 
 ## Documentos
 
@@ -19,3 +19,4 @@ Proyecto independiente del resto (no forma parte de «Trabajo Terrenos» ni de Q
 | `docs/INVESTIGACION-BLOOD.md` | Lo investigado sobre Blood y Blood Browser (con fuentes y límites). |
 | `docs/ARQUITECTURA.md` | Propuesta técnica: documento, render, inspección, API para agentes y visor. |
 | `docs/PLAN.md` | Fases, criterios de aceptación, riesgos y lista del spike inicial. |
+| `docs/notas/F0-spike.md` | Resultado del spike F0: versiones instaladas, mediciones de tiempo/RAM/peso y fidelidad contra Brave. |

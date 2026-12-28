@@ -1,6 +1,6 @@
 # Plan de trabajo — Lienzo
 
-> Estado al 2026-12-28: plan escrito, nada ejecutado. Orden pensado para descubrir riesgos temprano y entregar valor mostrable en cada fase.
+> Estado al 2026-12-28: plan escrito; **F0 ejecutado** (resultado en `docs/notas/F0-spike.md`). F1 aún no empezó.
 
 ## F0 — Spike de validación (primero de todo)
 
@@ -14,6 +14,8 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 6. Entregable: nota `docs/notas/F0-spike.md` con versiones, mediciones, capturas y recomendación: subproceso vs. embebido, fidelidad aceptable o no.
 
 **Criterio de salida:** captura legible, fiel al diseño de prueba (diferencias anotadas) y consumo bajo (idealmente < 100 MB de RAM y < 100 ms por captura en página liviana).
+
+**Estado: HECHO (2026-12-28).** Blood 0.0.25 y Blood Browser 0.1.10 instalados. Mini página: ~45 ms y ~29 MB. Terrenos viewport 1440: 0,35 s y 64 MB; full-page: 1,9 s y 99,5 MB. Fidelidad: 0,42 % de píxeles distintos a 1440 y 0,12 % a 390, sin fallas de layout. Recomendación: Blood Browser como subproceso. Detalle en `docs/notas/F0-spike.md`.
 
 ## F1 — Documento + render + inspect
 
