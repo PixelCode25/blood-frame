@@ -34,7 +34,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 
 - Servidor MCP (stdio) con las herramientas de `docs/ARQUITECTURA.md`.
 - `render` por nodo/región/escala; `observe` (render + inspect juntos).
-- Visor local `serve` con auto-recore; `export --html` estático.
+- Visor local `serve` con auto-recarga; `export --html` estático.
 
 ## F4 — Fidelidad y caso real
 

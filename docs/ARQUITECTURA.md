@@ -48,7 +48,7 @@ Esquema tentativo, en evolución:
 
 ### 3. Compilador documento → HTML/CSS
 
-- Cada nodo del documento se traduce a un `<div data-id="...">` (o `<img>`/`<h1>` según el tipo) con clases generadas determinísticamente; `data-id` permite CruDar el `inspect` de vuelta al documento.
+- Cada nodo del documento se traduce a un `<div data-id="...">` (o `<img>`/`<h1>` según el tipo) con clases generadas determinísticamente; `data-id` permite cruzar el `inspect` de vuelta al documento.
 - Tokens → variables CSS (`:root { --color-bg: #f4efe3; }`).
 - Auto-layout → flexbox/grid; posición absoluta para nodos sueltos.
 - Fuentes: `@font-face` con archivos locales del proyecto; fallback a fuentes del sistema.
