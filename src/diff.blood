@@ -1,25 +1,25 @@
-namespace lienzo.diff
+namespace bloodframe.diff
 
 pub struct DiffOut { pub changes_json: str, pub count: u64 }
 
-priv struct NEntry { id: str, kind: str, parent: str, node: lienzo.model.Node }
+priv struct NEntry { id: str, kind: str, parent: str, node: bloodframe.model.Node }
 
 priv fn jstr(s: str) -> str {
     std.json.encode(s)
 }
 
-priv fn layout_changed(a: lienzo.model.Layout, b: lienzo.model.Layout) -> bool {
+priv fn layout_changed(a: bloodframe.model.Layout, b: bloodframe.model.Layout) -> bool {
     a.mode != b.mode || a.dir != b.dir || a.gap != b.gap || a.pad != b.pad || a.pad_x != b.pad_x || a.pad_y != b.pad_y || a.cols != b.cols || a.align != b.align || a.justify != b.justify || a.wrap != b.wrap
 }
 
-priv fn collect_nodes(xs: Vec<lienzo.model.Node>, parent: str, mut out: Vec<NEntry>) {
+priv fn collect_nodes(xs: Vec<bloodframe.model.Node>, parent: str, mut out: Vec<NEntry>) {
     for n in xs {
         out.push(NEntry { id: n.id.clone(), kind: n.kind.clone(), parent: parent.clone(), node: n.clone() })
         collect_nodes(n.children.clone(), n.id.clone(), mut out)
     }
 }
 
-priv fn flatten(d: lienzo.model.Doc) -> Vec<NEntry> {
+priv fn flatten(d: bloodframe.model.Doc) -> Vec<NEntry> {
     let out = Vec.new<NEntry>()
     for p in d.pages {
         collect_nodes(p.children.clone(), p.id.clone(), mut out)
@@ -69,18 +69,18 @@ priv fn changed_fields(a: NEntry, b: NEntry, mut fields: Vec<str>) {
     if na.d != nb.d { fields.push("d".clone()) }
 }
 
-priv fn font_key(f: lienzo.model.FontFace) -> str {
+priv fn font_key(f: bloodframe.model.FontFace) -> str {
     "${f.family}|${f.style}|${f.weight}|${f.src}"
 }
 
-priv fn find_font(d: lienzo.model.Doc, key: str) -> Option<lienzo.model.FontFace> {
+priv fn find_font(d: bloodframe.model.Doc, key: str) -> Option<bloodframe.model.FontFace> {
     for f in d.fonts {
         if font_key(f) == key { return .Some(f.clone()) }
     }
     .None
 }
 
-priv fn style_node_changed(a: lienzo.model.Node, b: lienzo.model.Node) -> bool {
+priv fn style_node_changed(a: bloodframe.model.Node, b: bloodframe.model.Node) -> bool {
     a.w != b.w || a.h != b.h || a.fill != b.fill || a.radius != b.radius || a.grow != b.grow
         || a.stroke != b.stroke || a.stroke_w != b.stroke_w || a.shadow != b.shadow || a.italic != b.italic
         || a.min_w != b.min_w || a.max_w != b.max_w || a.min_h != b.min_h || a.max_h != b.max_h
@@ -88,14 +88,14 @@ priv fn style_node_changed(a: lienzo.model.Node, b: lienzo.model.Node) -> bool {
         || a.line_height != b.line_height || a.letter_spacing != b.letter_spacing || a.align != b.align || layout_changed(a.layout, b.layout)
 }
 
-priv fn find_style_def(d: lienzo.model.Doc, name: str) -> Option<lienzo.model.Node> {
+priv fn find_style_def(d: bloodframe.model.Doc, name: str) -> Option<bloodframe.model.Node> {
     for st in d.styles {
         if st.name == name { return .Some(st.node.clone()) }
     }
     .None
 }
 
-priv fn diff_fonts(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>) {
+priv fn diff_fonts(a: bloodframe.model.Doc, b: bloodframe.model.Doc, mut items: Vec<str>) {
     let keys = Vec.new<str>()
     for f in a.fonts { keys.push(font_key(f)) }
     for f in b.fonts {
@@ -133,7 +133,7 @@ priv fn diff_fonts(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>
     }
 }
 
-priv fn diff_styles(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>) {
+priv fn diff_styles(a: bloodframe.model.Doc, b: bloodframe.model.Doc, mut items: Vec<str>) {
     let names = Vec.new<str>()
     for st in a.styles { names.push(st.name.clone()) }
     for st in b.styles {
@@ -162,28 +162,28 @@ priv fn diff_styles(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str
     }
 }
 
-priv fn token_value(d: lienzo.model.Doc, name: str) -> str {
+priv fn token_value(d: bloodframe.model.Doc, name: str) -> str {
     for t in d.tokens {
         if t.name == name { return t.value.clone() }
     }
     ""
 }
 
-priv fn has_token(d: lienzo.model.Doc, name: str) -> bool {
+priv fn has_token(d: bloodframe.model.Doc, name: str) -> bool {
     for t in d.tokens {
         if t.name == name { return true }
     }
     false
 }
 
-priv fn page_name(d: lienzo.model.Doc, id: str) -> str {
+priv fn page_name(d: bloodframe.model.Doc, id: str) -> str {
     for p in d.pages {
         if p.id == id { return p.name.clone() }
     }
     ""
 }
 
-priv fn has_page(d: lienzo.model.Doc, id: str) -> bool {
+priv fn has_page(d: bloodframe.model.Doc, id: str) -> bool {
     for p in d.pages {
         if p.id == id { return true }
     }
@@ -191,24 +191,24 @@ priv fn has_page(d: lienzo.model.Doc, id: str) -> bool {
 }
 
 /// Semantic diff between two documents as a JSON array of changes.
-priv fn anim_key(a: lienzo.model.Animation) -> str {
+priv fn anim_key(a: bloodframe.model.Animation) -> str {
     "${a.node}|${a.property}"
 }
 
-priv fn anim_sig(a: lienzo.model.Animation) -> str {
+priv fn anim_sig(a: bloodframe.model.Animation) -> str {
     let out = "${a.node}|${a.property}|${a.start}|${a.duration}|${a.ease}|"
     for k in a.keys { out.push("${k},") }
     out
 }
 
-priv fn find_anim(d: lienzo.model.Doc, key: str) -> Option<lienzo.model.Animation> {
+priv fn find_anim(d: bloodframe.model.Doc, key: str) -> Option<bloodframe.model.Animation> {
     for a in d.animations {
         if anim_key(a) == key { return .Some(a.clone()) }
     }
     .None
 }
 
-priv fn diff_animations(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec<str>) {
+priv fn diff_animations(a: bloodframe.model.Doc, b: bloodframe.model.Doc, mut items: Vec<str>) {
     let keys = Vec.new<str>()
     for x in a.animations {
         let k = anim_key(x)
@@ -239,7 +239,7 @@ priv fn diff_animations(a: lienzo.model.Doc, b: lienzo.model.Doc, mut items: Vec
     }
 }
 
-pub fn doc_diff(a: lienzo.model.Doc, b: lienzo.model.Doc) -> DiffOut {
+pub fn doc_diff(a: bloodframe.model.Doc, b: bloodframe.model.Doc) -> DiffOut {
     let items = Vec.new<str>()
     if a.name != b.name {
         let s = "{\"kind\":\"name\",\"from\":${jstr(a.name)},\"to\":${jstr(b.name)}}"

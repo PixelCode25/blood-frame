@@ -59,7 +59,7 @@ recorta con `overflow: hidden`.
 
 ### Desvíos respecto del diseño original (anotados)
 
-| Tema | Diseño | Lienzo | Motivo |
+| Tema | Diseño | Blood Frame | Motivo |
 |---|---|---|---|
 | Medidas decimales | 12.5, 11.5, radio 1.5 | 13, 12, radio 2 | `size`/`radius` son `u64` en el esquema |
 | Icono WhatsApp del CTA | botón 182 px con ícono | botón 156 px, solo texto | El esquema v2 no tiene nodos SVG/iconos (F5) |
@@ -67,13 +67,13 @@ recorta con `overflow: hidden`.
 | `letter-spacing` | -0.03em en H1, .14em en eyebrow/cinta | no soportado | Campo no incluido en v2 |
 | `opsz` de Fraunces | preview de Lunacy (ejes por defecto, opsz 9) | `font-optical-sizing: none` → opsz 9 | Ver abajo |
 | `line-height` de la cinta | 46 px de pista (desktop 64) | texto con `line_height: 20` en y=22 | Simplificación de la maqueta |
-| Animación de la cinta | scroll infinito CSS | ítems fijos | Lienzo renderiza estado estático |
+| Animación de la cinta | scroll infinito CSS | ítems fijos | Blood Frame renderiza estado estático |
 | Foto | `aspect-ratio 552/660` | imagen 552×660 `fit: cover` | Equivalente a este tamaño |
 
 **`opsz` y por qué `font-optical-sizing: none`:** Fraunces es una fuente variable con
 eje óptico. El CSS del sitio real usa `font-optical-sizing: auto`, con lo que a 96 px
 el H1 mide 541 px; pero el **preview de Lunacy** (la referencia de diseño) lo dibuja con
-los ejes por defecto (opsz 9): 642 px. Lienzo prioriza el preview y fija
+los ejes por defecto (opsz 9): 642 px. Blood Frame prioriza el preview y fija
 `font-optical-sizing: none` en todo texto, para que el render no dependa del tamaño de
 fuente y sea determinista. Medido en Blood Browser: `none` = opsz 9 exacto
 (651 px de avance / 643 px de tinta a 96 px).
@@ -83,7 +83,7 @@ fuente y sea determinista. Medido en Blood Browser: `none` = opsz 9 exacto
 Medición de ancho de tinta con `magick -trim` sobre `preview-desktop.png` recortado a
 1440×950 (`preview_top.png`) y `out/render/p_desktop.png`:
 
-| Elemento | Preview | Lienzo (opsz auto) | Lienzo (final, `none`) |
+| Elemento | Preview | Blood Frame (opsz auto) | Blood Frame (final, `none`) |
 |---|---|---|---|
 | H1 «Dos terrenos,» (96 px, Fraunces 700) | 642 px | 536 px | **643 px** |
 | H1 «de empezar.» (96 px) | 568 px | 479 px | **569 px** |
@@ -98,7 +98,7 @@ Diferencias visuales restantes: ícono de WhatsApp ausente y `letter-spacing` no
 soportado (ver desvíos); sombra y radios levemente distintos; la foto se resamplea
 con el motor propio.
 
-Diferencia de píxeles reportada por `lienzo diff` (exacta, sin tolerancia) entre
+Diferencia de píxeles reportada por `bloodframe diff` (exacta, sin tolerancia) entre
 preview y render: 303.463 de 1.368.000 píxeles (concentrada en la foto y el
 antialias de texto). RMSE normalizado de `magick compare`: 8,67 % global;
 11,4 % en la zona de texto, 4,6 % en la foto, 13,6 % en la tarjeta y 11,9 % en la cinta.

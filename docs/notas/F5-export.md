@@ -55,7 +55,7 @@ Los cuatro destinos son excluyentes entre sí; `--page ID` limita a una página.
 
 Detalles de implementación:
 
-- **Medición:** SVG y PDF escriben un HTML temporal en `.lienzo/tmp/export.html`
+- **Medición:** SVG y PDF escriben un HTML temporal en `.bloodframe/tmp/export.html`
   (prefijo `../../assets/`), lo miden con Blood Browser (`svg_script`) y lo borran al
   terminar. `--pdf` compila una página por PDF y llama a
   `blood-browser pdf --viewport WxH --paper "Wpx Hpx" --margin 0 --print-background -o`.
@@ -116,10 +116,10 @@ Se usan en `cta_icon` (WhatsApp, `$color.bone`, 24×24) y en `link_arrow` y
 ## Tests y verificación
 
 ```bash
-export TMPDIR="$HOME/.cache/lienzo-tmp"
+export TMPDIR="$HOME/.cache/bloodframe-tmp"
 blood check
 blood test                                   # 23/23
-blood build -o "$TMPDIR/lienzo-f5"
+blood build -o "$TMPDIR/bloodframe-f5"
 bash tests/integration.sh                    # F1–F5 en verde
 ```
 
@@ -160,8 +160,8 @@ iconos y rangos.
 ## Cómo reproducir a mano
 
 ```bash
-export TMPDIR="$HOME/.cache/lienzo-tmp"
-B="$TMPDIR/lienzo-f5"
+export TMPDIR="$HOME/.cache/bloodframe-tmp"
+B="$TMPDIR/bloodframe-f5"
 cd fixtures/terrenos
 "$B" export --svg "$TMPDIR/ter-svg" --json
 "$B" export --pdf "$TMPDIR/ter-pdf" --json

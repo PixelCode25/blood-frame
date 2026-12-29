@@ -1,4 +1,4 @@
-namespace lienzo.templates
+namespace bloodframe.templates
 
 /// Summary of one starter template. kind is base, web, presentacion or cartel.
 pub struct TemplateInfo { pub name: str, pub kind: str, pub description: str, pub width: u64, pub height: u64, pub pages: u64 }
@@ -17,8 +17,8 @@ pub fn list() -> Vec<TemplateInfo> {
 }
 
 /// Build the document for a template name; None when the template does not exist.
-pub fn build(name: str, doc_name: str) -> Option<lienzo.model.Doc> {
-    if name == "blank" { return .Some(lienzo.model.blank(doc_name.clone())) }
+pub fn build(name: str, doc_name: str) -> Option<bloodframe.model.Doc> {
+    if name == "blank" { return .Some(bloodframe.model.blank(doc_name.clone())) }
     if name == "landing" { return .Some(landing(doc_name)) }
     if name == "slide" { return .Some(slide(doc_name)) }
     if name == "deck" { return .Some(deck(doc_name)) }
@@ -28,299 +28,299 @@ pub fn build(name: str, doc_name: str) -> Option<lienzo.model.Doc> {
     .None
 }
 
-priv fn landing(doc_name: str) -> lienzo.model.Doc {
-    let tokens = Vec.new<lienzo.model.Token>()
-    tokens.push(lienzo.model.Token { name: "color.bg", value: "#ffffff" })
-    tokens.push(lienzo.model.Token { name: "color.ink", value: "#141414" })
-    tokens.push(lienzo.model.Token { name: "color.muted", value: "#5b5f66" })
-    tokens.push(lienzo.model.Token { name: "color.brand", value: "#2563eb" })
-    tokens.push(lienzo.model.Token { name: "color.surface", value: "#f4f5f7" })
-    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_display = lienzo.model.StyleDef {
+priv fn landing(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#ffffff" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#141414" })
+    tokens.push(bloodframe.model.Token { name: "color.muted", value: "#5b5f66" })
+    tokens.push(bloodframe.model.Token { name: "color.brand", value: "#2563eb" })
+    tokens.push(bloodframe.model.Token { name: "color.surface", value: "#f4f5f7" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_display = bloodframe.model.StyleDef {
         name: "display"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 64.0, weight: 700, color: "$$color.ink", line_height: 70.0, letter_spacing: -20 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 64.0, weight: 700, color: "$$color.ink", line_height: 70.0, letter_spacing: -20 }
     }
-    let style_heading = lienzo.model.StyleDef {
+    let style_heading = bloodframe.model.StyleDef {
         name: "heading"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 26.0, weight: 600, color: "$$color.ink", line_height: 34.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 26.0, weight: 600, color: "$$color.ink", line_height: 34.0 }
     }
-    let style_body = lienzo.model.StyleDef {
+    let style_body = bloodframe.model.StyleDef {
         name: "body"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 18.0, color: "$$color.muted", line_height: 28.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 18.0, color: "$$color.muted", line_height: 28.0 }
     }
-    let style_label = lienzo.model.StyleDef {
+    let style_label = bloodframe.model.StyleDef {
         name: "label"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 16.0, weight: 600, color: "#ffffff", line_height: 22.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 16.0, weight: 600, color: "#ffffff", line_height: 22.0 }
     }
-    let card1 = lienzo.model.Node {
+    let card1 = bloodframe.model.Node {
         id: "card_1", kind: "frame", name: "Tarjeta 1", w: 400.0, h: 180.0, fill: "$$color.surface", radius: 16.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
         children: [
-            lienzo.model.Node { id: "card_1_dot", kind: "ellipse", w: 20.0, h: 20.0, fill: "$$color.brand" },
-            lienzo.model.Node { id: "card_1_title", kind: "text", text: "Documento claro", style: "heading" },
-            lienzo.model.Node { id: "card_1_body", kind: "text", text: "Un JSON versionado como contrato de todo el diseño.", style: "body" },
+            bloodframe.model.Node { id: "card_1_dot", kind: "ellipse", w: 20.0, h: 20.0, fill: "$$color.brand" },
+            bloodframe.model.Node { id: "card_1_title", kind: "text", text: "Documento claro", style: "heading" },
+            bloodframe.model.Node { id: "card_1_body", kind: "text", text: "Un JSON versionado como contrato de todo el diseño.", style: "body" },
         ]
     }
-    let card2 = lienzo.model.Node {
+    let card2 = bloodframe.model.Node {
         id: "card_2", kind: "frame", name: "Tarjeta 2", w: 400.0, h: 180.0, fill: "$$color.surface", radius: 16.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
         children: [
-            lienzo.model.Node { id: "card_2_dot", kind: "rect", w: 20.0, h: 20.0, fill: "$$color.brand", radius: 4.0 },
-            lienzo.model.Node { id: "card_2_title", kind: "text", text: "Render liviano", style: "heading" },
-            lienzo.model.Node { id: "card_2_body", kind: "text", text: "Salida HTML fiel medida con Blood Browser.", style: "body" },
+            bloodframe.model.Node { id: "card_2_dot", kind: "rect", w: 20.0, h: 20.0, fill: "$$color.brand", radius: 4.0 },
+            bloodframe.model.Node { id: "card_2_title", kind: "text", text: "Render liviano", style: "heading" },
+            bloodframe.model.Node { id: "card_2_body", kind: "text", text: "Salida HTML fiel medida con Blood Browser.", style: "body" },
         ]
     }
-    let card3 = lienzo.model.Node {
+    let card3 = bloodframe.model.Node {
         id: "card_3", kind: "frame", name: "Tarjeta 3", w: 400.0, h: 180.0, fill: "$$color.surface", radius: 16.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
         children: [
-            lienzo.model.Node { id: "card_3_dot", kind: "rect", w: 20.0, h: 20.0, fill: "$$color.brand", radius: 10.0 },
-            lienzo.model.Node { id: "card_3_title", kind: "text", text: "Listo para agentes", style: "heading" },
-            lienzo.model.Node { id: "card_3_body", kind: "text", text: "CLI con --json y servidor MCP por stdio.", style: "body" },
+            bloodframe.model.Node { id: "card_3_dot", kind: "rect", w: 20.0, h: 20.0, fill: "$$color.brand", radius: 10.0 },
+            bloodframe.model.Node { id: "card_3_title", kind: "text", text: "Listo para agentes", style: "heading" },
+            bloodframe.model.Node { id: "card_3_body", kind: "text", text: "CLI con --json y servidor MCP por stdio.", style: "body" },
         ]
     }
-    let cta = lienzo.model.Node {
+    let cta = bloodframe.model.Node {
         id: "cta", kind: "frame", w: 196.0, h: 50.0, fill: "$$color.brand", radius: 12.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "row", gap: 8.0, pad_x: 24.0, pad_y: 14.0, align: "center", justify: "center" }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 8.0, pad_x: 24.0, pad_y: 14.0, align: "center", justify: "center" }
         children: [
-            lienzo.model.Node { id: "cta_label", kind: "text", text: "Empezar ahora", style: "label" },
+            bloodframe.model.Node { id: "cta_label", kind: "text", text: "Empezar ahora", style: "label" },
         ]
     }
-    let actions = lienzo.model.Node {
+    let actions = bloodframe.model.Node {
         id: "actions", kind: "frame",
-        layout: lienzo.model.Layout { mode: "stack", dir: "row", gap: 20.0, align: "center" }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 20.0, align: "center" }
         children: [
             cta,
-            lienzo.model.Node { id: "link", kind: "text", text: "Ver plantillas", style: "body", color: "$$color.ink" },
+            bloodframe.model.Node { id: "link", kind: "text", text: "Ver plantillas", style: "body", color: "$$color.ink" },
         ]
     }
-    let grid = lienzo.model.Node {
+    let grid = bloodframe.model.Node {
         id: "grid", kind: "frame", w: 1248.0,
-        layout: lienzo.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
+        layout: bloodframe.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
         children: [card1, card2, card3]
     }
-    let hero = lienzo.model.Node {
+    let hero = bloodframe.model.Node {
         id: "hero", kind: "frame", name: "Hero", w: 1440.0, h: 900.0, fill: "$$color.bg",
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad_x: 96.0, pad_y: 80.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad_x: 96.0, pad_y: 80.0 }
         children: [
-            lienzo.model.Node { id: "eyebrow", kind: "text", text: "DISEÑO QUE CONVIERTE", style: "body", color: "$$color.brand", letter_spacing: 120 },
-            lienzo.model.Node { id: "title", kind: "text", text: "Diseñá tu próxima\nidea con Lienzo", style: "display" },
-            lienzo.model.Node { id: "lead", kind: "text", text: "Un editor liviano y controlable por agentes: documento JSON, render fiel y salida HTML al instante.", style: "body", max_w: 640.0 },
+            bloodframe.model.Node { id: "eyebrow", kind: "text", text: "DISEÑO QUE CONVIERTE", style: "body", color: "$$color.brand", letter_spacing: 120 },
+            bloodframe.model.Node { id: "title", kind: "text", text: "Diseñá tu próxima\nidea con Blood Frame", style: "display" },
+            bloodframe.model.Node { id: "lead", kind: "text", text: "Un editor liviano y controlable por agentes: documento JSON, render fiel y salida HTML al instante.", style: "body", max_w: 640.0 },
             actions,
             grid,
         ]
     }
-    lienzo.model.Doc {
-        version: lienzo.model.VERSION
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
         styles: [style_display, style_heading, style_body, style_label]
-        pages: [lienzo.model.Page { id: "p_1", name: "Inicio", children: [hero] }]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Inicio", children: [hero] }]
     }
 }
 
-priv fn slide(doc_name: str) -> lienzo.model.Doc {
-    let tokens = Vec.new<lienzo.model.Token>()
-    tokens.push(lienzo.model.Token { name: "color.bg", value: "#0f172a" })
-    tokens.push(lienzo.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(lienzo.model.Token { name: "color.soft", value: "#cbd5e1" })
-    tokens.push(lienzo.model.Token { name: "color.accent", value: "#38bdf8" })
-    tokens.push(lienzo.model.Token { name: "font.display", value: "Inter, system-ui, sans-serif" })
-    let style_title = lienzo.model.StyleDef {
+priv fn slide(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#0f172a" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
+    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#cbd5e1" })
+    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#38bdf8" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter, system-ui, sans-serif" })
+    let style_title = bloodframe.model.StyleDef {
         name: "title"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.display", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
     }
-    let style_kicker = lienzo.model.StyleDef {
+    let style_kicker = bloodframe.model.StyleDef {
         name: "kicker"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.display", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
     }
-    let style_text = lienzo.model.StyleDef {
+    let style_text = bloodframe.model.StyleDef {
         name: "text"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.display", size: 28.0, color: "$$color.soft", line_height: 40.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 28.0, color: "$$color.soft", line_height: 40.0 }
     }
-    let slide_frame = lienzo.model.Node {
+    let slide_frame = bloodframe.model.Node {
         id: "slide", kind: "frame", name: "Diapositiva", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
         children: [
-            lienzo.model.Node { id: "dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
-            lienzo.model.Node { id: "kicker", kind: "text", text: "LIENZO · PRESENTACIÓN", style: "kicker" },
-            lienzo.model.Node { id: "title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
-            lienzo.model.Node { id: "subtitle", kind: "text", text: "Exportá cada página a SVG, PDF o film sin salir de la terminal.", style: "text", max_w: 1040.0 },
-            lienzo.model.Node { id: "bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
+            bloodframe.model.Node { id: "dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
+            bloodframe.model.Node { id: "kicker", kind: "text", text: "BLOODFRAME · PRESENTACIÓN", style: "kicker" },
+            bloodframe.model.Node { id: "title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
+            bloodframe.model.Node { id: "subtitle", kind: "text", text: "Exportá cada página a SVG, PDF o film sin salir de la terminal.", style: "text", max_w: 1040.0 },
+            bloodframe.model.Node { id: "bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
         ]
     }
-    lienzo.model.Doc {
-        version: lienzo.model.VERSION
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
         styles: [style_title, style_kicker, style_text]
-        pages: [lienzo.model.Page { id: "p_1", name: "Portada", children: [slide_frame] }]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Portada", children: [slide_frame] }]
     }
 }
-priv fn poster(doc_name: str) -> lienzo.model.Doc {
-    let tokens = Vec.new<lienzo.model.Token>()
-    tokens.push(lienzo.model.Token { name: "color.bg", value: "#0b1020" })
-    tokens.push(lienzo.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(lienzo.model.Token { name: "color.soft", value: "#a8b3c7" })
-    tokens.push(lienzo.model.Token { name: "color.accent", value: "#ffb703" })
-    tokens.push(lienzo.model.Token { name: "grad.warm", value: "linear-gradient(135deg, #ff7a18 0%, #af002d 100%)" })
-    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = lienzo.model.StyleDef {
+priv fn poster(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#0b1020" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
+    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#a8b3c7" })
+    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#ffb703" })
+    tokens.push(bloodframe.model.Token { name: "grad.warm", value: "linear-gradient(135deg, #ff7a18 0%, #af002d 100%)" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = bloodframe.model.StyleDef {
         name: "title"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 112.5, weight: 800, color: "$$color.ink", line_height: 118.5, letter_spacing: -35 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 112.5, weight: 800, color: "$$color.ink", line_height: 118.5, letter_spacing: -35 }
     }
-    let style_kicker = lienzo.model.StyleDef {
+    let style_kicker = bloodframe.model.StyleDef {
         name: "kicker"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 180 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 180 }
     }
-    let style_body = lienzo.model.StyleDef {
+    let style_body = bloodframe.model.StyleDef {
         name: "body"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.5, color: "$$color.soft", line_height: 40.5 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.5, color: "$$color.soft", line_height: 40.5 }
     }
-    let poster_frame = lienzo.model.Node {
+    let poster_frame = bloodframe.model.Node {
         id: "poster", kind: "frame", name: "Cartel", w: 1080.0, h: 1350.0, fill: "$$color.bg",
         children: [
-            lienzo.model.Node { id: "glow", kind: "ellipse", name: "Resplandor", w: 760.0, h: 760.0, fill: "$$grad.warm", has_pos: true, pos_x: 160.5, pos_y: 80.0, radius: 0.0 },
-            lienzo.model.Node { id: "curve", kind: "path", name: "Curva", w: 920.0, h: 280.0, d: "M 0 240 C 220 20, 520 20, 920 210 L 920 280 L 0 280 Z", fill: "$$color.accent", has_pos: true, pos_x: 80.0, pos_y: 900.0 },
-            lienzo.model.Node { id: "kicker", kind: "text", text: "TEMPORADA 2027", style: "kicker", has_pos: true, pos_x: 96.0, pos_y: 148.0 },
-            lienzo.model.Node { id: "title", kind: "text", text: "Ideas que\nse mueven", style: "title", has_pos: true, pos_x: 90.0, pos_y: 210.0 },
-            lienzo.model.Node { id: "subtitle", kind: "text", text: "Un cartel vivo, exportable a SVG, PDF y video desde el mismo documento.", style: "body", has_pos: true, pos_x: 96.0, pos_y: 830.0, max_w: 780.0 },
-            lienzo.model.Node {
+            bloodframe.model.Node { id: "glow", kind: "ellipse", name: "Resplandor", w: 760.0, h: 760.0, fill: "$$grad.warm", has_pos: true, pos_x: 160.5, pos_y: 80.0, radius: 0.0 },
+            bloodframe.model.Node { id: "curve", kind: "path", name: "Curva", w: 920.0, h: 280.0, d: "M 0 240 C 220 20, 520 20, 920 210 L 920 280 L 0 280 Z", fill: "$$color.accent", has_pos: true, pos_x: 80.0, pos_y: 900.0 },
+            bloodframe.model.Node { id: "kicker", kind: "text", text: "TEMPORADA 2027", style: "kicker", has_pos: true, pos_x: 96.0, pos_y: 148.0 },
+            bloodframe.model.Node { id: "title", kind: "text", text: "Ideas que\nse mueven", style: "title", has_pos: true, pos_x: 90.0, pos_y: 210.0 },
+            bloodframe.model.Node { id: "subtitle", kind: "text", text: "Un cartel vivo, exportable a SVG, PDF y video desde el mismo documento.", style: "body", has_pos: true, pos_x: 96.0, pos_y: 830.0, max_w: 780.0 },
+            bloodframe.model.Node {
                 id: "pill", kind: "frame", name: "Píldora", w: 248.5, h: 56.0, radius: 28.0, fill: "$$color.ink", has_pos: true, pos_x: 96.0, pos_y: 1180.0,
-                layout: lienzo.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 32.0 }
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 32.0 }
                 children: [
-                    lienzo.model.Node { id: "pill_label", kind: "text", text: "Lienzo · 2027", size: 20.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 24.0 },
+                    bloodframe.model.Node { id: "pill_label", kind: "text", text: "Blood Frame · 2027", size: 20.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 24.0 },
                 ]
             },
         ]
     }
-    lienzo.model.Doc {
-        version: lienzo.model.VERSION
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
         styles: [style_title, style_kicker, style_body]
         animations: [
-            lienzo.model.Animation { node: "glow", property: "scale", keys: [0.82, 1.0], start: 0.0, duration: 0.9, ease: "out" },
-            lienzo.model.Animation { node: "title", property: "opacity", keys: [0.0, 1.0], start: 0.1, duration: 0.7, ease: "out" },
-            lienzo.model.Animation { node: "title", property: "y", keys: [56.0, 0.0], start: 0.1, duration: 0.7, ease: "out" },
-            lienzo.model.Animation { node: "subtitle", property: "opacity", keys: [0.0, 1.0], start: 0.45, duration: 0.55, ease: "out" },
-            lienzo.model.Animation { node: "curve", property: "y", keys: [80.0, 0.0], start: 0.2, duration: 0.8, ease: "out" },
+            bloodframe.model.Animation { node: "glow", property: "scale", keys: [0.82, 1.0], start: 0.0, duration: 0.9, ease: "out" },
+            bloodframe.model.Animation { node: "title", property: "opacity", keys: [0.0, 1.0], start: 0.1, duration: 0.7, ease: "out" },
+            bloodframe.model.Animation { node: "title", property: "y", keys: [56.0, 0.0], start: 0.1, duration: 0.7, ease: "out" },
+            bloodframe.model.Animation { node: "subtitle", property: "opacity", keys: [0.0, 1.0], start: 0.45, duration: 0.55, ease: "out" },
+            bloodframe.model.Animation { node: "curve", property: "y", keys: [80.0, 0.0], start: 0.2, duration: 0.8, ease: "out" },
         ]
-        pages: [lienzo.model.Page { id: "p_1", name: "Cartel", children: [poster_frame] }]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Cartel", children: [poster_frame] }]
     }
 }
 
 
-priv fn deck(doc_name: str) -> lienzo.model.Doc {
-    let tokens = Vec.new<lienzo.model.Token>()
-    tokens.push(lienzo.model.Token { name: "color.bg", value: "#0f172a" })
-    tokens.push(lienzo.model.Token { name: "color.card", value: "#1e293b" })
-    tokens.push(lienzo.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(lienzo.model.Token { name: "color.soft", value: "#cbd5e1" })
-    tokens.push(lienzo.model.Token { name: "color.accent", value: "#38bdf8" })
-    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = lienzo.model.StyleDef {
+priv fn deck(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#0f172a" })
+    tokens.push(bloodframe.model.Token { name: "color.card", value: "#1e293b" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
+    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#cbd5e1" })
+    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#38bdf8" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = bloodframe.model.StyleDef {
         name: "title"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
     }
-    let style_kicker = lienzo.model.StyleDef {
+    let style_kicker = bloodframe.model.StyleDef {
         name: "kicker"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
     }
-    let style_text = lienzo.model.StyleDef {
+    let style_text = bloodframe.model.StyleDef {
         name: "text"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, color: "$$color.soft", line_height: 40.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, color: "$$color.soft", line_height: 40.0 }
     }
-    let style_card_title = lienzo.model.StyleDef {
+    let style_card_title = bloodframe.model.StyleDef {
         name: "card_title"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, weight: 700, color: "$$color.ink", line_height: 40.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, weight: 700, color: "$$color.ink", line_height: 40.0 }
     }
-    let style_card_body = lienzo.model.StyleDef {
+    let style_card_body = bloodframe.model.StyleDef {
         name: "card_body"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 21.0, color: "$$color.soft", line_height: 32.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 21.0, color: "$$color.soft", line_height: 32.0 }
     }
-    let style_card_num = lienzo.model.StyleDef {
+    let style_card_num = bloodframe.model.StyleDef {
         name: "card_num"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 700, color: "$$color.accent", line_height: 28.0, letter_spacing: 120 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 700, color: "$$color.accent", line_height: 28.0, letter_spacing: 120 }
     }
-    let p1 = lienzo.model.Page {
+    let p1 = bloodframe.model.Page {
         id: "p_1", name: "Portada"
         children: [
-            lienzo.model.Node {
+            bloodframe.model.Node {
                 id: "s1", kind: "frame", name: "Portada", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
+                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
                 children: [
-                    lienzo.model.Node { id: "s1_dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
-                    lienzo.model.Node { id: "s1_kicker", kind: "text", text: "LIENZO · PRESENTACIÓN", style: "kicker" },
-                    lienzo.model.Node { id: "s1_title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
-                    lienzo.model.Node { id: "s1_text", kind: "text", text: "Una presentación es un documento de varias páginas; cada página sale a SVG, PDF, film o video.", style: "text", max_w: 1120.0 },
-                    lienzo.model.Node { id: "s1_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
+                    bloodframe.model.Node { id: "s1_dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
+                    bloodframe.model.Node { id: "s1_kicker", kind: "text", text: "BLOODFRAME · PRESENTACIÓN", style: "kicker" },
+                    bloodframe.model.Node { id: "s1_title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
+                    bloodframe.model.Node { id: "s1_text", kind: "text", text: "Una presentación es un documento de varias páginas; cada página sale a SVG, PDF, film o video.", style: "text", max_w: 1120.0 },
+                    bloodframe.model.Node { id: "s1_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
                 ]
             },
         ]
     }
-    let card1 = lienzo.model.Node {
+    let card1 = bloodframe.model.Node {
         id: "s2_card1", kind: "frame", name: "Documento", fill: "$$color.card", radius: 24.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
         children: [
-            lienzo.model.Node { id: "s2_card1_num", kind: "text", text: "01", style: "card_num" },
-            lienzo.model.Node { id: "s2_card1_title", kind: "text", text: "Documento JSON", style: "card_title" },
-            lienzo.model.Node { id: "s2_card1_body", kind: "text", text: "Páginas, tokens, estilos y animaciones con IDs estables y diffables.", style: "card_body" },
+            bloodframe.model.Node { id: "s2_card1_num", kind: "text", text: "01", style: "card_num" },
+            bloodframe.model.Node { id: "s2_card1_title", kind: "text", text: "Documento JSON", style: "card_title" },
+            bloodframe.model.Node { id: "s2_card1_body", kind: "text", text: "Páginas, tokens, estilos y animaciones con IDs estables y diffables.", style: "card_body" },
         ]
     }
-    let card2 = lienzo.model.Node {
+    let card2 = bloodframe.model.Node {
         id: "s2_card2", kind: "frame", name: "Render", fill: "$$color.card", radius: 24.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
         children: [
-            lienzo.model.Node { id: "s2_card2_num", kind: "text", text: "02", style: "card_num" },
-            lienzo.model.Node { id: "s2_card2_title", kind: "text", text: "Render liviano", style: "card_title" },
-            lienzo.model.Node { id: "s2_card2_body", kind: "text", text: "Cada página se mide con Blood Browser y se puede inspeccionar.", style: "card_body" },
+            bloodframe.model.Node { id: "s2_card2_num", kind: "text", text: "02", style: "card_num" },
+            bloodframe.model.Node { id: "s2_card2_title", kind: "text", text: "Render liviano", style: "card_title" },
+            bloodframe.model.Node { id: "s2_card2_body", kind: "text", text: "Cada página se mide con Blood Browser y se puede inspeccionar.", style: "card_body" },
         ]
     }
-    let card3 = lienzo.model.Node {
+    let card3 = bloodframe.model.Node {
         id: "s2_card3", kind: "frame", name: "Salidas", fill: "$$color.card", radius: 24.0,
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
         children: [
-            lienzo.model.Node { id: "s2_card3_num", kind: "text", text: "03", style: "card_num" },
-            lienzo.model.Node { id: "s2_card3_title", kind: "text", text: "Todas las salidas", style: "card_title" },
-            lienzo.model.Node { id: "s2_card3_body", kind: "text", text: "HTML, SVG, PDF, PNG, film y video desde el mismo archivo.", style: "card_body" },
+            bloodframe.model.Node { id: "s2_card3_num", kind: "text", text: "03", style: "card_num" },
+            bloodframe.model.Node { id: "s2_card3_title", kind: "text", text: "Todas las salidas", style: "card_title" },
+            bloodframe.model.Node { id: "s2_card3_body", kind: "text", text: "HTML, SVG, PDF, PNG, film y video desde el mismo archivo.", style: "card_body" },
         ]
     }
-    let p2 = lienzo.model.Page {
+    let p2 = bloodframe.model.Page {
         id: "p_2", name: "Desarrollo"
         children: [
-            lienzo.model.Node {
+            bloodframe.model.Node {
                 id: "s2", kind: "frame", name: "Desarrollo", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 36.0, pad_x: 160.0, pad_y: 160.0 }
+                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 36.0, pad_x: 160.0, pad_y: 160.0 }
                 children: [
-                    lienzo.model.Node { id: "s2_kicker", kind: "text", text: "02 · CÓMO FUNCIONA", style: "kicker" },
-                    lienzo.model.Node { id: "s2_title", kind: "text", text: "Un documento, tres pasos", style: "title" },
-                    lienzo.model.Node {
+                    bloodframe.model.Node { id: "s2_kicker", kind: "text", text: "02 · CÓMO FUNCIONA", style: "kicker" },
+                    bloodframe.model.Node { id: "s2_title", kind: "text", text: "Un documento, tres pasos", style: "title" },
+                    bloodframe.model.Node {
                         id: "s2_cards", kind: "frame", w: 1600.0,
-                        layout: lienzo.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
+                        layout: bloodframe.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
                         children: [card1, card2, card3]
                     },
                 ]
             },
         ]
     }
-    let p3 = lienzo.model.Page {
+    let p3 = bloodframe.model.Page {
         id: "p_3", name: "Cierre"
         children: [
-            lienzo.model.Node {
+            bloodframe.model.Node {
                 id: "s3", kind: "frame", name: "Cierre", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
+                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
                 children: [
-                    lienzo.model.Node { id: "s3_kicker", kind: "text", text: "03 · LISTO", style: "kicker" },
-                    lienzo.model.Node { id: "s3_title", kind: "text", text: "De la idea\na la salida", style: "title" },
-                    lienzo.model.Node { id: "s3_text", kind: "text", text: "Exportá la presentación completa o una página suelta sin salir de la terminal.", style: "text", max_w: 1120.0 },
-                    lienzo.model.Node { id: "s3_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
+                    bloodframe.model.Node { id: "s3_kicker", kind: "text", text: "03 · LISTO", style: "kicker" },
+                    bloodframe.model.Node { id: "s3_title", kind: "text", text: "De la idea\na la salida", style: "title" },
+                    bloodframe.model.Node { id: "s3_text", kind: "text", text: "Exportá la presentación completa o una página suelta sin salir de la terminal.", style: "text", max_w: 1120.0 },
+                    bloodframe.model.Node { id: "s3_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
                 ]
             },
         ]
     }
-    lienzo.model.Doc {
-        version: lienzo.model.VERSION
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
         styles: [style_title, style_kicker, style_text, style_card_title, style_card_body, style_card_num]
@@ -328,94 +328,94 @@ priv fn deck(doc_name: str) -> lienzo.model.Doc {
     }
 }
 
-priv fn social(doc_name: str) -> lienzo.model.Doc {
-    let tokens = Vec.new<lienzo.model.Token>()
-    tokens.push(lienzo.model.Token { name: "color.bg", value: "#111827" })
-    tokens.push(lienzo.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(lienzo.model.Token { name: "color.soft", value: "#cbd5e1" })
-    tokens.push(lienzo.model.Token { name: "color.accent", value: "#fbbf24" })
-    tokens.push(lienzo.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #f97316 0%, #db2777 100%)" })
-    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = lienzo.model.StyleDef {
+priv fn social(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#111827" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
+    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#cbd5e1" })
+    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#fbbf24" })
+    tokens.push(bloodframe.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #f97316 0%, #db2777 100%)" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = bloodframe.model.StyleDef {
         name: "title"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 108.0, weight: 800, color: "$$color.ink", line_height: 108.0, letter_spacing: -30 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 108.0, weight: 800, color: "$$color.ink", line_height: 108.0, letter_spacing: -30 }
     }
-    let style_kicker = lienzo.model.StyleDef {
+    let style_kicker = bloodframe.model.StyleDef {
         name: "kicker"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
     }
-    let style_body = lienzo.model.StyleDef {
+    let style_body = bloodframe.model.StyleDef {
         name: "body"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 30.0, color: "$$color.soft", line_height: 42.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 30.0, color: "$$color.soft", line_height: 42.0 }
     }
-    let social_frame = lienzo.model.Node {
+    let social_frame = bloodframe.model.Node {
         id: "social", kind: "frame", name: "Pieza social", w: 1080.0, h: 1080.0, fill: "$$color.bg",
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad: 88.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad: 88.0 }
         children: [
-            lienzo.model.Node { id: "sun", kind: "ellipse", name: "Sol", w: 300.0, h: 300.0, fill: "$$grad.sun", has_pos: true, pos_x: 700.0, pos_y: 690.0 },
-            lienzo.model.Node { id: "kicker", kind: "text", text: "LIENZO · REDES", style: "kicker" },
-            lienzo.model.Node { id: "title", kind: "text", text: "Un diseño,\ntodas las salidas", style: "title" },
-            lienzo.model.Node { id: "body", kind: "text", text: "Piezas para redes, carteles, impresos y presentaciones desde un mismo documento.", style: "body", max_w: 760.0 },
-            lienzo.model.Node {
+            bloodframe.model.Node { id: "sun", kind: "ellipse", name: "Sol", w: 300.0, h: 300.0, fill: "$$grad.sun", has_pos: true, pos_x: 700.0, pos_y: 690.0 },
+            bloodframe.model.Node { id: "kicker", kind: "text", text: "BLOODFRAME · REDES", style: "kicker" },
+            bloodframe.model.Node { id: "title", kind: "text", text: "Un diseño,\ntodas las salidas", style: "title" },
+            bloodframe.model.Node { id: "body", kind: "text", text: "Piezas para redes, carteles, impresos y presentaciones desde un mismo documento.", style: "body", max_w: 760.0 },
+            bloodframe.model.Node {
                 id: "cta", kind: "frame", name: "Llamada", w: 620.0, h: 76.0, radius: 38.0, fill: "$$color.ink",
-                layout: lienzo.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 36.0 }
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 36.0 }
                 children: [
-                    lienzo.model.Node { id: "cta_label", kind: "text", text: "Exportá PDF, SVG, PNG o video", size: 24.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 30.0 },
+                    bloodframe.model.Node { id: "cta_label", kind: "text", text: "Exportá PDF, SVG, PNG o video", size: 24.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 30.0 },
                 ]
             },
         ]
     }
-    lienzo.model.Doc {
-        version: lienzo.model.VERSION
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
         styles: [style_title, style_kicker, style_body]
-        pages: [lienzo.model.Page { id: "p_1", name: "Pieza", children: [social_frame] }]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Pieza", children: [social_frame] }]
     }
 }
 
-priv fn a4(doc_name: str) -> lienzo.model.Doc {
-    let tokens = Vec.new<lienzo.model.Token>()
-    tokens.push(lienzo.model.Token { name: "color.bg", value: "#f7f1e5" })
-    tokens.push(lienzo.model.Token { name: "color.ink", value: "#1a1a1a" })
-    tokens.push(lienzo.model.Token { name: "color.soft", value: "#3d3a35" })
-    tokens.push(lienzo.model.Token { name: "color.accent", value: "#b42318" })
-    tokens.push(lienzo.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = lienzo.model.StyleDef {
+priv fn a4(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#f7f1e5" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#1a1a1a" })
+    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#3d3a35" })
+    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#b42318" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    let style_title = bloodframe.model.StyleDef {
         name: "title"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 148.0, weight: 800, color: "$$color.ink", line_height: 150.0, letter_spacing: -40 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 148.0, weight: 800, color: "$$color.ink", line_height: 150.0, letter_spacing: -40 }
     }
-    let style_kicker = lienzo.model.StyleDef {
+    let style_kicker = bloodframe.model.StyleDef {
         name: "kicker"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
     }
-    let style_body = lienzo.model.StyleDef {
+    let style_body = bloodframe.model.StyleDef {
         name: "body"
-        node: lienzo.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, color: "$$color.soft", line_height: 46.0 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, color: "$$color.soft", line_height: 46.0 }
     }
-    let a4_frame = lienzo.model.Node {
+    let a4_frame = bloodframe.model.Node {
         id: "a4", kind: "frame", name: "Afiche A4", w: 1240.0, h: 1754.0, fill: "$$color.bg",
-        layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad: 96.0 }
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad: 96.0 }
         children: [
-            lienzo.model.Node { id: "kicker", kind: "text", text: "AFICHE A4 · 150 PPP", style: "kicker" },
-            lienzo.model.Node { id: "title", kind: "text", text: "Diseño\nen serio", style: "title" },
-            lienzo.model.Node { id: "body", kind: "text", text: "Carteles, afiches y piezas de impresión con medidas reales, curvas y tipografía propia.", style: "body", max_w: 880.0 },
-            lienzo.model.Node { id: "wave", kind: "path", name: "Onda", w: 1048.0, h: 260.0, d: "M 0 210 C 240 30, 560 30, 1048 190 L 1048 260 L 0 260 Z", fill: "$$color.accent", has_pos: true, pos_x: 96.0, pos_y: 1310.0 },
-            lienzo.model.Node {
+            bloodframe.model.Node { id: "kicker", kind: "text", text: "AFICHE A4 · 150 PPP", style: "kicker" },
+            bloodframe.model.Node { id: "title", kind: "text", text: "Diseño\nen serio", style: "title" },
+            bloodframe.model.Node { id: "body", kind: "text", text: "Carteles, afiches y piezas de impresión con medidas reales, curvas y tipografía propia.", style: "body", max_w: 880.0 },
+            bloodframe.model.Node { id: "wave", kind: "path", name: "Onda", w: 1048.0, h: 260.0, d: "M 0 210 C 240 30, 560 30, 1048 190 L 1048 260 L 0 260 Z", fill: "$$color.accent", has_pos: true, pos_x: 96.0, pos_y: 1310.0 },
+            bloodframe.model.Node {
                 id: "footer", kind: "frame", name: "Cierre", w: 820.0, has_pos: true, pos_x: 96.0, pos_y: 1560.0,
-                layout: lienzo.model.Layout { mode: "stack", dir: "col", gap: 8.0 }
+                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 8.0 }
                 children: [
-                    lienzo.model.Node { id: "footer_title", kind: "text", text: "Lienzo · impresión", size: 30.0, weight: 700, color: "$$color.ink", font: "$$font.sans", line_height: 38.0 },
-                    lienzo.model.Node { id: "footer_note", kind: "text", text: "1240 × 1754 px ≈ 210 × 297 mm a 150 ppp", size: 22.0, color: "$$color.soft", font: "$$font.sans", line_height: 30.0 },
+                    bloodframe.model.Node { id: "footer_title", kind: "text", text: "Blood Frame · impresión", size: 30.0, weight: 700, color: "$$color.ink", font: "$$font.sans", line_height: 38.0 },
+                    bloodframe.model.Node { id: "footer_note", kind: "text", text: "1240 × 1754 px ≈ 210 × 297 mm a 150 ppp", size: 22.0, color: "$$color.soft", font: "$$font.sans", line_height: 30.0 },
                 ]
             },
         ]
     }
-    lienzo.model.Doc {
-        version: lienzo.model.VERSION
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
         styles: [style_title, style_kicker, style_body]
-        pages: [lienzo.model.Page { id: "p_1", name: "A4", children: [a4_frame] }]
+        pages: [bloodframe.model.Page { id: "p_1", name: "A4", children: [a4_frame] }]
     }
 }

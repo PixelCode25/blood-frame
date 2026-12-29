@@ -18,7 +18,7 @@ Investigado el 2026-12-28 en la web (sitio de Blood, GitHub, blog de Context.dev
 - Herramientas: un solo comando `blood` (build, check, lint, test, bench, profile, pkg, LSP). Editores: VS Code, Zed, Neovim, Sublime. Skill para agentes en `skills/blood/SKILL.md`.
 - Plataformas: macOS 15+ Apple Silicon; Linux x86-64 (glibc 2.27+, Clang 16+, CPU Haswell/Zen o más nuevo); Linux arm64 (Graviton2/Pi 5 o más nuevo); Windows 10/11 x86-64 experimental. Compilador **autohospedado** (`compiler/`).
 - Instalación (NO ejecutada): `curl -fsSL https://blood-lang.org/install.sh | sh` → binario en `~/.blood/bin`. `blood update` actualiza. Caché en `~/.cache/blood`.
-- Paquetes propios útiles para Lienzo (en `pkg/` del mismo repo):
+- Paquetes propios útiles para Blood Frame (en `pkg/` del mismo repo):
   - **Gráficos:** `image` (decodifica, redimensiona y codifica imágenes; también ABI C/WebAssembly), `svg` (parsea SVG y lo dibuja en CPU), `color`, `motion` (resortes, curvas de easing, secuencias), `shader` (WGSL que también corre en CPU), `gpu` (simulador).
   - **UI:** `ui` (ventanas nativas macOS/Linux/Windows + iOS/Android/web; controles, layout, texto, animación), `tui`, `terminal`, `ui.doc`, `ui.render_plan`, `ui.tokens`.
   - **Protocolo y datos:** `http` (HTTP/1.1 y /2, cliente y servidor, routing, SSE, WebSocket; `http.h3` early), `mcp` y `mcp.stdio` (early), `jsonrpc` (early), `toml`, `yaml`, `csv`, `xml`, `md`, `pdf` (lee/divide/une PDF y extrae texto), `mermaid` (diagramas a SVG), `diff` (diffs, parches y merge en tres vías), `regex`, `zip`, `bsqlite`.
@@ -53,7 +53,7 @@ Investigado el 2026-12-28 en la web (sitio de Blood, GitHub, blog de Context.dev
   `let state = browser.State.new(900.0, true); state.navigate("index.html", true)?`
 - Sirve como prueba de que los paquetes del motor se pueden embeber en otro programa Blood; es más chico y menos completo que Blood Browser (y de un tercero, no de Context.dev).
 
-## 4. Qué implica para Lienzo
+## 4. Qué implica para Blood Frame
 
 - La parte más difícil de un editor headless (layout, fuentes con shaping/bidi, rasterizado, pintura) ya está escrita en Blood y es MIT (Blood Browser) o reusable como librería (blood-web).
 - Con Blood Browser como subproceso se obtiene casi gratis: screenshot PNG/JPEG, PDF, `eval` para medir cajas (`getBoundingClientRect`, `scrollWidth/Height`, `getClientRects`), MCP y CDP.

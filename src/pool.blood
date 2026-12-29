@@ -1,7 +1,7 @@
-namespace lienzo.pool
+namespace bloodframe.pool
 
 /// Minimal HTTP/1.1 client for an already running `blood-browser serve`.
-/// Enabled when LIENZO_RENDERER is set to http://127.0.0.1:<port> (or localhost).
+/// Enabled when BLOODFRAME_RENDERER is set to http://127.0.0.1:<port> (or localhost).
 pub struct Reply { pub ok: bool, pub status: u64, pub body: Vec<u8>, pub message: str }
 
 priv fn parse_port(url: str) -> Option<u16> {
@@ -21,16 +21,16 @@ priv fn parse_port(url: str) -> Option<u16> {
     }
 }
 
-/// Port of the shared renderer configured in LIENZO_RENDERER, if any.
+/// Port of the shared renderer configured in BLOODFRAME_RENDERER, if any.
 pub fn configured_port() -> Option<u16> needs { std.sys.Env } {
-    match std.sys.Env.var("LIENZO_RENDERER") {
+    match std.sys.Env.var("BLOODFRAME_RENDERER") {
         .Some(url) => parse_port(url),
         .None => .None,
     }
 }
 
 pub fn env_mode() -> bool needs { std.sys.Env } {
-    match std.sys.Env.var("LIENZO_RENDERER") {
+    match std.sys.Env.var("BLOODFRAME_RENDERER") {
         .Some(url) => !url.trim().is_empty(),
         .None => false,
     }

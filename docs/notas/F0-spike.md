@@ -17,7 +17,7 @@ Creados por conveniencia: symlinks `~/.local/bin/blood` y `~/.local/bin/blood-br
 
 ## Prueba 2 — Página real de terrenos
 
-Página: `~/Documents/Programación/Encargos/Trabajo Terrenos/web/dist/index.html` (2,2 MB con assets; HTML con CSS externo, fuentes variables Fraunces/Inter propias, imágenes webp, lazy-loading).
+Página: HTML real de prueba (2,2 MB con assets; CSS externo, fuentes variables Fraunces/Inter propias, imágenes webp, lazy-loading).
 Referencia: capturas hechas con Brave en `/tmp/opencode/review2/pub_1440.png` y `pub_390.png`.
 
 ### Mediciones
@@ -64,7 +64,7 @@ Adjuntos en `docs/notas/f0/`: `terrenos_1440_vp.png`, `terrenos_390_vp.png`, `mi
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-T="$HOME/Documents/Programación/Encargos/Trabajo Terrenos/web/dist"
+T="/ruta/a/pagina-real"  # carpeta con index.html y assets
 blood-browser screenshot --viewport 1440x900 --full-page -o out.png "file://$T/index.html"
 blood-browser eval --viewport 1440x900 --script 'document.title' "file://$T/index.html"
 blood-browser pdf --viewport 1440x900 -o out.pdf "file://$T/index.html"

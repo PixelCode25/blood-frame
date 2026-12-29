@@ -1,28 +1,28 @@
-namespace lienzo.batch_tests
+namespace bloodframe.batch_tests
 
 test "batch applies adds updates tokens" {
-    let d = lienzo.model.blank("Batch")
+    let d = bloodframe.model.blank("Batch")
     let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"text\",\"text\":\"Hola\",\"size\":16,\"color\":\"#000\"}},{\"op\":\"token_set\",\"name\":\"color.accent\",\"value\":\"#ff3366\"},{\"op\":\"update\",\"id\":\"f_1\",\"patch\":{\"fill\":\"#101010\"}}]}"
-    let out = lienzo.batch.apply_text(d, payload)?
+    let out = bloodframe.batch.apply_text(d, payload)?
     assert out.ops == 3
-    assert lienzo.model.count_nodes(out.doc) == 2
-    let n = lienzo.model.find_node(out.doc, "t_1")?
+    assert bloodframe.model.count_nodes(out.doc) == 2
+    let n = bloodframe.model.find_node(out.doc, "t_1")?
     assert n.text == "Hola"
-    let f = lienzo.model.find_node(out.doc, "f_1")?
+    let f = bloodframe.model.find_node(out.doc, "f_1")?
     assert f.fill == "#101010"
     assert out.doc.tokens.len() == 4
 }
 
 test "batch reports culprit op" {
-    let d = lienzo.model.blank("Batch")
+    let d = bloodframe.model.blank("Batch")
     let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"rect\",\"w\":10,\"h\":10,\"fill\":\"#fff\"}},{\"op\":\"update\",\"id\":\"r_999\",\"patch\":{\"w\":20}}]}"
-    let caught = try { let _ = lienzo.batch.apply_text(d, payload)?; false } catch { lienzo.batch.BatchError { index, op, .. } => index == 2 && op == "update r_999", std.json.Bad { .. } => false }
+    let caught = try { let _ = bloodframe.batch.apply_text(d, payload)?; false } catch { bloodframe.batch.BatchError { index, op, .. } => index == 2 && op == "update r_999", std.json.Bad { .. } => false }
     assert caught
 }
 
 test "batch final validation rolls back" {
-    let d = lienzo.model.blank("Batch")
+    let d = bloodframe.model.blank("Batch")
     let bad = "{\"ops\":[{\"op\":\"update\",\"id\":\"f_1\",\"patch\":{\"fill\":\"$$color.bg\"}},{\"op\":\"token_remove\",\"name\":\"color.bg\"}]}"
-    let caught = try { let _ = lienzo.batch.apply_text(d, bad)?; false } catch { lienzo.batch.BatchError { op, .. } => op == "validate", std.json.Bad { .. } => false }
+    let caught = try { let _ = bloodframe.batch.apply_text(d, bad)?; false } catch { bloodframe.batch.BatchError { op, .. } => op == "validate", std.json.Bad { .. } => false }
     assert caught
 }

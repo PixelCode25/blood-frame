@@ -1,4 +1,4 @@
-namespace lienzo.backend
+namespace bloodframe.backend
 
 /// Result of a screenshot invocation.
 pub struct ShotResult { ok: bool, code: u8, message: str }
@@ -126,10 +126,10 @@ priv fn inline_html(html_url: str) -> Option<str> needs { std.sys.Fs } {
 /// selector = "" captures the whole page; otherwise capture that CSS selector.
 /// scale = "" keeps the default device scale (1); otherwise it is passed as --scale.
 pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool, selector: str, scale: str) -> ShotResult needs { std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Net } {
-    if lienzo.pool.env_mode() {
-        let port = match lienzo.pool.configured_port() {
+    if bloodframe.pool.env_mode() {
+        let port = match bloodframe.pool.configured_port() {
             .Some(p) => p,
-            .None => return ShotResult { ok: false, code: 2, message: "LIENZO_RENDERER debe ser http://127.0.0.1:<puerto>" },
+            .None => return ShotResult { ok: false, code: 2, message: "BLOODFRAME_RENDERER debe ser http://127.0.0.1:<puerto>" },
         }
         let html = match inline_html(html_url) {
             .Some(x) => x,
@@ -139,7 +139,7 @@ pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool,
         body.push(",\"selector\":${std.json.encode(selector)}")
         if !scale.is_empty() { body.push(",\"scale\":${scale}") }
         body.push("}")
-        let rep = lienzo.pool.post(port, "/v1/screenshot", body)
+        let rep = bloodframe.pool.post(port, "/v1/screenshot", body)
         if !rep.ok { return ShotResult { ok: false, code: 6, message: rep.message } }
         let wrote = try { std.sys.Fs.write(png_path, rep.body)?; true } catch { std.sys.IoError { .. } => false }
         if !wrote { return ShotResult { ok: false, code: 3, message: "no se pudo escribir $png_path" } }
@@ -213,17 +213,17 @@ pub fn pdf(html_url: str, pdf_path: str, w: u64, h: u64) -> ShotResult needs { s
 
 /// Evaluate a JavaScript snippet on html_url and return its JSON stdout.
 pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs { std.sys.Process, std.sys.Env, std.sys.Fs, std.sys.Net } {
-    if lienzo.pool.env_mode() {
-        let port = match lienzo.pool.configured_port() {
+    if bloodframe.pool.env_mode() {
+        let port = match bloodframe.pool.configured_port() {
             .Some(p) => p,
-            .None => return EvalResult { ok: false, code: 2, json: "", message: "LIENZO_RENDERER debe ser http://127.0.0.1:<puerto>" },
+            .None => return EvalResult { ok: false, code: 2, json: "", message: "BLOODFRAME_RENDERER debe ser http://127.0.0.1:<puerto>" },
         }
         let html = match inline_html(html_url) {
             .Some(x) => x,
             .None => return EvalResult { ok: false, code: 3, json: "", message: "no se pudo leer el HTML para el renderer compartido" },
         }
         let body = "{\"html\":${std.json.encode(html)},\"width\":${w},\"height\":${h},\"script\":${std.json.encode(script)}}"
-        let rep = lienzo.pool.post(port, "/v1/evaluate", body)
+        let rep = bloodframe.pool.post(port, "/v1/evaluate", body)
         if !rep.ok { return EvalResult { ok: false, code: 6, json: "", message: rep.message } }
         let js = try { std.bytes.to_str(rep.body.view_of())? } catch { _ => "" }
         return EvalResult { ok: true, code: 0, json: js.trim().clone(), message: "" }
@@ -254,7 +254,7 @@ pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs
     EvalResult { ok: ok, code: exit_code(out.status), json: json_out, message: msg }
 }
 
-/// Script run by `lienzo export --svg`: walks the rendered DOM and returns
+/// Script run by `bloodframe export --svg`: walks the rendered DOM and returns
 /// geometry, computed paint values and text line boxes (hundredths of px) as JSON.
 pub fn svg_script() -> str {
     """
@@ -407,7 +407,7 @@ pub fn svg_script() -> str {
 """
 }
 
-/// Script run by `lienzo inspect`: walks the rendered DOM and returns boxes,
+/// Script run by `bloodframe inspect`: walks the rendered DOM and returns boxes,
 /// computed styles and layout alerts as one JSON object.
 pub fn inspect_script() -> str {
     """

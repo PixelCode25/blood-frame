@@ -1,4 +1,4 @@
-namespace lienzo.model
+namespace bloodframe.model
 
 /// Document format version understood by this build.
 pub const VERSION: u64 = 4

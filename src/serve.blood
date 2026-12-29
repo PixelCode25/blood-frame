@@ -1,4 +1,4 @@
-namespace lienzo.serve
+namespace bloodframe.serve
 
 pub const DEFAULT_PORT: u16 = 4173
 
@@ -106,11 +106,11 @@ priv fn text_body(msg: str) -> Vec<u8> {
     std.bytes.of_str(msg)
 }
 
-priv fn load_doc() -> Option<lienzo.model.Doc> needs { std.sys.Fs } {
+priv fn load_doc() -> Option<bloodframe.model.Doc> needs { std.sys.Fs } {
     try {
         let text = std.sys.Fs.read_text("doc.json")?
-        let d = lienzo.model.parse(text)?
-        lienzo.model.validate(d)?
+        let d = bloodframe.model.parse(text)?
+        bloodframe.model.validate(d)?
         .Some(d)
     } catch {
         _ => .None,
@@ -176,7 +176,7 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
             .Some(d) => {
                 let doc = d
                 let page = ""
-                let html = lienzo.html.compile_with_prefix(doc, page, "/assets/")
+                let html = bloodframe.html.compile_with_prefix(doc, page, "/assets/")
                 html.push(reload_script())
                 respond(fd_raw, "200 OK", "text/html; charset=utf-8", std.bytes.of_str(html))
             },
@@ -219,13 +219,13 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
     respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("no encontrado\n"))
 }
 
-/// Serve the current directory's Lienzo project over HTTP until interrupted.
+/// Serve the current directory's Blood Frame project over HTTP until interrupted.
 pub fn run(port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net } {
     let listener = try {
         std.sys.Net.listen(std.sys.SocketAddr.localhost(port), std.sys.ListenOptions {})?
     } catch {
         std.sys.IoError { .. } => {
-            std.sys.Stdio.eprintln("lienzo serve: no se pudo escuchar en el puerto $port")
+            std.sys.Stdio.eprintln("bloodframe serve: no se pudo escuchar en el puerto $port")
             return 1
         },
     }
@@ -240,7 +240,7 @@ pub fn run(port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net } {
         let _ = std.os.into_raw(move l)
         match client {
             .None => {
-                std.sys.Stdio.eprintln("lienzo serve: terminó el accept")
+                std.sys.Stdio.eprintln("bloodframe serve: terminó el accept")
                 break
             },
             .Some(cfd) => {

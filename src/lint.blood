@@ -1,4 +1,4 @@
-namespace lienzo.lint
+namespace bloodframe.lint
 
 pub struct LintOut { pub json: str, pub count: u64 }
 
@@ -32,7 +32,7 @@ priv fn parse_hex(raw: str) -> Option<(u64, u64, u64)> {
     .Some((r1.to_u64() * 16 + r2.to_u64(), g1.to_u64() * 16 + g2.to_u64(), b1.to_u64() * 16 + b2.to_u64()))
 }
 
-fn resolve_color(value: str, tokens: Vec<lienzo.model.Token>) -> str {
+fn resolve_color(value: str, tokens: Vec<bloodframe.model.Token>) -> str {
     if value.starts_with("$") {
         let name = value[1..value.len()]
         for t in tokens {
@@ -74,16 +74,16 @@ priv fn push_issue(mut items: Vec<str>, kind: str, id: str, page: str, message: 
     items.push(s)
 }
 
-priv fn family_declared(fonts: Vec<lienzo.model.FontFace>, family: str) -> bool {
+priv fn family_declared(fonts: Vec<bloodframe.model.FontFace>, family: str) -> bool {
     for f in fonts {
         if f.family == family { return true }
     }
     false
 }
 
-priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>, fonts: Vec<lienzo.model.FontFace>, bg: (u64, u64, u64), mut items: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn walk(n: bloodframe.model.Node, page_id: str, tokens: Vec<bloodframe.model.Token>, fonts: Vec<bloodframe.model.FontFace>, bg: (u64, u64, u64), mut items: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let own_bg = bg
-    if !n.fill.is_empty() && !lienzo.model.is_gradient(n.fill) {
+    if !n.fill.is_empty() && !bloodframe.model.is_gradient(n.fill) {
         let fv = resolve_color(n.fill, tokens.clone())
         match parse_hex(fv) {
             .Some(c) => { own_bg = c },
@@ -139,12 +139,12 @@ priv fn walk(n: lienzo.model.Node, page_id: str, tokens: Vec<lienzo.model.Token>
 }
 
 /// Static lint: empty text, missing image/icon assets, undeclared fonts and WCAG contrast of text nodes.
-pub fn lint_doc(d: lienzo.model.Doc) -> LintOut needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn lint_doc(d: bloodframe.model.Doc) -> LintOut needs { std.sys.Fs } fails { std.sys.IoError } {
     let items = Vec.new<str>()
     let white: (u64, u64, u64) = (255, 255, 255)
     for p in d.pages {
         for ch in p.children {
-            walk(lienzo.model.resolve_tree(d, ch), p.id.clone(), d.tokens.clone(), d.fonts.clone(), white, mut items)?
+            walk(bloodframe.model.resolve_tree(d, ch), p.id.clone(), d.tokens.clone(), d.fonts.clone(), white, mut items)?
         }
     }
     let out = "["

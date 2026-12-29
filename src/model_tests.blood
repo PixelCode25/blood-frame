@@ -1,12 +1,12 @@
-namespace lienzo.model_tests
+namespace bloodframe.model_tests
 
 test "blank document round trips canonically" {
-    let d = lienzo.model.blank("Demo")
-    let a = lienzo.model.to_json(d)
-    let d2 = lienzo.model.parse(a)?
-    let b = lienzo.model.to_json(d2)
+    let d = bloodframe.model.blank("Demo")
+    let a = bloodframe.model.to_json(d)
+    let d2 = bloodframe.model.parse(a)?
+    let b = bloodframe.model.to_json(d2)
     assert a == b
-    lienzo.model.validate(d2)?
+    bloodframe.model.validate(d2)?
     assert d2.pages.len() == 1
     assert d2.pages[0].children.len() == 1
     assert d2.pages[0].children[0].layout.mode == "stack"
@@ -31,8 +31,8 @@ test "parses fields in any order and nested children" {
   "tokens": { "color.brand": "#ff0000" }
 }
 """
-    let d = lienzo.model.parse(text)?
-    lienzo.model.validate(d)?
+    let d = bloodframe.model.parse(text)?
+    bloodframe.model.validate(d)?
     assert d.name == "Otro"
     assert d.pages[0].id == "p_a"
     let f = d.pages[0].children[0]
@@ -41,67 +41,67 @@ test "parses fields in any order and nested children" {
     assert f.children[0].kind == "text"
     assert f.children[0].text == "Hola mundo"
     assert d.tokens.len() == 1 && d.tokens[0].name == "color.brand"
-    let canon = lienzo.model.to_json(d)
+    let canon = bloodframe.model.to_json(d)
     assert canon.contains("\"gap\": 8")
-    assert lienzo.model.escape("a\"b\\c\nd") == "a\\\"b\\\\c\\nd"
+    assert bloodframe.model.escape("a\"b\\c\nd") == "a\\\"b\\\\c\\nd"
 }
 
 test "rejects unknown token reference and duplicate ids" {
     let text = "{ \"version\": 1, \"name\": \"X\", \"tokens\": {}, \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"f_1\", \"type\": \"rect\", \"fill\": \"$$color.nope\" } ] } ] }"
-    let d = lienzo.model.parse(text)?
-    let err = try { lienzo.model.validate(d)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d = bloodframe.model.parse(text)?
+    let err = try { bloodframe.model.validate(d)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert err.contains("unknown token reference")
     let text2 = "{ \"version\": 1, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"f_1\", \"type\": \"rect\" }, { \"id\": \"f_1\", \"type\": \"rect\" } ] } ] }"
-    let d2 = lienzo.model.parse(text2)?
-    let err2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d2 = bloodframe.model.parse(text2)?
+    let err2 = try { bloodframe.model.validate(d2)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert err2.contains("duplicate id")
 }
 
 test "wrong version and bad json fail cleanly" {
     let text = "{ \"version\": 9, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\" } ] }"
-    let d = lienzo.model.parse(text)?
-    let err = try { lienzo.model.validate(d)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d = bloodframe.model.parse(text)?
+    let err = try { bloodframe.model.validate(d)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert err.contains("unsupported version")
-    let bad = try { let _ = lienzo.model.parse("{ nope")?; "" } catch { std.json.Bad { .. } => "bad", _ => "other" }
+    let bad = try { let _ = bloodframe.model.parse("{ nope")?; "" } catch { std.json.Bad { .. } => "bad", _ => "other" }
     assert bad == "bad"
 }
 
 test "handles utf8 names and tokens" {
-    let d = lienzo.model.blank("Diseño")
-    let text = lienzo.model.to_json(d)
+    let d = bloodframe.model.blank("Diseño")
+    let text = bloodframe.model.to_json(d)
     assert text.contains("Diseño")
-    let d2 = lienzo.model.parse(text)?
+    let d2 = bloodframe.model.parse(text)?
     assert d2.name == "Diseño"
-    assert lienzo.model.escape("ñandú") == "ñandú"
+    assert bloodframe.model.escape("ñandú") == "ñandú"
 }
 
 test "html escapes attributes keeping utf8" {
-    assert lienzo.html.escape_attr("a<b> & \"ñ\"") == "a&lt;b&gt; &amp; &quot;ñ&quot;"
+    assert bloodframe.html.escape_attr("a<b> & \"ñ\"") == "a&lt;b&gt; &amp; &quot;ñ&quot;"
 }
 
 test "sets and removes tokens" {
-    let d = lienzo.model.blank("Tokens")
-    let d2 = lienzo.model.set_token(d, "color.accent", "#ff3366")?
+    let d = bloodframe.model.blank("Tokens")
+    let d2 = bloodframe.model.set_token(d, "color.accent", "#ff3366")?
     assert d2.tokens.len() == 4
-    let d3 = lienzo.model.set_token(d2, "color.accent", "#00aa88")?
+    let d3 = bloodframe.model.set_token(d2, "color.accent", "#00aa88")?
     assert d3.tokens.len() == 4
-    let d4 = lienzo.model.remove_token(d3, "color.accent")?
+    let d4 = bloodframe.model.remove_token(d3, "color.accent")?
     assert d4.tokens.len() == 3
 }
 
 test "rejects bad token names and values" {
-    let d = lienzo.model.blank("Tokens")
-    assert (try { lienzo.model.set_token(d, "bad name", "#fff")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
-    assert (try { lienzo.model.set_token(d, "ok", "a;b")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
-    assert (try { lienzo.model.remove_token(d, "nope")?; false } catch { lienzo.model.Invalid { .. } => true }) == true
+    let d = bloodframe.model.blank("Tokens")
+    assert (try { bloodframe.model.set_token(d, "bad name", "#fff")?; false } catch { bloodframe.model.Invalid { .. } => true }) == true
+    assert (try { bloodframe.model.set_token(d, "ok", "a;b")?; false } catch { bloodframe.model.Invalid { .. } => true }) == true
+    assert (try { bloodframe.model.remove_token(d, "nope")?; false } catch { bloodframe.model.Invalid { .. } => true }) == true
 }
 
 test "v1 documents parse and save as v4" {
     let text = "{ \"version\": 1, \"name\": \"Viejo\", \"pages\": [ { \"id\": \"p_1\" } ] }"
-    let d = lienzo.model.parse(text)?
+    let d = bloodframe.model.parse(text)?
     assert d.version == 4
-    lienzo.model.validate(d)?
-    let canon = lienzo.model.to_json(d)
+    bloodframe.model.validate(d)?
+    let canon = bloodframe.model.to_json(d)
     assert canon.contains("\"version\": 4")
 }
 
@@ -198,30 +198,30 @@ test "v2 styles, fonts, grid and geometry round trip and resolve" {
   ]
 }
 """
-    let d = lienzo.model.parse(text)?
-    lienzo.model.validate(d)?
-    let canon = lienzo.model.to_json(d)
-    let d2 = lienzo.model.parse(canon)?
-    assert lienzo.model.to_json(d2) == canon
+    let d = bloodframe.model.parse(text)?
+    bloodframe.model.validate(d)?
+    let canon = bloodframe.model.to_json(d)
+    let d2 = bloodframe.model.parse(canon)?
+    assert bloodframe.model.to_json(d2) == canon
     assert d.fonts.len() == 2 && d.fonts[0].weight == "100 900"
     assert d.fonts[1].style == "italic"
     assert d.styles.len() == 2
-    let card = lienzo.model.find_node(d, "c")?
-    let rc = lienzo.model.apply_style(d, card)
+    let card = bloodframe.model.find_node(d, "c")?
+    let rc = bloodframe.model.apply_style(d, card)
     assert rc.radius == 22.0
     assert rc.fill == "$$color.ink"
     assert rc.stroke == "$$color.ink" && rc.stroke_w == 1.0
     assert rc.shadow == "0 18px 40px rgba(20,35,27,0.10)"
     assert rc.layout.mode == "stack" && rc.layout.pad_x == 26.0 && rc.layout.pad_y == 24.0
-    let t = lienzo.model.find_node(d, "t")?
-    let rt = lienzo.model.apply_style(d, t)
+    let t = bloodframe.model.find_node(d, "t")?
+    let rt = bloodframe.model.apply_style(d, t)
     assert rt.font == "Inter" && rt.size == 14.0 && rt.weight == 600 && rt.line_height == 18.0 && rt.italic
-    let abs = lienzo.model.find_node(d, "abs")?
+    let abs = bloodframe.model.find_node(d, "abs")?
     assert abs.has_pos && abs.pos_x == 12.0 && abs.pos_y == -4.0
     assert abs.min_w == 5.0 && abs.max_w == 20.0
-    let grid = lienzo.model.find_node(d, "grid")?
+    let grid = bloodframe.model.find_node(d, "grid")?
     assert grid.layout.mode == "grid" && grid.layout.cols == 3
-    let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
+    let html = bloodframe.html.compile_with_prefix(d, "", "../../assets/")
     assert html.contains("@font-face")
     assert html.contains("url(\"../../assets/fonts/fraunces.woff2\") format(\"woff2\")")
     assert html.contains("font-weight: 100 900")
@@ -237,24 +237,24 @@ test "v2 styles, fonts, grid and geometry round trip and resolve" {
 
 test "v2 validation rejects bad fonts, styles and grids" {
     let bad_style = "{ \"version\": 2, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"r\", \"type\": \"rect\", \"style\": \"$$nope\" } ] } ] }"
-    let d1 = lienzo.model.parse(bad_style)?
-    let e1 = try { lienzo.model.validate(d1)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d1 = bloodframe.model.parse(bad_style)?
+    let e1 = try { bloodframe.model.validate(d1)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e1.contains("unknown style")
     let bad_font = "{ \"version\": 2, \"name\": \"X\", \"fonts\": [ { \"family\": \"Inter\", \"src\": \"fonts/i.woff2\", \"weight\": \"heavy\" } ], \"pages\": [ { \"id\": \"p_1\" } ] }"
-    let d2 = lienzo.model.parse(bad_font)?
-    let e2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d2 = bloodframe.model.parse(bad_font)?
+    let e2 = try { bloodframe.model.validate(d2)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e2.contains("invalid weight")
     let escape_font = "{ \"version\": 2, \"name\": \"X\", \"fonts\": [ { \"family\": \"Inter\", \"src\": \"../secreto.woff2\" } ], \"pages\": [ { \"id\": \"p_1\" } ] }"
-    let d3 = lienzo.model.parse(escape_font)?
-    let e3 = try { lienzo.model.validate(d3)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d3 = bloodframe.model.parse(escape_font)?
+    let e3 = try { bloodframe.model.validate(d3)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e3.contains("relative to assets")
     let bad_grid = "{ \"version\": 2, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"g\", \"type\": \"frame\", \"layout\": { \"mode\": \"grid\", \"cols\": 0 } } ] } ] }"
-    let d4 = lienzo.model.parse(bad_grid)?
-    let e4 = try { lienzo.model.validate(d4)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d4 = bloodframe.model.parse(bad_grid)?
+    let e4 = try { bloodframe.model.validate(d4)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e4.contains("cols")
     let stray_cols = "{ \"version\": 2, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"g\", \"type\": \"frame\", \"layout\": { \"mode\": \"stack\", \"cols\": 2 } } ] } ] }"
-    let d5 = lienzo.model.parse(stray_cols)?
-    let e5 = try { lienzo.model.validate(d5)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d5 = bloodframe.model.parse(stray_cols)?
+    let e5 = try { bloodframe.model.validate(d5)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e5.contains("not grid")
 }
 
@@ -280,58 +280,58 @@ test "v2 parses to v4 and round-trips ellipse, icon and letter_spacing" {
   ]
 }
 """
-    let d = lienzo.model.parse(text)?
+    let d = bloodframe.model.parse(text)?
     assert d.version == 4
-    lienzo.model.validate(d)?
-    let canon = lienzo.model.to_json(d)
+    bloodframe.model.validate(d)?
+    let canon = bloodframe.model.to_json(d)
     assert canon.contains("\"version\": 4")
     assert canon.contains("\"type\": \"ellipse\"")
     assert canon.contains("\"type\": \"icon\"")
     assert canon.contains("\"src\": \"icons/wa.svg\"")
     assert canon.contains("\"letter_spacing\": -30")
-    let d2 = lienzo.model.parse(canon)?
-    assert lienzo.model.to_json(d2) == canon
-    let el = lienzo.model.find_node(d, "dot")?
+    let d2 = bloodframe.model.parse(canon)?
+    assert bloodframe.model.to_json(d2) == canon
+    let el = bloodframe.model.find_node(d, "dot")?
     assert el.kind == "ellipse"
-    let ic = lienzo.model.find_node(d, "wa")?
+    let ic = bloodframe.model.find_node(d, "wa")?
     assert ic.kind == "icon" && ic.src == "icons/wa.svg" && ic.fill == "$$color.ink"
-    let t = lienzo.model.find_node(d, "t")?
+    let t = bloodframe.model.find_node(d, "t")?
     assert t.letter_spacing == -30
-    let k = lienzo.model.find_node(d, "k")?
-    let rk = lienzo.model.apply_style(d, k)
+    let k = bloodframe.model.find_node(d, "k")?
+    let rk = bloodframe.model.apply_style(d, k)
     assert rk.letter_spacing == 140
-    let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
+    let html = bloodframe.html.compile_with_prefix(d, "", "../../assets/")
     assert html.contains("border-radius: 50%")
     assert html.contains("mask: url(&quot;../../assets/icons/wa.svg&quot;) center / contain no-repeat")
     assert html.contains("-webkit-mask: url(&quot;../../assets/icons/wa.svg&quot;) center / contain no-repeat")
     assert html.contains("data-src=\"icons/wa.svg\"")
     assert html.contains("letter-spacing: -0.03em")
     assert html.contains("letter-spacing: 0.14em")
-    assert lienzo.html.fmt_em(-30) == "-0.03"
-    assert lienzo.html.fmt_em(140) == "0.14"
-    assert lienzo.html.fmt_em(1000) == "1"
+    assert bloodframe.html.fmt_em(-30) == "-0.03"
+    assert bloodframe.html.fmt_em(140) == "0.14"
+    assert bloodframe.html.fmt_em(1000) == "1"
 }
 
 test "v3 validation rejects bad icons and letter_spacing ranges" {
     let bad_icon = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"i\", \"type\": \"icon\", \"src\": \"../a.svg\" } ] } ] }"
-    let d1 = lienzo.model.parse(bad_icon)?
-    let e1 = try { lienzo.model.validate(d1)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d1 = bloodframe.model.parse(bad_icon)?
+    let e1 = try { bloodframe.model.validate(d1)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e1.contains("relative to assets")
     let non_svg = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"i\", \"type\": \"icon\", \"src\": \"icons/a.png\" } ] } ] }"
-    let d2 = lienzo.model.parse(non_svg)?
-    let e2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d2 = bloodframe.model.parse(non_svg)?
+    let e2 = try { bloodframe.model.validate(d2)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e2.contains(".svg")
     let empty_src = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"i\", \"type\": \"icon\" } ] } ] }"
-    let d3 = lienzo.model.parse(empty_src)?
-    let e3 = try { lienzo.model.validate(d3)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d3 = bloodframe.model.parse(empty_src)?
+    let e3 = try { bloodframe.model.validate(d3)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e3.contains("needs src")
     let bad_ls = "{ \"version\": 3, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"text\", \"text\": \"A\", \"font\": \"Inter\", \"size\": 16, \"letter_spacing\": 1001, \"color\": \"#111111\" } ] } ] }"
-    let d4 = lienzo.model.parse(bad_ls)?
-    let e4 = try { lienzo.model.validate(d4)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d4 = bloodframe.model.parse(bad_ls)?
+    let e4 = try { bloodframe.model.validate(d4)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e4.contains("letter_spacing")
     let bad_style_ls = "{ \"version\": 3, \"name\": \"X\", \"styles\": { \"s\": { \"letter_spacing\": -201 } }, \"pages\": [ { \"id\": \"p_1\" } ] }"
-    let d5 = lienzo.model.parse(bad_style_ls)?
-    let e5 = try { lienzo.model.validate(d5)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d5 = bloodframe.model.parse(bad_style_ls)?
+    let e5 = try { bloodframe.model.validate(d5)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e5.contains("letter_spacing")
 }
 
@@ -362,10 +362,10 @@ test "v4 decimals, gradient, path and animations round trip" {
   ]
 }
 """
-    let d = lienzo.model.parse(text)?
+    let d = bloodframe.model.parse(text)?
     assert d.version == 4
-    lienzo.model.validate(d)?
-    let canon = lienzo.model.to_json(d)
+    bloodframe.model.validate(d)?
+    let canon = bloodframe.model.to_json(d)
     assert canon.contains("\"version\": 4")
     assert canon.contains("\"w\": 320.5")
     assert canon.contains("\"h\": 180.25")
@@ -379,11 +379,11 @@ test "v4 decimals, gradient, path and animations round trip" {
     assert canon.contains("\"keys\": [0, 1]")
     assert canon.contains("\"start\": 0.1")
     assert canon.contains("\"ease\": \"in_out\"")
-    let d2 = lienzo.model.parse(canon)?
-    assert lienzo.model.to_json(d2) == canon
+    let d2 = bloodframe.model.parse(canon)?
+    assert bloodframe.model.to_json(d2) == canon
     assert d.animations.len() == 2
     assert d.animations[0].duration == 0.7
-    let html = lienzo.html.compile_with_prefix(d, "", "../../assets/")
+    let html = bloodframe.html.compile_with_prefix(d, "", "../../assets/")
     assert html.contains("width: 320.5px")
     assert html.contains("background: var(--grad-warm)")
     assert html.contains("font-size: 12.5px")
@@ -391,10 +391,10 @@ test "v4 decimals, gradient, path and animations round trip" {
     assert html.contains("<svg class=\"n path\"")
     assert html.contains("viewBox=\"0 0 100.5 50.25\"")
     assert html.contains("stroke-width: 1.5")
-    assert lienzo.model.fmt_num(96.0) == "96"
-    assert lienzo.model.fmt_num(-0.0) == "0"
-    assert lienzo.model.fmt_num(12.5) == "12.5"
-    let film = lienzo.html.compile_film(d, "", 320, 240, 2, "assets/")
+    assert bloodframe.model.fmt_num(96.0) == "96"
+    assert bloodframe.model.fmt_num(-0.0) == "0"
+    assert bloodframe.model.fmt_num(12.5) == "12.5"
+    let film = bloodframe.html.compile_film(d, "", 320, 240, 2, "assets/")
     assert film.contains("window.__timelines")
     assert film.contains("\"node\":\"title\"")
     assert film.contains("\"property\":\"y\"")
@@ -403,19 +403,19 @@ test "v4 decimals, gradient, path and animations round trip" {
 
 test "v4 rejects bad path and animation tracks" {
     let bad_path = "{ \"version\": 4, \"name\": \"X\", \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"c\", \"type\": \"path\", \"w\": 10, \"h\": 10 } ] } ] }"
-    let d1 = lienzo.model.parse(bad_path)?
-    let e1 = try { lienzo.model.validate(d1)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d1 = bloodframe.model.parse(bad_path)?
+    let e1 = try { bloodframe.model.validate(d1)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e1.contains("needs d")
     let bad_prop = "{ \"version\": 4, \"name\": \"X\", \"animations\": [ { \"node\": \"t\", \"property\": \"z\", \"keys\": [0, 1] } ], \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"rect\" } ] } ] }"
-    let d2 = lienzo.model.parse(bad_prop)?
-    let e2 = try { lienzo.model.validate(d2)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d2 = bloodframe.model.parse(bad_prop)?
+    let e2 = try { bloodframe.model.validate(d2)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e2.contains("unknown property")
     let bad_op = "{ \"version\": 4, \"name\": \"X\", \"animations\": [ { \"node\": \"t\", \"property\": \"opacity\", \"keys\": [0, 2] } ], \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"rect\" } ] } ] }"
-    let d3 = lienzo.model.parse(bad_op)?
-    let e3 = try { lienzo.model.validate(d3)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d3 = bloodframe.model.parse(bad_op)?
+    let e3 = try { bloodframe.model.validate(d3)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e3.contains("0..1")
     let dup = "{ \"version\": 4, \"name\": \"X\", \"animations\": [ { \"node\": \"t\", \"property\": \"x\", \"keys\": [0, 1] }, { \"node\": \"t\", \"property\": \"x\", \"keys\": [0, 2] } ], \"pages\": [ { \"id\": \"p_1\", \"children\": [ { \"id\": \"t\", \"type\": \"rect\" } ] } ] }"
-    let d4 = lienzo.model.parse(dup)?
-    let e4 = try { lienzo.model.validate(d4)?; "" } catch { lienzo.model.Invalid { message } => message }
+    let d4 = bloodframe.model.parse(dup)?
+    let e4 = try { bloodframe.model.validate(d4)?; "" } catch { bloodframe.model.Invalid { message } => message }
     assert e4.contains("duplicate animation")
 }

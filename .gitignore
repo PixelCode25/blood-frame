@@ -1,7 +1,12 @@
 # Generados y temporales
 /out
 /build
+/dist
+/release
 /target
 **/.qzstore
 *.tmp
 .DS_Store
+.bloodframe/
+.lienzo/
+Proyectos/

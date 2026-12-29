@@ -1,4 +1,4 @@
-# Arquitectura — Lienzo (F1 a F7 implementados)
+# Arquitectura — Blood Frame (F1 a F7 implementados)
 
 > Actualizado el 2026-12-28 al cerrar F7. Describe el **esquema v4** y los comandos
 > tal como están implementados en `src/`.
@@ -6,9 +6,9 @@
 ## Principios
 
 1. **Headless primero:** todo se maneja por CLI (`--json`) o MCP por stdio; el visor es un servidor HTTP local mínimo.
-2. **Liviano:** sin Chromium/Electron; render con Blood Browser como subproceso (o `blood-browser serve` opt-in vía `LIENZO_RENDERER`); sin procesos residentes propios salvo `serve` mientras se lo usa. Binario de la CLI ≈ 1,92 MB (1.917.104 bytes); `serve` ocioso ≈ 3,3 MB de RSS; comandos comunes (`validate`, `lint`, `diff`, `token list`, `template list`) ≈ 1 ms; `init --template` ≈ 1–1,4 ms; `render` del fixture terrenos ≈ 128 ms; `inspect` ≈ 24 ms; `export --svg/--pdf/--film` del fixture ≈ 28/64/28 ms; video del poster 2 s a 10 fps `draft` ≈ 0,46 s; plantillas nuevas: `render` deck/social/a4 ≈ 172/80/87 ms y `export --pdf` ≈ 114/58/63 ms. El renderer compartido acelera documentos livianos (demo: render 39 vs 57 ms, inspect 11,7 vs 24 ms) pero no pesados (terrenos: 192 vs 159 ms) por el inline base64 de assets.
+2. **Liviano:** sin Chromium/Electron; render con Blood Browser como subproceso (o `blood-browser serve` opt-in vía `BLOODFRAME_RENDERER`); sin procesos residentes propios salvo `serve` mientras se lo usa. Binario de la CLI ≈ 1,92 MB (1.917.104 bytes); `serve` ocioso ≈ 3,3 MB de RSS; comandos comunes (`validate`, `lint`, `diff`, `token list`, `template list`) ≈ 1 ms; `init --template` ≈ 1–1,4 ms; `render` del fixture terrenos ≈ 128 ms; `inspect` ≈ 24 ms; `export --svg/--pdf/--film` del fixture ≈ 28/64/28 ms; video del poster 2 s a 10 fps `draft` ≈ 0,46 s; plantillas nuevas: `render` deck/social/a4 ≈ 172/80/87 ms y `export --pdf` ≈ 114/58/63 ms. El renderer compartido acelera documentos livianos (demo: render 39 vs 57 ms, inspect 11,7 vs 24 ms) pero no pesados (terrenos: 192 vs 159 ms) por el inline base64 de assets.
 3. **El documento es el contrato:** `doc.json` versionado, con IDs estables, diffable y editable por agentes. **F6 sube el formato a v4** (medidas f64, gradientes, nodo `path`, `animations`); `parse` lee v1–v4 y guarda normalizado como v4.
-4. **Renderizador intercambiable:** la CLI solo llama a `lienzo.backend` (`screenshot`, `eval_json`, `inspect_script`). Cambiar de motor es reemplazar ese módulo.
+4. **Renderizador intercambiable:** la CLI solo llama a `bloodframe.backend` (`screenshot`, `eval_json`, `inspect_script`). Cambiar de motor es reemplazar ese módulo.
 5. **Determinista:** mismo documento → mismo JSON canónico (orden fijo, 2 espacios, UTF-8, `\n` final), mismos IDs, mismo orden y mismo hash. `inspect.json`, `lint`, `diff`, las respuestas `--json`/MCP y el render (HTML y PNG) también son deterministas.
 6. **Todo output para agentes tiene modo `--json`** y códigos de salida 0 (ok), 1 (error de comando o verificación fallida), 2 (uso).
 7. **Alcance general:** el mismo documento y motor sirven para páginas y apps web, presentaciones de varias páginas, carteles, piezas para redes e impresión. El tamaño y la cantidad de páginas los define el documento; las plantillas cubren los formatos comunes (ver «F7»).
@@ -19,7 +19,7 @@
 proyecto/
   doc.json        documento (esquema v4); es la fuente de verdad
   assets/         imágenes (`src` de nodos) y fuentes (`src` de fonts), relativos a esta carpeta
-  .lienzo/
+  .bloodframe/
     history/undo/000001.json   pila de undo (textos canónicos previos)
     history/redo/000001.json   pila de redo
     tmp/batch.json             temporal del lote por MCP (se borra al terminar)
@@ -43,7 +43,7 @@ proyecto/
 ```json
 {
   "version": 3,
-  "name": "Demo Lienzo",
+  "name": "Demo Blood Frame",
   "tokens": {
     "color.bg": "#f4efe3",
     "color.ink": "#14231b"
@@ -164,13 +164,13 @@ proyecto/
 |---|---|
 | `src/model.blood` | Tipos, parseo (v1–v4→v4), validación, emisión canónica, consultas y edición de árbol (copy-on-write), documento `blank`, tokens, fuentes (`check_font`), estilos (`find_style`, `has_style`, `merge_style`, `apply_style`, `resolve_tree`), `validate_tree`, validación de `path` y `animations`, `fmt_num`, `ceil_f64`, `animations_end`. |
 | `src/html.blood` | Compilador documento → HTML/CSS autónomo: `data-id`/`data-type`/`data-src`, tokens `:root`, `@font-face`, resolución de estilos, estilos inline con decimales (borde, sombra, min/max, posición absoluta, grid, padding asimétrico, itálica, `font-optical-sizing: none`, `letter-spacing`, `ellipse` con `border-radius: 50%`, `icon` con máscara, `path` como SVG inline, gradientes como `background`), prefijo de assets parametrizable (`compile_with_prefix`; `compile` usa `../../assets/`), `fmt_em` y `compile_film` (composición HyperFrames-style + timeline JS determinista `window.__timelines.main.totalTime(t)`). |
-| `src/backend.blood` | Interfaz con el renderizador: `screenshot`, `eval_json`, `inspect_script`, `svg_script` (mide cajas, líneas, caracteres, clips, estilos, `backgroundImage` y paths para exportar) y `pdf` (`blood-browser pdf`). Usa `blood-browser` como subproceso (timeout 120 s) o, si `LIENZO_RENDERER` está definido, el servicio HTTP de `blood-browser serve` con assets inlineados como data URIs. |
-| `src/pool.blood` | Cliente HTTP/1.1 mínimo (`std.sys.Net`) para POST JSON contra `blood-browser serve`: `/v1/screenshot` (PNG binario) y `/v1/evaluate` (JSON); parsea `LIENZO_RENDERER` (solo `http://127.0.0.1:<puerto>` o `localhost`). |
+| `src/backend.blood` | Interfaz con el renderizador: `screenshot`, `eval_json`, `inspect_script`, `svg_script` (mide cajas, líneas, caracteres, clips, estilos, `backgroundImage` y paths para exportar) y `pdf` (`blood-browser pdf`). Usa `blood-browser` como subproceso (timeout 120 s) o, si `BLOODFRAME_RENDERER` está definido, el servicio HTTP de `blood-browser serve` con assets inlineados como data URIs. |
+| `src/pool.blood` | Cliente HTTP/1.1 mínimo (`std.sys.Net`) para POST JSON contra `blood-browser serve`: `/v1/screenshot` (PNG binario) y `/v1/evaluate` (JSON); parsea `BLOODFRAME_RENDERER` (solo `http://127.0.0.1:<puerto>` o `localhost`). |
 | `src/svg.blood` | Exportador SVG nativo: parsea la medición de `svg_script` y emite `<svg>` con `@font-face`, fondo, nodos en orden DOM, textos por línea (`<tspan>` con baseline), `letter-spacing`, imágenes `<image>`, iconos inline, clips por frames ancestros, sombras (`feDropShadow`), rects/ellipses con borde inset; `page_dims` expone las medidas para PDF y film. |
 | `src/templates.blood` | Catálogo de plantillas con categoría (`kind`) y cantidad de páginas: `blank` (base), `landing` (web), `slide` y `deck` (presentación; deck tiene 3 páginas), `poster`, `social` y `a4` (cartel/redes/impresión A4 150 ppp). `list` devuelve metadatos y `build` arma el `Doc`. |
 | `src/cli.blood` | Comandos, parseo de opciones, lectura/escritura atómica de `doc.json`, historial, salida JSON y códigos de error. |
 | `src/batch.blood` | Lote transaccional: aplica ops sobre una copia y valida al final; si algo falla no guarda nada. |
-| `src/history.blood` | Pilas de undo/redo en `.lienzo/history/{undo,redo}/NNNNNN.json`; cada mutación apila el documento previo y `push_undo` limpia redo. |
+| `src/history.blood` | Pilas de undo/redo en `.bloodframe/history/{undo,redo}/NNNNNN.json`; cada mutación apila el documento previo y `push_undo` limpia redo. |
 | `src/lint.blood` | Lint estático (sin Blood Browser): `empty_text`, `image_missing`, `icon_missing` (icono sin `src` o sin `assets/<src>`), `font_missing` (fuente literal no declarada en `fonts`, solo si el doc declara fuentes) y contraste WCAG (`contrast`) con herencia de fondo, tokens y estilos resueltos. |
 | `src/png.blood` | Decodificador/encoder PNG 8-bit (RGB/RGBA/gris, sin entrelazar, filtros 0–4; `paeth` con aritmética `i64`) y `diff_files` con imagen de diferencias opcional. |
 | `src/diff.blood` | Diff semántico de documentos: versión, nodos/páginas/tokens, fuentes (`font_added/removed/changed`), estilos (`style_added/removed/changed`, `style_node_changed`), `d` y `letter_spacing` en campos cambiados, y animaciones (`animation_added/removed/changed`). |
@@ -182,39 +182,39 @@ proyecto/
 ## Comandos implementados
 
 ```
-lienzo init [dir] [--name NOMBRE] [--template NOMBRE]
-lienzo template list
-lienzo doc validate
-lienzo node add <parent_id> '<json>'
-lienzo node update <id> '<json>'
-lienzo node remove <id>
-lienzo token set <nombre> <valor>
-lienzo token remove <nombre>
-lienzo token list
-lienzo batch <archivo.json|->
-lienzo undo | lienzo redo
-lienzo render [--page ID] [--viewport WxH] [--out DIR] [--node ID | --region X,Y,W,H] [--scale N]
-lienzo inspect [--page ID] [--viewport WxH] [--out DIR]
-lienzo observe [--page ID] [--viewport WxH] [--out DIR]
-lienzo diff <a> <b> [--diff salida.png]
-lienzo lint
-lienzo snapshot <nombre> [--page ID] [--viewport WxH]
-lienzo verify <nombre> [--tolerance N]
-lienzo export --html <dir> [--page ID]
-lienzo export --pdf <dir> [--page ID]
-lienzo export --svg <dir> [--page ID]
-lienzo export --film <dir> [--page ID] [--duration SEGUNDOS]
-lienzo export --video <archivo.mp4> [--page ID] [--duration SEGUNDOS] [--fps N] [--quality Q]
-lienzo mcp
-lienzo serve [--port N]
-lienzo version
-lienzo help
+bloodframe init [dir] [--name NOMBRE] [--template NOMBRE]
+bloodframe template list
+bloodframe doc validate
+bloodframe node add <parent_id> '<json>'
+bloodframe node update <id> '<json>'
+bloodframe node remove <id>
+bloodframe token set <nombre> <valor>
+bloodframe token remove <nombre>
+bloodframe token list
+bloodframe batch <archivo.json|->
+bloodframe undo | bloodframe redo
+bloodframe render [--page ID] [--viewport WxH] [--out DIR] [--node ID | --region X,Y,W,H] [--scale N]
+bloodframe inspect [--page ID] [--viewport WxH] [--out DIR]
+bloodframe observe [--page ID] [--viewport WxH] [--out DIR]
+bloodframe diff <a> <b> [--diff salida.png]
+bloodframe lint
+bloodframe snapshot <nombre> [--page ID] [--viewport WxH]
+bloodframe verify <nombre> [--tolerance N]
+bloodframe export --html <dir> [--page ID]
+bloodframe export --pdf <dir> [--page ID]
+bloodframe export --svg <dir> [--page ID]
+bloodframe export --film <dir> [--page ID] [--duration SEGUNDOS]
+bloodframe export --video <archivo.mp4> [--page ID] [--duration SEGUNDOS] [--fps N] [--quality Q]
+bloodframe mcp
+bloodframe serve [--port N]
+bloodframe version
+bloodframe help
 ```
 
 Reglas generales:
 
 - `--json` es global y puede ir en cualquier posición; éxito `{"ok":true,...}`, error `{"ok":false,"error":{"kind":"...","message":"..."}}`. Códigos: 0 ok, 1 error de comando / verify distinto, 2 uso.
-- **Renderer compartido:** con `LIENZO_RENDERER=http://127.0.0.1:<puerto>` (un `blood-browser serve` ya corriendo), `render`/`inspect`/`observe`/`snapshot`/`verify` y las mediciones de `export` usan HTTP y assets inlineados. Sin la variable, subproceso por comando. Solo aplica a screenshot/evaluate; `export --pdf` sigue llamando a `blood-browser pdf`.
+- **Renderer compartido:** con `BLOODFRAME_RENDERER=http://127.0.0.1:<puerto>` (un `blood-browser serve` ya corriendo), `render`/`inspect`/`observe`/`snapshot`/`verify` y las mediciones de `export` usan HTTP y assets inlineados. Sin la variable, subproceso por comando. Solo aplica a screenshot/evaluate; `export --pdf` sigue llamando a `blood-browser pdf`.
 - **Mutaciones e historial:** `node add/update/remove`, `token set/remove` y cada `batch` exitoso apilan una entrada en undo (un batch = un paso). Un `update` sin cambios no altera el archivo.
 - `node add`: asigna ID automático si el payload no trae `id`; el padre puede ser una página o un `frame`/`group`. Acepta todos los campos v2 (`style`, `pos`, `shadow`, `layout.grid`, etc.).
 - `node update`: combina el JSON sobre el nodo existente; `layout` reemplaza el objeto completo. No se puede cambiar `id` a uno existente.
@@ -249,8 +249,8 @@ Reglas generales:
 
 ### F3: MCP, visor y export
 
-- **MCP por stdio (`lienzo mcp`):** JSON-RPC 2.0, un mensaje por línea (sin Content-Length). Métodos: `initialize` (devuelve protocolVersion, `capabilities.tools`, `serverInfo:{name:"lienzo",version:"0.1.0"}`), `ping`, `tools/list`, `tools/call`; ignora `notifications/*`. Errores JSON-RPC: -32700 JSON inválido, -32600 falta `method`, -32601 método desconocido, -32602 params inválidos; los `tools/call` devuelven `{"content":[{"type":"text","text":"<json o error>"}],"isError":bool}` en vez de error de protocolo. `isError:true` trae el JSON de error de la CLI. Son **24 herramientas**: `get_document` (lee `doc.json` directo), `validate`, `add_node`, `update_node`, `remove_node`, `token_set`, `token_remove`, `list_tokens`, `batch` (acepta `ops` o `file`; con `ops` escribe un temporal `.lienzo/tmp/batch.json` y lo borra), `undo`, `redo`, `render` (acepta `node`, `region` y `scale`), `inspect`, `observe`, `diff`, `lint`, `snapshot`, `verify`, `export_html`, `export_pdf`, `export_svg`, `export_film` (acepta `duration`), `export_video` (F6: `file`, `page`, `duration`, `fps`, `quality`) y `list_templates` (F5). Cada herramienta reutiliza la CLI ejecutando el propio binario (`self_path`) con `--json` y timeout de 180 s; el proceso MCP no duplica lógica.
-- **Visor (`lienzo serve [--port N]`):** por defecto puerto 4173 (1..65535 validado); valida `doc.json` antes de arrancar y escucha en `127.0.0.1`. HTTP/1.1 mínimo, una conexión a la vez (aceptación bloqueante), `Connection: close` y `Cache-Control: no-store`.
+- **MCP por stdio (`bloodframe mcp`):** JSON-RPC 2.0, un mensaje por línea (sin Content-Length). Métodos: `initialize` (devuelve protocolVersion, `capabilities.tools`, `serverInfo:{name:"bloodframe",version:"0.1.0"}`), `ping`, `tools/list`, `tools/call`; ignora `notifications/*`. Errores JSON-RPC: -32700 JSON inválido, -32600 falta `method`, -32601 método desconocido, -32602 params inválidos; los `tools/call` devuelven `{"content":[{"type":"text","text":"<json o error>"}],"isError":bool}` en vez de error de protocolo. `isError:true` trae el JSON de error de la CLI. Son **24 herramientas**: `get_document` (lee `doc.json` directo), `validate`, `add_node`, `update_node`, `remove_node`, `token_set`, `token_remove`, `list_tokens`, `batch` (acepta `ops` o `file`; con `ops` escribe un temporal `.bloodframe/tmp/batch.json` y lo borra), `undo`, `redo`, `render` (acepta `node`, `region` y `scale`), `inspect`, `observe`, `diff`, `lint`, `snapshot`, `verify`, `export_html`, `export_pdf`, `export_svg`, `export_film` (acepta `duration`), `export_video` (F6: `file`, `page`, `duration`, `fps`, `quality`) y `list_templates` (F5). Cada herramienta reutiliza la CLI ejecutando el propio binario (`self_path`) con `--json` y timeout de 180 s; el proceso MCP no duplica lógica.
+- **Visor (`bloodframe serve [--port N]`):** por defecto puerto 4173 (1..65535 validado); valida `doc.json` antes de arrancar y escucha en `127.0.0.1`. HTTP/1.1 mínimo, una conexión a la vez (aceptación bloqueante), `Connection: close` y `Cache-Control: no-store`.
   - `GET /` (o `/index.html`): compila `doc.json` en cada request con prefijo `/assets/` e inyecta al final un script que consulta `/__state` cada 600 ms y hace `location.reload()` cuando cambia la revisión.
   - `GET /__state`: `{"rev":"<fnv1a-64 en hex de 16 dígitos>"}` calculado sobre el texto de `doc.json`.
   - `GET /assets/<rel>`: sirve `assets/<rel>`; `GET /render/<rel>`: sirve `out/render/<rel>`.
@@ -270,7 +270,7 @@ Reglas generales:
 
 - **Documento v3:** `letter_spacing` (texto y estilos, milésimas de em, -200..1000), tipos de nodo `ellipse` (border-radius 50 %) e `icon` (SVG en `assets/`, tintado con `fill`). `parse` lee v1, v2 y v3 y normaliza a 3; `validate` exige 3. Lint suma `icon_missing`; diff suma `letter_spacing`.
 - **HTML:** `ellipse` emite `border-radius: 50%`; `icon` emite `mask`/`-webkit-mask` con `url("<assets><src>") center / contain no-repeat`, `background-color` del `fill` y `data-src`; los textos emiten `letter-spacing: <em>em` con `fmt_em`.
-- **`export --svg <dir> [--page ID]`:** exporta cada página a `<dir>/<page_id>.svg` y copia `assets/` a `<dir>/assets/`. Mide la página con `svg_script` sobre un HTML temporal `.lienzo/tmp/export.html` (prefijo `../../assets/`, se borra al terminar) y `src/svg.blood` emite SVG nativo: `@font-face`, fondo `#dfe1e6`, nodos en orden DOM, `<text><tspan>` por línea con baseline, `letter-spacing` en px, `<image>`, iconos inline (contenido SVG del asset + `fill` del nodo), `clipPath` por frames ancestros, sombras con `feDropShadow` y rects/elipses con borde inset. JSON: `{ok,command,target:"svg",dir,page,files:[...]}`.
+- **`export --svg <dir> [--page ID]`:** exporta cada página a `<dir>/<page_id>.svg` y copia `assets/` a `<dir>/assets/`. Mide la página con `svg_script` sobre un HTML temporal `.bloodframe/tmp/export.html` (prefijo `../../assets/`, se borra al terminar) y `src/svg.blood` emite SVG nativo: `@font-face`, fondo `#dfe1e6`, nodos en orden DOM, `<text><tspan>` por línea con baseline, `letter-spacing` en px, `<image>`, iconos inline (contenido SVG del asset + `fill` del nodo), `clipPath` por frames ancestros, sombras con `feDropShadow` y rects/elipses con borde inset. JSON: `{ok,command,target:"svg",dir,page,files:[...]}`.
 - **`export --pdf <dir> [--page ID]`:** compila cada página a un HTML temporal, lo mide con `svg_script` y llama a `blood-browser pdf --viewport WxH --paper "Wpx Hpx" --margin 0 --print-background`; escribe `<dir>/<page_id>.pdf` (sin copiar assets). JSON: `{ok,command,target:"pdf",dir,page,files:[...]}`.
 - **`export --film <dir> [--page ID] [--duration SEGUNDOS]`:** `--duration` es entero > 0 por página (por defecto 2). Escribe `<dir>/index.html` con una composición `#root data-composition-id="main" data-start="0" data-width data-height data-duration` y un `.clip` por página (`data-start = índice × duración`, `data-track-index="0"`), y copia `assets/`. JSON: `{ok,command,target:"film",dir,html,assets,page,duration,files:[html]}`. El HTML resultante se puede pasar a `bloodmotion` (`bloodmotion check` acepta los films de `slide`/`landing` con el aviso `sweep_static`; el del fixture terrenos hereda sus issues de contraste/overflow).
 - **Plantillas (`template list` + `init --template NOMBRE`):** `blank` (documento mínimo), `landing` (1440×900, tokens/estilos, hero, grid de 3 tarjetas, `ellipse`, `letter_spacing`) y `slide` (1920×1080, `ellipse`, kicker 220 y título -30 en `letter_spacing`, barra). `init --template` valida el documento antes de escribir y agrega `"template"` al JSON.
@@ -282,13 +282,13 @@ Reglas generales:
 - **Documento v4:** medidas f64 (JSON canónico compacto), `fill` con gradientes CSS, nodo `path` (`d` SVG + fill/stroke), `animations` (tracks por nodo/propiedad con keys, start, duration, ease). `parse` lee v1–v4 y normaliza a 4; `validate` exige 4.
 - **HTML:** decimales (`fmt_num`), gradientes como `background: ...` (también vía token), `path` inline `<svg><path>`, y `compile_film` con timeline JS determinista (`window.__timelines.main.totalTime(t)`) que combina translates/scale/rotate/opacity por nodo y resta el `data-start` del clip; sin GSAP.
 - **SVG/PDF/film:** SVG convierte gradientes medidos (`backgroundImage`) a `<linearGradient>`/`<radialGradient>` con stops y paths con `translate`; PDF sin cambios; film incluye timeline y alarga la duración al finish de animaciones. `--svg/--film` copian assets, `--pdf` no.
-- **`export --video <file.mp4> [--page] [--duration N] [--fps N] [--quality Q]`:** compila el film en `.lienzo/tmp/video`, copia assets, ejecuta `bloodmotion render <dir> -o <abs> --fps N --quality Q` (timeout 600 s), borra el temporal y devuelve `{target:"video",file,page,duration,fps,quality,width,height}`. `--fps` 1..120 (30), `--quality` `draft|looks|standard|high|delivery` (`standard`). Si `bloodmotion` no está, error `export`.
+- **`export --video <file.mp4> [--page] [--duration N] [--fps N] [--quality Q]`:** compila el film en `.bloodframe/tmp/video`, copia assets, ejecuta `bloodmotion render <dir> -o <abs> --fps N --quality Q` (timeout 600 s), borra el temporal y devuelve `{target:"video",file,page,duration,fps,quality,width,height}`. `--fps` 1..120 (30), `--quality` `draft|looks|standard|high|delivery` (`standard`). Si `bloodmotion` no está, error `export`.
 - **Plantilla `poster`:** 1080×1350, 8 nodos (ellipse con gradiente, `path`, textos decimales, pill frame), 5 tracks de animación; lint limpio y `bloodmotion check` sin avisos.
-- **Renderer compartido (`src/pool.blood`):** `LIENZO_RENDERER` + inline de `url("...")`/`src="..."` como data URIs y POST a `/v1/screenshot` o `/v1/evaluate`. Verificado idéntico al subproceso; recomendado para documentos livianos / comandos encadenados, no para assets pesados.
+- **Renderer compartido (`src/pool.blood`):** `BLOODFRAME_RENDERER` + inline de `url("...")`/`src="..."` como data URIs y POST a `/v1/screenshot` o `/v1/evaluate`. Verificado idéntico al subproceso; recomendado para documentos livianos / comandos encadenados, no para assets pesados.
 
 ### F7: alcance general y catálogo de plantillas
 
-- **Alcance oficial:** Lienzo es un editor de diseño general (como Figma en ese sentido), no solo de páginas web: el mismo documento sirve para **web/apps**, **presentaciones**, **carteles**, **piezas para redes** e **impresión**. No cambia el esquema (sigue v4): el tamaño de página, la cantidad de páginas y los nodos ya alcanzan; las plantillas y la documentación hacen explícito el soporte.
+- **Alcance oficial:** Blood Frame es un editor de diseño general (como Figma en ese sentido), no solo de páginas web: el mismo documento sirve para **web/apps**, **presentaciones**, **carteles**, **piezas para redes** e **impresión**. No cambia el esquema (sigue v4): el tamaño de página, la cantidad de páginas y los nodos ya alcanzan; las plantillas y la documentación hacen explícito el soporte.
 - **Catálogo (`template list`):** cada plantilla informa `name`, `kind`, `description`, `width`, `height` y `pages`.
 
   | `name` | `kind` | Tamaño | Páginas | Uso y salidas recomendadas |
@@ -348,12 +348,12 @@ Reglas generales:
 ## Decisiones cerradas en F2/F3
 
 - `lint` es estático (sin Blood Browser) para ser rápido y determinista; el desborde real sigue en `inspect`.
-- Historial en archivos numerados dentro de `.lienzo/history/{undo,redo}` (sin base de datos); un `batch` es un solo paso de undo.
+- Historial en archivos numerados dentro de `.bloodframe/history/{undo,redo}` (sin base de datos); un `batch` es un solo paso de undo.
 - `snapshot` guarda todo lo necesario para comparar sin el backend (doc, HTML, PNG, inspect, metadata); `verify` re-renderiza en `out/verify/` y exige doc + inspect + PNG iguales (con tolerancia opcional de píxeles). Los prefijos de assets en mensajes de `inspect` se normalizan para que snapshot y verify sean comparables.
-- MCP reutiliza la CLI (no hay lógica duplicada) y habla JSON-RPC por líneas; `batch` con `ops` pasa por `.lienzo/tmp/batch.json`.
+- MCP reutiliza la CLI (no hay lógica duplicada) y habla JSON-RPC por líneas; `batch` con `ops` pasa por `.bloodframe/tmp/batch.json`.
 - Visor con polling a `/__state` (cada 600 ms) en vez de SSE: menos código y más robusto para un servidor de un solo hilo; el HTML se recompila en cada request, así que no hay caché que invalidar.
 - `export --html` produce una carpeta autocontenida con prefijo `assets/`, apta para hosting estático o `file://`.
-- `observe` es un comando propio (no encadena procesos): compila una vez y reutiliza el mismo HTML para capturas e inspección. `--region` recorta el PNG localmente con `lienzo.png` en vez de depender de opciones extra del navegador.
+- `observe` es un comando propio (no encadena procesos): compila una vez y reutiliza el mismo HTML para capturas e inspección. `--region` recorta el PNG localmente con `bloodframe.png` en vez de depender de opciones extra del navegador.
 
 ## Decisiones cerradas en F4
 
@@ -371,12 +371,12 @@ Reglas generales:
 - **Iconos como máscara CSS:** en HTML el SVG se usa como `mask` con `background-color` igual al `fill`, así cualquier SVG monocromo se tiñe con tokens sin duplicar archivos ni rasterizar; en SVG exportado se inyecta el contenido del archivo y el `fill` del nodo. Los iconos del fixture son trazos de Google Material Icons (Apache 2.0) con `NOTICE.md` y `LICENSE-Apache-2.0.txt` en `fixtures/terrenos/assets/icons/`.
 - **`letter_spacing` en milésimas de em:** entero con signo para evitar decimales en JSON (-200..1000); HTML emite `em` y SVG emite px calculados por el navegador. Se hereda de estilos como los demás campos de texto.
 - **SVG nativo sin motor extra:** el SVG no se rasteriza ni se pide a una librería: se mide con Blood Browser (cajas, líneas, caracteres, clips, estilos) y `src/svg.blood` reconstruye el árbol vectorial con textos por línea, imágenes e iconos inline. PDF sí usa `blood-browser pdf`. Film es HTML estático compatible con `bloodmotion`.
-- **Export con temporales bajo `.lienzo/tmp/`:** el HTML de medición se escribe ahí con prefijo `../../assets/` y se borra al terminar; las salidas `--svg`/`--film` copian `assets/`, `--pdf` no (el PDF ya queda autocontenido).
+- **Export con temporales bajo `.bloodframe/tmp/`:** el HTML de medición se escribe ahí con prefijo `../../assets/` y se borra al terminar; las salidas `--svg`/`--film` copian `assets/`, `--pdf` no (el PDF ya queda autocontenido).
 - **Plantillas validadas antes de escribir:** `init --template` arma el `Doc`, lo valida y recién ahí escribe, para que una plantilla rota nunca deje un `doc.json` inválido.
 
 ## Decisiones cerradas en F7
 
-- **Alcance general:** se decide oficialmente que Lienzo cubre web, presentaciones, carteles/redes e impresión; no se agrega un campo de formato al documento porque el tamaño y las páginas ya lo expresan.
+- **Alcance general:** se decide oficialmente que Blood Frame cubre web, presentaciones, carteles/redes e impresión; no se agrega un campo de formato al documento porque el tamaño y las páginas ya lo expresan.
 - **Metadatos de plantilla:** `template list` suma `kind` (`base`, `web`, `presentacion`, `cartel`) y `pages` para que un agente elija la plantilla sin abrir el documento; los campos viejos se conservan.
 - **Plantillas nuevas por formato real:** `deck` (1920×1080 × 3), `social` (1080×1080) y `a4` (1240×1754, A4 a 150 ppp), además de las existentes.
 

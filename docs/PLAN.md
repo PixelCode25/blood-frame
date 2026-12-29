@@ -1,4 +1,4 @@
-# Plan de trabajo — Lienzo
+# Plan de trabajo — Blood Frame
 
 > Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)**, **F4 (esquema v2 + fixture terrenos + fidelidad)**, **F5 (esquema v3 + export SVG/PDF/film + plantillas + iconos)**, **F6 (esquema v4 + decimales/gradientes/curvas + timeline + video + renderer compartido)** y **F7 (alcance general + catálogo de plantillas por formato)** implementados.
 
@@ -8,7 +8,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 
 1. Pedir permiso al usuario para instalar Blood y Blood Browser (no se instaló nada aún).
 2. Instalar: Blood (`https://blood-lang.org/install.sh`) y Blood Browser (`npx -y @context-dot-dev/blood-browser` o su `install.sh`). Anotar versiones.
-3. Probar con un diseño real: usar `~/Documents/Programación/Encargos/Trabajo Terrenos/web/dist/index.html` o una página mínima de prueba con stack, grid, sombras, gradientes, `border-radius`, fuentes propias (`@font-face`), imágenes webp y texto largo.
+3. Probar con un diseño real: usar una página HTML real del proyecto o una página mínima de prueba con stack, grid, sombras, gradientes, `border-radius`, fuentes propias (`@font-face`), imágenes webp y texto largo.
 4. Medir: `blood-browser screenshot` a 1440 y 390; tiempo de arranque y de captura; pico de RAM; tamaño en disco; `blood-browser eval` con `getBoundingClientRect` y `scrollHeight`; comparar la captura con la que ya existe hecha con Brave (`/tmp/opencode/review2/pub_1440.png` puede servir de referencia si sigue en el equipo).
 5. Probar también un «hola mundo» en Blood con `blood new`, `blood check`, `blood run` para confirmar que compila en este equipo (Linux x86-64, revisar requisitos: glibc, Clang 16+).
 6. Entregable: nota `docs/notas/F0-spike.md` con versiones, mediciones, capturas y recomendación: subproceso vs. embebido, fidelidad aceptable o no.
@@ -34,7 +34,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - `lint` básico (desbordes, solapamientos, contraste, fuentes).
 - Formato canónico del JSON y tests de determinismo (mismo hash).
 
-**Estado: HECHO (2026-12-28).** Implementado en `src/{batch,history,lint,png,diff}.blood` + CLI y tests (`batch_tests`, `png_tests`, `diff_tests`, `model_tests`). `batch` es transaccional con error `{kind:"batch",index,op}` (index base 1); `undo`/`redo` en `.lienzo/history`; `diff` de docs y de PNG (con `--diff`); `snapshot`/`verify` en `out/snapshots/<name>/` y `out/verify/` con tolerancia de píxeles; `lint` estático detecta contraste WCAG, texto vacío e imagen faltante (los desbordes siguen en `inspect`); `export --html` autocontenido; determinismo del JSON canónico verificado en integración. Tests: 17 unitarios y `tests/integration.sh` completo.
+**Estado: HECHO (2026-12-28).** Implementado en `src/{batch,history,lint,png,diff}.blood` + CLI y tests (`batch_tests`, `png_tests`, `diff_tests`, `model_tests`). `batch` es transaccional con error `{kind:"batch",index,op}` (index base 1); `undo`/`redo` en `.bloodframe/history`; `diff` de docs y de PNG (con `--diff`); `snapshot`/`verify` en `out/snapshots/<name>/` y `out/verify/` con tolerancia de píxeles; `lint` estático detecta contraste WCAG, texto vacío e imagen faltante (los desbordes siguen en `inspect`); `export --html` autocontenido; determinismo del JSON canónico verificado en integración. Tests: 17 unitarios y `tests/integration.sh` completo.
 
 ## F3 — Agentes y visor
 
@@ -48,7 +48,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 
 - Grid y restricciones; estilos reutilizables y tokens completos.
 - Fuentes propias (Fraunces/Inter) y fallback.
-- Armar como fixture una parte del diseño de terrenos (especificación en `~/Documents/Programación/Encargos/Trabajo Terrenos/diseno/fuente/SPEC.md`) y comparar contra las vistas previas de Lunacy (`preview-desktop.png`, `preview-mobile.png`).
+- Armar como fixture una parte de un diseño real y comparar contra vistas previas de referencia.
 - Tests dorados por fixture.
 
 **Estado: HECHO (2026-12-28).** Esquema **v2** (parse lee v1 y normaliza a 2): `fonts` (@font-face con weight/rango y style), `styles` con resolución (`merge_style`/`resolve_tree`), layout `grid` + `cols`, `pad_x/pad_y`, y campos de nodo `stroke/stroke_w`, `shadow`, `italic`, `min/max`, `pos` y `style`. Compilador con `@font-face`, grid, borde, sombra, min/max, posición absoluta, itálica y `font-optical-sizing: none`. Lint suma `font_missing`; diff suma versión, fuentes y estilos; `paeth` corregido a i64. Fixture `fixtures/terrenos/` (header + hero + cinta, 1440×950, 56 nodos, 3 fuentes variables reales, 6 estilos, assets) con **golden** (`index.html`, `inspect.json`, `p_desktop.png`, determinista byte a byte); lint = 26 `contrast` 3.92:1 reales de la paleta (tolerados en la integración), inspect = 1 alerta esperada `overflow_x` en `cinta`. Fidelidad contra el preview de Lunacy y desvíos (sin ícono WhatsApp, sin letter-spacing, decimales redondeados, flechas como texto) en `docs/notas/F4-terrenos.md`. Tests: 21 unitarios; `tests/integration.sh` verde completo (F1–F4). Medido: binario ≈ 1,45 MiB, `validate` ≈ 1,3 ms, `lint` ≈ 1,4 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB, `serve` ocioso ≈ 3,3 MB RSS.
@@ -65,7 +65,7 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 - Medidas decimales (f64) en nodos, textos y layout; gradientes CSS en `fill`; nodo `path` para curvas SVG con fill/borde.
 - Timeline de animaciones en el documento (`animations`: opacity/x/y/scale/rotate, keys, start, duration, ease) y film animado determinista sin GSAP.
 - Export `--film` con animaciones y duración extendida si hace falta; `export --video <mp4>` integrado con `bloodmotion` (`--fps`, `--quality`).
-- Renderer compartido opcional: `LIENZO_RENDERER=http://127.0.0.1:PORT` reutiliza `blood-browser serve` con assets inlineados; medido contra el modo subproceso.
+- Renderer compartido opcional: `BLOODFRAME_RENDERER=http://127.0.0.1:PORT` reutiliza `blood-browser serve` con assets inlineados; medido contra el modo subproceso.
 - Plantilla `poster` (1080×1350) con gradiente, curva, decimales y timeline; MCP `export_video` (24 herramientas).
 
 **Estado: HECHO (2026-12-28).** Esquema **v4** (parse v1–v4→4, validate exige 4). `src/pool.blood` nuevo; `html`/`svg`/`backend`/`cli`/`mcp`/`diff`/`templates` ampliados. Plantilla poster validada y `bloodmotion check` limpio; video MP4 verificado con fotogramas distintos; renderer compartido con PNG e inspect idénticos byte a byte. Tests: 25 unitarios; integración F1–F6 en verde. Binario 1.865.520 B (≈ 1,87 MB); demo con renderer compartido 39 ms en `render`/11,7 ms en `inspect` (subproceso 57/24 ms), terrenos pierde por assets pesados (192 vs 159 ms en `render`). Detalle en `docs/notas/F6-fidelidad-animacion.md`.
@@ -89,5 +89,5 @@ Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fid
 | Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
 | Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
 | Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
-| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F7: binario ≈ 1,92 MB (1.917.104 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint` ≈ 1 ms, `inspect` terrenos ≈ 24 ms, `render` terrenos ≈ 128 ms, `export --svg/--pdf/--film` terrenos ≈ 28/64/28 ms, `init --template` ≈ 1–1,4 ms; video 2 s/10 fps ≈ 0,46 s; `render` deck/social/a4 ≈ 172/80/87 ms. El modo `LIENZO_RENDERER` conviene con docs livianos (demo) y no con assets pesados (terrenos). |
+| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F7: binario ≈ 1,92 MB (1.917.104 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint` ≈ 1 ms, `inspect` terrenos ≈ 24 ms, `render` terrenos ≈ 128 ms, `export --svg/--pdf/--film` terrenos ≈ 28/64/28 ms, `init --template` ≈ 1–1,4 ms; video 2 s/10 fps ≈ 0,46 s; `render` deck/social/a4 ≈ 172/80/87 ms. El modo `BLOODFRAME_RENDERER` conviene con docs livianos (demo) y no con assets pesados (terrenos). |
 | Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |

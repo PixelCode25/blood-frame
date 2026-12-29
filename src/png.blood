@@ -1,4 +1,4 @@
-namespace lienzo.png
+namespace bloodframe.png
 
 /// Error de PNG o de comparación de imágenes.
 pub struct PngError { pub message: str }

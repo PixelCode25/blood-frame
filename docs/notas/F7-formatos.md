@@ -1,13 +1,13 @@
 # F7 — Alcance general y catálogo de plantillas
 
-Nota de cierre de F7 (2026-12-28). Define oficialmente a Lienzo como editor de
+Nota de cierre de F7 (2026-12-28). Define oficialmente a Blood Frame como editor de
 diseño **general** —web/apps, presentaciones, carteles, redes e impresión— y
 ordena las plantillas por formato. **No cambia el esquema del documento**
 (sigue en versión 4) ni los fixtures.
 
 ## Decisiones
 
-- **Alcance oficial:** igual que Figma en ese sentido, Lienzo no se limita a
+- **Alcance oficial:** igual que Figma en ese sentido, Blood Frame no se limita a
   páginas web. El tamaño de página, la cantidad de páginas, los nodos y las
   salidas ya cubrían carteles y presentaciones; F7 lo hace explícito en el
   producto (plantillas y metadatos) y en la documentación.
@@ -82,8 +82,8 @@ bloodmotion 0.2.1.
 ## Cómo reproducir
 
 ```bash
-export TMPDIR="$HOME/.cache/lienzo-tmp"
-B="$TMPDIR/lienzo-f7"
+export TMPDIR="$HOME/.cache/bloodframe-tmp"
+B="$TMPDIR/bloodframe-f7"
 blood build -o "$B"
 "$B" template list --json
 for t in deck social a4; do

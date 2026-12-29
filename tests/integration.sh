@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Prueba de integración de Lienzo: compila la CLI, corre el fixture demo y
+# Prueba de integración de Blood Frame: compila la CLI, corre el fixture demo y
 # verifica F1 (validate, render, inspect, alertas, determinismo), F2 (tokens,
 # batch, undo/redo, lint, diff, snapshot/verify, export), F3 (MCP, serve) y F4–F7.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-export TMPDIR="${TMPDIR:-$HOME/.cache/lienzo-tmp}"
+export TMPDIR="${TMPDIR:-$HOME/.cache/bloodframe-tmp}"
 mkdir -p "$TMPDIR"
-WORK="$(mktemp -d "${TMPDIR%/}/lienzo-it.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR%/}/bloodframe-it.XXXXXX")"
 SERVER_PID=""
 POOL_PID=""
 cleanup() {
@@ -24,7 +24,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-BIN="$WORK/lienzo"
+BIN="$WORK/bloodframe"
 echo "== build"
 blood build -o "$BIN" 2>&1 | tail -1
 export BIN
@@ -207,7 +207,7 @@ for l in lines:
     m = json.loads(l)
     if "id" in m:
         out[m["id"]] = m
-assert out[1]["result"]["serverInfo"]["name"] == "lienzo", out[1]
+assert out[1]["result"]["serverInfo"]["name"] == "bloodframe", out[1]
 tools = [t["name"] for t in out[2]["result"]["tools"]]
 assert len(tools) == 24 and "get_document" in tools and "verify" in tools and "observe" in tools and "export_svg" in tools and "export_video" in tools, tools
 v = out[3]["result"]
@@ -575,7 +575,7 @@ assert j['target'] == 'video' and os.path.getsize('mcp.mp4') > 10000, j
 print('ok: MCP export_video')
 PY
 
-echo "== F6: renderer compartido (LIENZO_RENDERER)"
+echo "== F6: renderer compartido (BLOODFRAME_RENDERER)"
 cp -r "$ROOT/fixtures/demo" "$WORK/pool"
 cd "$WORK/pool"
 "$BIN" observe --json > one.json
@@ -600,7 +600,7 @@ for _ in range(100):
 else:
     raise SystemExit('el renderer compartido no arrancó')
 PY
-export LIENZO_RENDERER="http://127.0.0.1:$POOL_PORT"
+export BLOODFRAME_RENDERER="http://127.0.0.1:$POOL_PORT"
 "$BIN" observe --json > pool.json
 cp out/render/index.png pool-index.png
 cp out/render/p_1.png pool-p1.png
@@ -610,7 +610,7 @@ cp out/inspect.json pool-inspect.json
 "$BIN" diff one-p1.png pool-p1.png --json | grep -q '"pixels":0'
 "$BIN" diff one-node.png out/render/t_title.png --json | grep -q '"pixels":0'
 cmp one-inspect.json pool-inspect.json
-unset LIENZO_RENDERER
+unset BLOODFRAME_RENDERER
 kill "$POOL_PID" 2>/dev/null || true
 wait "$POOL_PID" 2>/dev/null || true
 POOL_PID=""

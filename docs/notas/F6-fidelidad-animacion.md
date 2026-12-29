@@ -38,10 +38,10 @@ plantilla de cartel. Sube el formato del documento a **versión 4**.
   sin avisos y el movimiento se ve entre fotogramas.
 - **Video directo**: nuevo `export --video <archivo.mp4> [--page ID]
   [--duration N] [--fps N] [--quality Q]`. Compila el film en
-  `.lienzo/tmp/video`, llama a `bloodmotion render`, copia el MP4 al destino y
+  `.bloodframe/tmp/video`, llama a `bloodmotion render`, copia el MP4 al destino y
   limpia el temporal. `--fps` 1..120 (30 por defecto); `--quality` ∈
   `draft|looks|standard|high|delivery`.
-- **Renderer compartido opcional**: si `LIENZO_RENDERER=http://127.0.0.1:PORT`
+- **Renderer compartido opcional**: si `BLOODFRAME_RENDERER=http://127.0.0.1:PORT`
   está definido, `render`/`inspect`/`observe`/`snapshot`/`verify` y las
   mediciones de `export` usan el `blood-browser serve` ya corriendo vía HTTP,
   inlineando los assets del HTML como data URIs. Sin la variable, todo sigue
@@ -136,8 +136,8 @@ WebSocket en Blood.
 ## Cómo reproducir
 
 ```bash
-export TMPDIR="$HOME/.cache/lienzo-tmp"
-B="$TMPDIR/lienzo-f6"
+export TMPDIR="$HOME/.cache/bloodframe-tmp"
+B="$TMPDIR/bloodframe-f6"
 blood build -o "$B"
 "$B" init "$TMPDIR/cartel" --template poster --json
 cd "$TMPDIR/cartel"
@@ -153,5 +153,5 @@ Renderer compartido:
 
 ```bash
 blood-browser serve --port 9333 --workers 1 &
-LIENZO_RENDERER=http://127.0.0.1:9333 "$B" observe --json
+BLOODFRAME_RENDERER=http://127.0.0.1:9333 "$B" observe --json
 ```

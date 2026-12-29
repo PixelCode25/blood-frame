@@ -1,7 +1,7 @@
-namespace lienzo.history
+namespace bloodframe.history
 
-const UNDO_DIR: str = ".lienzo/history/undo"
-const REDO_DIR: str = ".lienzo/history/redo"
+const UNDO_DIR: str = ".bloodframe/history/undo"
+const REDO_DIR: str = ".bloodframe/history/redo"
 
 priv fn pad6(n: u64) -> str {
     let s = "${n}"

@@ -1,4 +1,4 @@
-namespace lienzo.mcp
+namespace bloodframe.mcp
 
 const VERSION: str = "0.1.0"
 
@@ -94,7 +94,7 @@ priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs }
     let exe = try {
         std.sys.Process.self_path()?
     } catch {
-        std.sys.IoError { .. } => return tool_err("no se pudo resolver el binario de lienzo"),
+        std.sys.IoError { .. } => return tool_err("no se pudo resolver el binario de bloodframe"),
     }
     let cmd = std.sys.command(exe)
     for a in args {
@@ -104,7 +104,7 @@ priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs }
     let out = try {
         std.sys.Process.run_status(cmd)?
     } catch {
-        std.sys.IoError { .. } => return tool_err("no se pudo ejecutar lienzo"),
+        std.sys.IoError { .. } => return tool_err("no se pudo ejecutar bloodframe"),
     }
     let code: u8 = match out.status {
         .Code { code } => code,
@@ -117,7 +117,7 @@ priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs }
     } else {
         let o = out.stdout.trim()
         let e = out.stderr.trim()
-        let msg = if !o.is_empty() { o.clone() } else if !e.is_empty() { e.clone() } else { "lienzo terminó con código $code" }
+        let msg = if !o.is_empty() { o.clone() } else if !e.is_empty() { e.clone() } else { "bloodframe terminó con código $code" }
         ToolOut { text: msg, is_error: true }
     }
 }
@@ -167,10 +167,10 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         }
         if !bag.has_ops { return tool_err("batch necesita 'ops' (array) o 'file'") }
         let payload = "{\"ops\":${bag.ops_raw}}"
-        std.sys.Fs.make_dir_all(".lienzo/tmp") ?? return tool_err("no se pudo crear .lienzo/tmp")
-        std.sys.write_text(".lienzo/tmp/batch.json", payload) ?? return tool_err("no se pudo escribir el lote temporal")
-        let res = run_cli(["batch", ".lienzo/tmp/batch.json", "--json"])
-        try { std.sys.Fs.remove(".lienzo/tmp/batch.json")? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.make_dir_all(".bloodframe/tmp") ?? return tool_err("no se pudo crear .bloodframe/tmp")
+        std.sys.write_text(".bloodframe/tmp/batch.json", payload) ?? return tool_err("no se pudo escribir el lote temporal")
+        let res = run_cli(["batch", ".bloodframe/tmp/batch.json", "--json"])
+        try { std.sys.Fs.remove(".bloodframe/tmp/batch.json")? } catch { std.sys.IoError { .. } => () }
         return res
     }
     if name == "undo" { return run_cli(["undo", "--json"]) }
@@ -352,7 +352,7 @@ priv fn handle_line(line: str) -> Option<str> needs { std.sys.Fs, std.sys.Proces
         } catch {
             _ => (),
         }
-        let result = "{\"protocolVersion\":${jstr(proto)},\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"lienzo\",\"version\":${jstr(VERSION)}}}"
+        let result = "{\"protocolVersion\":${jstr(proto)},\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"bloodframe\",\"version\":${jstr(VERSION)}}}"
         return .Some(rpc_result(id_json, result))
     }
     if method == "ping" {

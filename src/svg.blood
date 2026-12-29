@@ -1,4 +1,4 @@
-namespace lienzo.svg
+namespace bloodframe.svg
 
 /// Native SVG export: turns measured layout from Blood Browser into one SVG per page.
 /// All measured lengths arrive in hundredths of a pixel as integers.
@@ -70,7 +70,7 @@ priv fn push_num_attr(mut out: str, name: str, v: i64) {
 
 priv fn push_str_attr(mut out: str, name: str, v: str) {
     out.push(" ${name}=\"")
-    out.push(lienzo.html.escape_attr(v))
+    out.push(bloodframe.html.escape_attr(v))
     out.push("\"")
 }
 
@@ -318,7 +318,7 @@ priv fn emit_gradient(mut out: str, n: MNode) -> str {
         let count = parts.len() - first
         for k in first..parts.len() {
             let (col, pct) = parse_stop(parts[k], k - first, count)
-            out.push("<stop offset=\"${fmt3(pct)}%\" stop-color=\"${lienzo.html.escape_attr(col)}\"/>")
+            out.push("<stop offset=\"${fmt3(pct)}%\" stop-color=\"${bloodframe.html.escape_attr(col)}\"/>")
         }
         out.push("</linearGradient></defs>\n")
         return gid
@@ -331,7 +331,7 @@ priv fn emit_gradient(mut out: str, n: MNode) -> str {
         let count = parts.len() - first
         for k in first..parts.len() {
             let (col, pct) = parse_stop(parts[k], k - first, count)
-            out.push("<stop offset=\"${fmt3(pct)}%\" stop-color=\"${lienzo.html.escape_attr(col)}\"/>")
+            out.push("<stop offset=\"${fmt3(pct)}%\" stop-color=\"${bloodframe.html.escape_attr(col)}\"/>")
         }
         out.push("</radialGradient></defs>\n")
         return gid
@@ -339,7 +339,7 @@ priv fn emit_gradient(mut out: str, n: MNode) -> str {
     gid
 }
 
-priv fn emit_fonts(mut out: str, d: lienzo.model.Doc, assets: str) {
+priv fn emit_fonts(mut out: str, d: bloodframe.model.Doc, assets: str) {
     out.push("<defs><style><![CDATA[")
     for f in d.fonts {
         out.push("@font-face { font-family: \"${f.family}\"; src: url(\"${assets}${f.src}\"); ")
@@ -453,7 +453,7 @@ priv fn emit_node(mut out: str, n: MNode, assets: str) needs { std.sys.Fs } {
                 push_num_attr(mut out, "y", l.y + n.base)
                 out.push(">")
                 if i < n.ltexts.len() {
-                    out.push(lienzo.html.escape_attr(n.ltexts[i]))
+                    out.push(bloodframe.html.escape_attr(n.ltexts[i]))
                 }
                 out.push("</tspan>")
             }
@@ -596,7 +596,7 @@ pub fn page_dims(measure_json: str, page_id: str) -> (u64, u64) fails { std.json
 
 /// Emit one page as a standalone SVG using the measurement JSON from Blood Browser.
 /// page_id = "" picks the first measured page.
-pub fn emit(d: lienzo.model.Doc, measure_json: str, assets: str, page_id: str) -> str needs { std.sys.Fs } fails { std.json.Bad, std.Malformed, std.sys.IoError } {
+pub fn emit(d: bloodframe.model.Doc, measure_json: str, assets: str, page_id: str) -> str needs { std.sys.Fs } fails { std.json.Bad, std.Malformed, std.sys.IoError } {
     let pages = parse_pages(measure_json)?
     let p = MPage { id: "", pw: 0, ph: 0, nodes: [] }
     let found = false
@@ -610,7 +610,7 @@ pub fn emit(d: lienzo.model.Doc, measure_json: str, assets: str, page_id: str) -
     if !found { p = pages[0].clone() }
     let out = ""
     out.push("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${p.pw}\" height=\"${p.ph}\" viewBox=\"0 0 ${p.pw} ${p.ph}\">\n")
-    out.push("<title>${lienzo.html.escape_attr(d.name)} · ${lienzo.html.escape_attr(p.id)}</title>\n")
+    out.push("<title>${bloodframe.html.escape_attr(d.name)} · ${bloodframe.html.escape_attr(p.id)}</title>\n")
     emit_fonts(mut out, d.clone(), assets)
     out.push("<rect x=\"0\" y=\"0\" width=\"${p.pw}\" height=\"${p.ph}\" fill=\"#dfe1e6\"/>\n")
     for i in 0..p.nodes.len() {

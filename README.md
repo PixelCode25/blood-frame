@@ -1,42 +1,41 @@
-# Lienzo
+# Blood Frame
 
-> **Nombre provisional** (se puede cambiar; ver `CONTEXTO.md`). Directorio: `~/Documents/Programación/Otros Proyectos/Lienzo`.
+> Editor de diseño headless en Blood, pensado para agentes. Ver `CONTEXTO.md` y `docs/ARQUITECTURA.md`.
 
 Editor de diseño **general y headless** (sin ventana) para **web/apps, presentaciones, carteles, redes e impresión**, pensado para que lo controlen agentes de IA: los agentes crean y editan el diseño, reciben imágenes e información de layout para analizar visualmente el resultado, y el usuario puede ver lo producido con un visor simple. Escrito en **Blood**, con el objetivo de ser lo más liviano posible en RAM, almacenamiento y procesador.
 
-Proyecto independiente del resto (no forma parte de «Trabajo Terrenos» ni de Quartz).
 
 ## Estado
 
-**F0 a F7 (esquema v4 + fidelidad, animación, video, renderer compartido y alcance general: web, presentaciones, carteles e impresión) completos** en Blood 0.0.25; render con Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json` y errores uniformes, **esquema v4** documentado en `docs/ARQUITECTURA.md` (parse acepta v1–v4 y los guarda como v4), tokens, fuentes `@font-face`, estilos con nombre, layout `grid`, nodos `ellipse`, `icon` (SVG tintado con `fill`) y `path` (curvas SVG), `letter_spacing`, medidas decimales, gradientes CSS, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (docs y PNG), `snapshot`/`verify`, `export --html|--pdf|--svg|--film|--video`, animaciones por timeline en los films, plantillas `blank`/`landing`/`slide`/`deck`/`poster`/`social`/`a4` (`template list` con categoría y páginas, `init --template`), servidor **MCP por stdio** (24 herramientas), visor local `serve` con auto-recarga y renderer compartido opcional con `LIENZO_RENDERER`. Fixtures `fixtures/demo/` y `fixtures/terrenos/` (57 nodos, fuentes variables reales, iconos Material Icons con licencia, golden HTML/inspect/PNG determinista), 25 tests unitarios e integración completa F1–F7. Binario de la CLI ≈ 1,92 MB; `serve` ocioso ≈ 3,3 MB de RSS. Sin remoto en git todavía.
+**F0 a F7 (esquema v4 + fidelidad, animación, video, renderer compartido y alcance general: web, presentaciones, carteles e impresión) completos** en Blood 0.0.25; render con Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json` y errores uniformes, **esquema v4** documentado en `docs/ARQUITECTURA.md` (parse acepta v1–v4 y los guarda como v4), tokens, fuentes `@font-face`, estilos con nombre, layout `grid`, nodos `ellipse`, `icon` (SVG tintado con `fill`) y `path` (curvas SVG), `letter_spacing`, medidas decimales, gradientes CSS, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (docs y PNG), `snapshot`/`verify`, `export --html|--pdf|--svg|--film|--video`, animaciones por timeline en los films, plantillas `blank`/`landing`/`slide`/`deck`/`poster`/`social`/`a4` (`template list` con categoría y páginas, `init --template`), servidor **MCP por stdio** (24 herramientas), visor local `serve` con auto-recarga y renderer compartido opcional con `BLOODFRAME_RENDERER`. Fixtures `fixtures/demo/` y `fixtures/terrenos/` (57 nodos, fuentes variables reales, iconos Material Icons con licencia, golden HTML/inspect/PNG determinista), 25 tests unitarios e integración completa F1–F7. Binario de la CLI ≈ 1,92 MB; `serve` ocioso ≈ 3,3 MB de RSS. Listo para publicar en GitHub.
 
 ## Uso rápido
 
 ```bash
-blood build -o lienzo                       # compila la CLI
-./lienzo init demo --name "Mi diseño" --json
-./lienzo init charla --template deck --json      # plantillas: blank, landing, slide, deck, poster, social, a4
-./lienzo init pieza --template social --json     # pieza 1080x1080 para redes
-./lienzo init afiche --template a4 --json        # A4 vertical 1240x1754 (150 ppp)
-./lienzo template list --json
-./lienzo node add p_1 '{"type":"text","text":"Hola","size":32,"color":"#111"}' --json
-./lienzo doc validate --json
-./lienzo render --json                      # out/render/index.html + PNGs
-./lienzo observe --json                     # render + inspect en una pasada
-./lienzo render --node t_title --scale 2 --json   # PNG solo del nodo
-./lienzo render --region 0,0,320,200 --json        # recorte de la captura
-./lienzo inspect --json                     # out/inspect.json con cajas y alertas
-./lienzo lint --json                        # contraste, texto vacío, imagen faltante
-./lienzo snapshot base --json               # out/snapshots/base/...
-./lienzo verify base --json                 # compara doc + inspect + PNG
-./lienzo export --html dist --json          # index.html + assets/ autocontenido
-./lienzo export --svg svg-out --json        # una página por SVG nativo + assets/
-./lienzo export --pdf pdf-out --json        # una página por PDF (Blood Browser)
-./lienzo export --film film-out --duration 3 --json   # HTML HyperFrames-style con timeline animada
-./lienzo export --video film.mp4 --fps 30 --quality high --json   # renderiza el film con bloodmotion
-LIENZO_RENDERER=http://127.0.0.1:9333 ./lienzo observe --json    # reutiliza un blood-browser serve
-./lienzo serve --port 4173                  # visor con auto-recarga
-./lienzo mcp                                # servidor MCP por stdio (24 tools)
+blood build -o bloodframe                       # compila la CLI
+./bloodframe init demo --name "Mi diseño" --json
+./bloodframe init charla --template deck --json      # plantillas: blank, landing, slide, deck, poster, social, a4
+./bloodframe init pieza --template social --json     # pieza 1080x1080 para redes
+./bloodframe init afiche --template a4 --json        # A4 vertical 1240x1754 (150 ppp)
+./bloodframe template list --json
+./bloodframe node add p_1 '{"type":"text","text":"Hola","size":32,"color":"#111"}' --json
+./bloodframe doc validate --json
+./bloodframe render --json                      # out/render/index.html + PNGs
+./bloodframe observe --json                     # render + inspect en una pasada
+./bloodframe render --node t_title --scale 2 --json   # PNG solo del nodo
+./bloodframe render --region 0,0,320,200 --json        # recorte de la captura
+./bloodframe inspect --json                     # out/inspect.json con cajas y alertas
+./bloodframe lint --json                        # contraste, texto vacío, imagen faltante
+./bloodframe snapshot base --json               # out/snapshots/base/...
+./bloodframe verify base --json                 # compara doc + inspect + PNG
+./bloodframe export --html dist --json          # index.html + assets/ autocontenido
+./bloodframe export --svg svg-out --json        # una página por SVG nativo + assets/
+./bloodframe export --pdf pdf-out --json        # una página por PDF (Blood Browser)
+./bloodframe export --film film-out --duration 3 --json   # HTML HyperFrames-style con timeline animada
+./bloodframe export --video film.mp4 --fps 30 --quality high --json   # renderiza el film con bloodmotion
+BLOODFRAME_RENDERER=http://127.0.0.1:9333 ./bloodframe observe --json    # reutiliza un blood-browser serve
+./bloodframe serve --port 4173                  # visor con auto-recarga
+./bloodframe mcp                                # servidor MCP por stdio (24 tools)
 blood test                                  # tests unitarios (25)
 bash tests/integration.sh                   # integración F1 a F7
 ```
