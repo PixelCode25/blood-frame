@@ -61,3 +61,51 @@ Avoid: text, letters, numbers, logos, watermarks, photorealism, 3D render, bevel
    magick assets/icon/bloodframe-icon-1024.png -resize 64x64   assets/icon/bloodframe-icon-64.png
    ```
 4. `docs/social-preview.png` y `docs/demo.gif` usan la versión 512; regeneralos si cambia mucho el icono.
+
+## Prompt v2 (corrige el icono generado)
+
+La primera imagen generada estaba bien de concepto pero tenía borde blanco, marcas de corte finas/desalineadas, el borde inferior del marco asomando raro junto a la gota y un brillo demasiado glossy. Este prompt pide una versión limpia, *full-bleed* y plana.
+
+### Prompt principal v2 (inglés)
+
+```text
+Design a refined v2 app icon for "Blood Frame", a headless design tool for AI agents. Square 1:1, 1024x1024, flat vector, print-shop inspired, crisp geometric shapes, full-bleed composition.
+
+Background: solid near-black #0B0B10 filling the entire canvas edge to edge. No white border, no outer margin, no rounded white tile, no texture.
+
+Center: a bold cream #F2EFE6 square frame outline, perfectly centered, uniform stroke weight, sharp clean corners. Four identical cream print crop marks aligned precisely with the four corners of the frame, placed outside it with equal gaps; make the crop marks bold, same weight as the frame, not thin hairlines, so they stay visible at small sizes.
+
+Hero element: one vivid blood-red #E23B3B droplet with a clean geometric teardrop silhouette, flat 2D, no gradient, no glossy 3D reflection. The droplet is centered horizontally, sits in front of the frame and bleeds decisively past the bottom edge, extending clearly below it by about 15-20% of the frame height. The cream frame's bottom edge stops cleanly behind the droplet; no cream fragments, slivers or stray shapes appear beside the droplet. Add one small flat lighter-red highlight shape on the upper-left of the droplet (simple geometric shape, no blur, no gloss), or omit the highlight entirely.
+
+Balance: even padding around the frame, centered composition, strong silhouette that reads clearly at 32px, precise alignment, clean vector-like edges.
+
+Style: modern developer-tool branding like Figma, Linear or Vercel, but with a print-shop soul. No text, no letters, no numbers, no background patterns, no extra colors beyond near-black #0B0B10, cream #F2EFE6, blood-red #E23B3B and an optional lighter red highlight.
+```
+
+### Prompt negativo v2
+
+```text
+Avoid: white background, white border, outer margin, white rounded square, sticker outline, mockup, photo, 3D render, bevel, drop shadow, glossy liquid reflection, gradients, glassmorphism, neon, purple, thin hairline crop marks, misaligned crop marks, stray cream fragments beside the droplet, broken frame pieces, extra droplets, text, letters, numbers, watermark, signature, busy texture, anti-aliased fuzz.
+```
+
+### Variante B (concepto más propio: esquina que sangra)
+
+Cambiá solo el párrafo *Hero element* por este:
+
+```text
+Hero element: the bottom-right corner of the cream square frame breaks open and melts into a single vivid blood-red #E23B3B ink blob that spills diagonally outside the frame, as if wet ink bleeds past the trim line. The frame lines stop cleanly at the red blob, with no stray cream fragments. Flat 2D vector, no gradient, no gloss, no 3D.
+```
+
+### Si igual aparece margen blanco
+
+Es lo más común en Nano Banana: pedile explícitamente *"full-bleed, the black background must touch all four edges, zero outer margin"* y, si sigue apareciendo, recortá el contenido y redondeá las esquinas por código:
+
+```bash
+# recortar el tile y dejar esquinas transparentes (ajustar 822 si el contenido cambia)
+magick input.webp -fuzz 8% -trim +repage -resize 1024x1024 \
+  \( +clone -alpha extract -draw "fill black polygon 0,0 0,1024 1024,1024 1024,0 fill white circle 1024,1024 1024,0" \
+     \( +clone -flip \) -compose Multiply -composite \( +clone -flop \) -compose Multiply -composite \) \
+  -alpha off -compose CopyOpacity -composite -background none assets/icon/bloodframe-icon-1024.png
+```
+
+Después generá 512, 256, 128, 64 como en la sección anterior.
