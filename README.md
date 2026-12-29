@@ -1,58 +1,144 @@
-# Blood Frame
+<p align="center">
+  <img src="assets/icon/bloodframe-icon-256.png" width="112" alt="Icono de Blood Frame">
+</p>
 
-> Editor de diseño headless en Blood, pensado para agentes. Ver `CONTEXTO.md` y `docs/ARQUITECTURA.md`.
+<h1 align="center">Blood Frame</h1>
 
-Editor de diseño **general y headless** (sin ventana) para **web/apps, presentaciones, carteles, redes e impresión**, pensado para que lo controlen agentes de IA: los agentes crean y editan el diseño, reciben imágenes e información de layout para analizar visualmente el resultado, y el usuario puede ver lo producido con un visor simple. Escrito en **Blood**, con el objetivo de ser lo más liviano posible en RAM, almacenamiento y procesador.
+<p align="center">
+  <strong>Editor de diseño headless para agentes.</strong><br>
+  Creá, editá y exportá diseños desde la terminal: web, presentaciones, carteles, redes e impresión.
+</p>
 
+<p align="center">
+  <a href="https://github.com/PixelCode25/blood-frame/releases/latest"><img src="https://img.shields.io/github/v/release/PixelCode25/blood-frame?style=flat-square&color=E23B3B" alt="Última release"></a>
+  <img src="https://img.shields.io/badge/Blood-0.0.25-E23B3B?style=flat-square" alt="Blood 0.0.25">
+  <img src="https://img.shields.io/badge/CLI-1,9_MB_F2EFE6?style=flat-square" alt="Binario de 1,9 MB">
+  <img src="https://img.shields.io/badge/MCP-24_tools-E23B3B?style=flat-square" alt="MCP con 24 herramientas">
+  <img src="https://img.shields.io/badge/tests-25%2F25_ok-E23B3B?style=flat-square" alt="25 tests">
+</p>
+
+![Demo de Blood Frame: plantillas renderizadas por la CLI](docs/demo.gif)
+
+## Qué es
+
+**Blood Frame** es un editor de diseño **sin ventana, sin cuenta y sin nube** que trabaja sobre un documento JSON versionado (esquema v4) y lo exporta a HTML, SVG, PDF, film animado o video. Está escrito en **Blood** y pesa ~2 MB, para que un agente de IA pueda crear y revisar diseños completos con pocos recursos.
+
+- **Hecho para agentes:** CLI con `--json` y errores uniformes, más servidor **MCP por stdio** con 24 herramientas.
+- **El agente ve lo que hace:** `render` captura PNGs, `inspect` devuelve cajas, estilos y alertas de overflow; `observe` hace las dos cosas de una pasada.
+- **Flujo de diseño real:** tokens, estilos, fuentes `@font-face`, grid, curvas `path`, iconos SVG, gradientes, sombras, letter-spacing y timeline de animaciones.
+- **Confiable en git:** JSON canónico, `batch` transaccional, `undo`/`redo`, `lint` estático, `diff` de documento y de píxeles, `snapshot`/`verify`.
+- **Un documento, muchos formatos:** HTML autocontenido, SVG nativo por página, PDF, film HTML con timeline y video MP4 vía `bloodmotion`.
+- **Liviano de verdad:** binario ≈ 1,9 MB; `serve` ocioso ≈ 3,3 MB de RSS. Sin Electron, sin Chromium embebido.
+
+## Probarlo en un minuto
+
+**Opción A — binario de la última release (Linux x86_64):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/PixelCode25/blood-frame/main/scripts/install.sh | bash
+bloodframe --help
+```
+
+O bajá `bloodframe` y `bloodframe.sha256` desde [Releases](https://github.com/PixelCode25/blood-frame/releases/latest).
+
+**Opción B — compilar desde fuente** (requiere Blood 0.0.25):
+
+```bash
+blood build -o bloodframe
+./bloodframe --help
+```
+
+Para renderizar PNG/PDF y exportar video hacen falta [Blood Browser](https://github.com/blood-lang/blood-browser) 0.1.10 y `bloodmotion` 0.2.1 en el `PATH`. `validate`, `lint`, `diff` y `template list` funcionan sin ellos.
+
+```bash
+bloodframe init demo --template landing --json   # crea demo/doc.json
+cd demo
+bloodframe render --json                         # out/render/index.html + PNGs
+bloodframe observe --json                        # render + inspect en una pasada
+bloodframe lint --json
+bloodframe export --svg out-svg --json           # SVG nativo por página
+bloodframe export --pdf out-pdf --json           # PDF por página
+bloodframe export --video film.mp4 --fps 30 --quality high --json
+bloodframe serve --port 4173                     # visor local con auto-recarga
+```
+
+## Plantillas
+
+`bloodframe template list --json` · `bloodframe init <carpeta> --template <nombre>`
+
+| Plantilla | Formato | Tamaño | Páginas | Para qué |
+|---|---|---|---|---|
+| `blank` | base | 1440×900 | 1 | Documento mínimo |
+| `landing` | web | 1440×900 | 1 | Landing con hero y tres tarjetas |
+| `slide` | presentación | 1920×1080 | 1 | Diapositiva con tipografía espaciada y geometría |
+| `deck` | presentación | 1920×1080 | 3 | Presentación multipágina |
+| `poster` | cartel | 1080×1350 | 1 | Cartel con gradiente, curva y timeline |
+| `social` | redes | 1080×1080 | 1 | Pieza cuadrada para redes |
+| `a4` | impresión | 1240×1754 | 1 | A4 vertical a 150 ppp |
+
+## Exportación
+
+| Salida | Comando | Resultado |
+|---|---|---|
+| HTML | `export --html <dir>` | `index.html` + `assets/` autocontenido |
+| SVG | `export --svg <dir>` | `<pagina>.svg` por página, nativo y editable |
+| PDF | `export --pdf <dir>` | `<pagina>.pdf` por página (Blood Browser) |
+| Film | `export --film <dir> [--duration N]` | HTML con timeline animada estilo HyperFrames |
+| Video | `export --video <archivo.mp4> [--fps N] [--quality Q]` | MP4 renderizado con `bloodmotion` |
+
+## Conectar un agente (MCP)
+
+`bloodframe mcp` habla JSON-RPC 2.0 por stdio y expone 24 herramientas (crear/editar nodos, tokens, batch, lint, diff, snapshot, render, inspect, observe, exportaciones, plantillas y más).
+
+```json
+{
+  "mcpServers": {
+    "bloodframe": {
+      "command": "/ruta/a/bloodframe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Ejemplo de pedido a un agente conectado:
+
+> «Armá una landing para un estudio de arquitectura con la plantilla `landing`, cambiale los textos y los colores, corré `lint` y `observe`, y exportá SVG y PDF.»
+
+## Blood Frame vs. alternativas
+
+| | **Blood Frame** | [Penpot](https://penpot.app/) | [OpenPencil](https://openpencil.dev/) | [Figma MCP](https://developers.figma.com/docs/figma-mcp-server/) |
+|---|---|---|---|---|
+| Enfoque | Headless, CLI + MCP | Plataforma web colaborativa | Editor de escritorio + CLI/MCP | Lee y escribe en Figma |
+| Instalación | Binario de ~2 MB | Servidor/cloud | App de escritorio | Requiere Figma |
+| Documento | JSON versionado en git | Formato propio / SVG | `.fig`, `.pen`, `.sketch` | Formato cerrado de Figma |
+| Sin ventana ni cuenta | ✅ | ❌ | Parcial | ❌ |
+| Export | HTML, SVG, PDF, film, MP4 | SVG, PDF, código | SVG, código, figma | Diseño/código |
+| Ideal para | Agentes y automatización liviana | Equipos de diseño | Editar archivos de Figma | Equipos ya en Figma |
+
+No busca reemplazar a Figma: cubre el caso de **automatizar diseño desde la terminal y desde agentes**, sin abrir un editor pesado.
 
 ## Estado
 
-**F0 a F7 (esquema v4 + fidelidad, animación, video, renderer compartido y alcance general: web, presentaciones, carteles e impresión) completos** en Blood 0.0.25; render con Blood Browser 0.1.10 (ver `docs/notas/F0-spike.md`). Hay CLI con `--json` y errores uniformes, **esquema v4** documentado en `docs/ARQUITECTURA.md` (parse acepta v1–v4 y los guarda como v4), tokens, fuentes `@font-face`, estilos con nombre, layout `grid`, nodos `ellipse`, `icon` (SVG tintado con `fill`) y `path` (curvas SVG), `letter_spacing`, medidas decimales, gradientes CSS, `batch` transaccional, `undo`/`redo`, `lint`, `diff` (docs y PNG), `snapshot`/`verify`, `export --html|--pdf|--svg|--film|--video`, animaciones por timeline en los films, plantillas `blank`/`landing`/`slide`/`deck`/`poster`/`social`/`a4` (`template list` con categoría y páginas, `init --template`), servidor **MCP por stdio** (24 herramientas), visor local `serve` con auto-recarga y renderer compartido opcional con `BLOODFRAME_RENDERER`. Fixtures `fixtures/demo/` y `fixtures/terrenos/` (57 nodos, fuentes variables reales, iconos Material Icons con licencia, golden HTML/inspect/PNG determinista), 25 tests unitarios e integración completa F1–F7. Binario de la CLI ≈ 1,92 MB; `serve` ocioso ≈ 3,3 MB de RSS. Listo para publicar en GitHub.
+Fases **F0 a F7 completas** sobre Blood 0.0.25, Blood Browser 0.1.10 y bloodmotion 0.2.1:
 
-## Uso rápido
+- **Esquema v4** documentado en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); `parse` acepta v1–v4 y normaliza a v4.
+- Fixture real [`fixtures/terrenos/`](fixtures/terrenos/) (57 nodos, fuentes variables, iconos con licencia, golden determinista byte a byte) y [`fixtures/demo/`](fixtures/demo/).
+- 25 tests unitarios y suite de integración F1–F7: `bash tests/integration.sh`.
+- Binario ≈ 1,9 MB; builds para Linux x86_64 en Releases.
 
-```bash
-blood build -o bloodframe                       # compila la CLI
-./bloodframe init demo --name "Mi diseño" --json
-./bloodframe init charla --template deck --json      # plantillas: blank, landing, slide, deck, poster, social, a4
-./bloodframe init pieza --template social --json     # pieza 1080x1080 para redes
-./bloodframe init afiche --template a4 --json        # A4 vertical 1240x1754 (150 ppp)
-./bloodframe template list --json
-./bloodframe node add p_1 '{"type":"text","text":"Hola","size":32,"color":"#111"}' --json
-./bloodframe doc validate --json
-./bloodframe render --json                      # out/render/index.html + PNGs
-./bloodframe observe --json                     # render + inspect en una pasada
-./bloodframe render --node t_title --scale 2 --json   # PNG solo del nodo
-./bloodframe render --region 0,0,320,200 --json        # recorte de la captura
-./bloodframe inspect --json                     # out/inspect.json con cajas y alertas
-./bloodframe lint --json                        # contraste, texto vacío, imagen faltante
-./bloodframe snapshot base --json               # out/snapshots/base/...
-./bloodframe verify base --json                 # compara doc + inspect + PNG
-./bloodframe export --html dist --json          # index.html + assets/ autocontenido
-./bloodframe export --svg svg-out --json        # una página por SVG nativo + assets/
-./bloodframe export --pdf pdf-out --json        # una página por PDF (Blood Browser)
-./bloodframe export --film film-out --duration 3 --json   # HTML HyperFrames-style con timeline animada
-./bloodframe export --video film.mp4 --fps 30 --quality high --json   # renderiza el film con bloodmotion
-BLOODFRAME_RENDERER=http://127.0.0.1:9333 ./bloodframe observe --json    # reutiliza un blood-browser serve
-./bloodframe serve --port 4173                  # visor con auto-recarga
-./bloodframe mcp                                # servidor MCP por stdio (24 tools)
-blood test                                  # tests unitarios (25)
-bash tests/integration.sh                   # integración F1 a F7
-```
-
-El documento (`doc.json`), el esquema v4 (medidas decimales, gradientes, `path`, `animations`, fuentes, estilos, grid, pos, borde, sombra, min/max, `icon`, `ellipse`, `letter_spacing`), los comandos, los formatos de `inspect.json`, `batch`, `lint`, `diff`, `snapshot`/`verify`, export, plantillas por formato, MCP y `serve` están descritos en `docs/ARQUITECTURA.md`. El fixture de terrenos, la comparación contra Lunacy y las mediciones están en `docs/notas/F4-terrenos.md`; el cierre de F5 (export, plantillas, iconos y mediciones) en `docs/notas/F5-export.md`; el cierre de F6 (fidelidad, animación, video y renderer compartido) en `docs/notas/F6-fidelidad-animacion.md`; el cierre de F7 (alcance general y catálogo de plantillas) en `docs/notas/F7-formatos.md`.
-
-## Documentos
+## Documentación
 
 | Archivo | Qué contiene |
 |---|---|
-| `AGENTS.md` | Reglas para agentes que trabajen en este repo (leer antes de tocar nada). |
-| `CONTEXTO.md` | Documento maestro: origen, requisitos, decisiones, estado, pendientes y registro de novedades. |
-| `docs/INVESTIGACION-BLOOD.md` | Lo investigado sobre Blood y Blood Browser (con fuentes y límites). |
-| `docs/ARQUITECTURA.md` | Esquema v4 implementado, módulos, comandos F1–F7, formatos y decisiones técnicas. |
-| `docs/PLAN.md` | Fases, criterios de aceptación, riesgos y estado del plan. |
-| `docs/notas/F0-spike.md` | Resultado del spike F0: versiones instaladas, mediciones de tiempo/RAM/peso y fidelidad contra Brave. |
-| `docs/notas/F4-terrenos.md` | Fixture terrenos, comparación con el preview de Lunacy, desvíos, lint/inspect, mediciones y cómo reproducir (con banner de los cambios de F5). |
-| `docs/notas/F5-export.md` | Cierre de F5: esquema v3, export SVG/PDF/film, plantillas, iconos y licencia, fixture migrado y mediciones. |
-| `docs/notas/F6-fidelidad-animacion.md` | Cierre de F6: esquema v4, decimales/gradientes/curvas, timeline, video con bloodmotion, renderer compartido y mediciones. |
-| `docs/notas/F7-formatos.md` | Cierre de F7: alcance general (web, presentación, cartel, redes, impresión), catálogo de plantillas y mediciones. |
+| [`AGENTS.md`](AGENTS.md) | Reglas para agentes que trabajen en el repo. |
+| [`CONTEXTO.md`](CONTEXTO.md) | Documento maestro: origen, requisitos, decisiones, estado y registro de novedades. |
+| [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Esquema v4, módulos, comandos, formatos y decisiones técnicas. |
+| [`docs/INVESTIGACION-BLOOD.md`](docs/INVESTIGACION-BLOOD.md) | Lo investigado sobre Blood y Blood Browser. |
+| [`docs/PLAN.md`](docs/PLAN.md) | Fases, criterios de aceptación y estado del plan. |
+| [`docs/notas/`](docs/notas/) | Notas de cierre F0 y F4–F7 con mediciones y cómo reproducir. |
+| [`docs/difusion/`](docs/difusion/) | Textos para listados MCP, posts y guion de demo. |
+
+## Contribuir
+
+Los issues y las ideas son bienvenidos. Si encontrás un bug, contá qué comando corriste, qué esperabas y qué salió; si podés, adjuntá el `doc.json` mínimo que lo reproduce. El repo se desarrolla en Blood: mirá [`docs/INVESTIGACION-BLOOD.md`](docs/INVESTIGACION-BLOOD.md) y fijate la versión del compilador en `package.blood` antes de tocar código.

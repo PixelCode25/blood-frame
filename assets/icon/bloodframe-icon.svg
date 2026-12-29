@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Blood Frame">
+  <rect width="512" height="512" rx="112" fill="#0B0B10"/>
+  <g fill="none" stroke="#F2EFE6" stroke-width="24" stroke-linecap="square">
+    <path d="M78 126V78h48"/>
+    <path d="M434 126V78h-48"/>
+    <path d="M78 386v48h48"/>
+    <path d="M434 386v48h-48"/>
+  </g>
+  <rect x="124" y="124" width="264" height="264" rx="46" fill="none" stroke="#F2EFE6" stroke-width="24"/>
+  <path d="M256 166c-42 55-80 99-80 146a80 80 0 0 0 160 0c0-47-38-91-80-146z" fill="#E23B3B"/>
+  <path d="M214 308a44 44 0 0 0 26 40" fill="none" stroke="#FFD9D4" stroke-width="14" stroke-linecap="round" opacity="0.9"/>
+</svg>
