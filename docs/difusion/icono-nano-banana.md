@@ -109,3 +109,44 @@ magick input.webp -fuzz 8% -trim +repage -resize 1024x1024 \
 ```
 
 Después generá 512, 256, 128, 64 como en la sección anterior.
+
+## Prompt v3 — rediseño real (apunta a 9/10)
+
+Los v1/v2 mantenían la misma composición simétrica de "cuadrado con gota adentro", que es correcta pero genérica y hace que Nano Banana dibuje una gota con brillo y restos raros en el marco. El v3 cambia el **concepto** y da una dirección de arte más fuerte: una marca de imprenta asimétrica donde el marco *sangra* por la esquina.
+
+### Prompt principal v3 (inglés)
+
+```text
+Create a strong, original app icon mark for "Blood Frame", a headless design tool for AI agents. 1024x1024, square 1:1, full-bleed solid near-black background #0B0B10 that touches every edge of the canvas. No border, no margin, no rounded white tile, no mockup.
+
+Art direction: 1960s Swiss print-shop mark meets modern developer-tool branding, with the confidence of Paul Rand or Otl Aicher. Two flat inks only: warm cream #F2EFE6 and blood red #E23B3B. Pure flat vector shapes, hard crisp edges, matte opaque ink, confident thick strokes, strong asymmetric balance. Not a clip-art icon, not a sticker.
+
+Composition: a bold cream square frame outline, roughly 58% of the canvas width, shifted slightly toward the upper-left, with a uniform thick stroke and sharp 90-degree corners. Four bold cream crop marks, the same thickness as the frame stroke, perfectly aligned with the four frame corners and placed just outside them with even gaps — substantial marks, not hairlines.
+
+The ownable twist: the frame's bottom-right corner is cleanly open. A single bold blood-red #E23B3B teardrop hangs from that opening and spills outside the frame toward the bottom-right, as if red ink is bleeding past the trim line. The drop is one clean flat shape: pointy top, round bottom, no highlight, no gradient, no gloss, no outline. The cream frame lines end cleanly at the opening — no diagonal bevels, no stray slivers, no extra frame pieces, no overlap clutter. The drop and the frame read as one unified mark.
+
+Balance: generous even negative space, centered overall mass, bold silhouette readable at 24px, no thin details, no text, no letters, no numbers, no extra colors, no textures, no shadows, no 3D.
+```
+
+### Prompt negativo v3
+
+```text
+Avoid: droplet centered inside the frame, symmetric clip-art composition, glossy highlight, specular reflection, gradient, 3D, bevel, drop shadow, white background, white border, white margin, rounded white tile, thin hairline crop marks, misaligned crop marks, diagonal cut frame ends, chamfered wedges, notches, stray cream fragments, multiple droplets, ink splatter, text, letters, numbers, watermark, signature, mockup, photo, texture, neon, purple, extra colors.
+```
+
+### Variante v3-B — si preferís mantener la gota centrada
+
+Cambiá la sección *Composition* y *The ownable twist* por esta, manteniendo la dirección de arte:
+
+```text
+Composition: a bold cream square frame outline centered on the canvas, about 60% of the canvas width, with a uniform thick stroke, sharp 90-degree corners, and four bold cream crop marks aligned with the corners (same bold weight as the frame). The bottom edge of the frame is deliberately interrupted in the middle, leaving a clean flat gap. A single vivid blood-red #E23B3B teardrop sits in that gap and flows down outside the frame, like ink escaping a broken trim line. The drop is a clean flat shape, no highlight, no gradient, no gloss. The frame edges terminate in clean straight cuts at the gap — no diagonal bevels, no stray slivers, no extra fragments. Everything reads as one flat bold mark.
+
+Balance: strong centered symmetry with one asymmetric rupture at the bottom, generous negative space, bold silhouette readable at 24px, no thin details, no text, no letters, no numbers, no extra colors, no textures, no shadows, no 3D.
+```
+
+### Cómo usarlo con Nano Banana
+
+1. Generá 4 imágenes y compará a 32/64 px; elegí la de silueta más clara.
+2. Si aparece brillo o degradado en la gota, agregá: *"matte flat ink, zero specular, zero gradient, solid color only"* y regenerá.
+3. Si aparecen cuñas o restos en el marco, pedí *"simplify: remove all frame fragments near the drop, clean straight ends"*.
+4. Después pasá la elegida por el recorte/redondeo de la sección v2 si hace falta.
