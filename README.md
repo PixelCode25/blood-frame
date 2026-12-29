@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Blood-0.0.25-E23B3B?style=flat-square" alt="Blood 0.0.25">
   <img src="https://img.shields.io/badge/CLI-1,9_MB_F2EFE6?style=flat-square" alt="Binario de 1,9 MB">
   <img src="https://img.shields.io/badge/MCP-24_tools-E23B3B?style=flat-square" alt="MCP con 24 herramientas">
-  <img src="https://img.shields.io/badge/tests-25%2F25_ok-E23B3B?style=flat-square" alt="25 tests">
+  <img src="https://img.shields.io/badge/tests-27%2F27_ok-E23B3B?style=flat-square" alt="27 tests">
   <img src="https://img.shields.io/badge/license-MIT-F2EFE6?style=flat-square" alt="Licencia MIT">
 </p>
 
@@ -26,7 +26,7 @@
 
 - **Hecho para agentes:** CLI con `--json` y errores uniformes, más servidor **MCP por stdio** con 24 herramientas.
 - **El agente ve lo que hace:** `render` captura PNGs, `inspect` devuelve cajas, estilos y alertas de overflow; `observe` hace las dos cosas de una pasada.
-- **Edición visual local:** `serve` abre el diseño en el navegador con auto-recarga, permite clickear cualquier elemento, editar sus propiedades en un panel lateral, y deshacer/rehacer con `Ctrl+Z`/`Ctrl+Shift+Z`; todo escribe sobre el mismo `doc.json` que usan la CLI y el agente.
+- **Edición visual local:** `serve` abre el diseño en el navegador con auto-recarga, permite clickear cualquier elemento, editar sus propiedades en un panel lateral, **arrastrarlo directo en el canvas** y manejar un **árbol de capas** (seleccionar, reordenar, duplicar y borrar), con deshacer/rehacer (`Ctrl+Z`/`Ctrl+Shift+Z`); todo escribe sobre el mismo `doc.json` que usan la CLI y el agente.
 - **Flujo de diseño real:** tokens, estilos, fuentes `@font-face`, grid, curvas `path`, iconos SVG, gradientes, sombras, letter-spacing y timeline de animaciones.
 - **Confiable en git:** JSON canónico, `batch` transaccional, `undo`/`redo`, `lint` estático, `diff` de documento y de píxeles, `snapshot`/`verify`.
 - **Un documento, muchos formatos:** HTML autocontenido, SVG nativo por página, PDF, film HTML con timeline y video MP4 vía `bloodmotion`.
@@ -126,7 +126,7 @@ Fases **F0 a F7 completas** sobre Blood 0.0.25, Blood Browser 0.1.10 y bloodmoti
 
 - **Esquema v4** documentado en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); `parse` acepta v1–v4 y normaliza a v4.
 - Fixture real [`fixtures/terrenos/`](fixtures/terrenos/) (57 nodos, fuentes variables, iconos con licencia, golden determinista byte a byte) y [`fixtures/demo/`](fixtures/demo/).
-- 25 tests unitarios y suite de integración F1–F7: `bash tests/integration.sh`.
+- 27 tests unitarios y suite de integración F1–F7: `bash tests/integration.sh`.
 - Binario ≈ 1,9 MB; builds para Linux x86_64 en Releases.
 
 ## Documentación

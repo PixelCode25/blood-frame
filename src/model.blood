@@ -1553,3 +1553,169 @@ priv fn filter_removed(xs: Vec<Node>, id: str) -> Vec<Node> {
     }
     out
 }
+
+// ---------- Move / duplicate ----------
+
+/// Remove a node subtree by id from a list (used before reinserting on move).
+priv fn tree_without(xs: Vec<Node>, id: str) -> Vec<Node> {
+    let out = Vec.new<Node>()
+    for x in xs {
+        if x.id != id {
+            let nx = x.clone()
+            nx.children = tree_without(x.children.clone(), id)
+            out.push(nx)
+        }
+    }
+    out
+}
+
+/// Insert node at index (clamped) inside parent page or frame/group node.
+priv fn tree_insert_at(
+    xs: Vec<Node>, parent_id: str, index: u64, node: Node
+) -> (Vec<Node>, bool) fails { Invalid } {
+    let out = Vec.new<Node>()
+    let found = false
+    for x in xs {
+        if found {
+            out.push(x.clone())
+            continue
+        }
+        if x.id == parent_id {
+            if x.kind != "frame" && x.kind != "group" {
+                fail Invalid { message: "node '${x.id}' of type '${x.kind}' cannot contain children" }
+            }
+            let nx = x.clone()
+            let kids = Vec.new<Node>()
+            let at: u64 = 0
+            let placed = false
+            for ch in nx.children.clone() {
+                if !placed && at == index {
+                    kids.push(node.clone())
+                    placed = true
+                }
+                kids.push(ch.clone())
+                at += 1
+            }
+            if !placed { kids.push(node.clone()) }
+            nx.children = kids
+            out.push(nx)
+            found = true
+        } else {
+            let nx = x.clone()
+            let pair = tree_insert_at(x.children.clone(), parent_id, index, node.clone())?
+            nx.children = pair.0
+            out.push(nx)
+            if pair.1 { found = true }
+        }
+    }
+    (out, found)
+}
+
+/// Move node id under parent_id at index (0..len after removal). Rejects moving
+/// a node inside its own subtree and non-container parents.
+pub fn move_node(d: Doc, id: str, parent_id: str, index: u64) -> Doc fails { Invalid } {
+    let moved = find_node(d, id)?
+    if parent_id == "" { fail Invalid { message: "move necesita 'parent'" } }
+    if parent_id == id || tree_has_id(moved, parent_id) {
+        fail Invalid { message: "cannot move '$id' inside itself" }
+    }
+    let parent_ok = has_page(d, parent_id)
+    if !parent_ok {
+        let pn = find_node(d, parent_id)?
+        if pn.kind != "frame" && pn.kind != "group" {
+            fail Invalid { message: "node '${pn.id}' of type '${pn.kind}' cannot contain children" }
+        }
+    }
+    let out = d.clone()
+    let found_p = false
+    let new_pages = Vec.new<Page>()
+    for p in out.pages.clone() {
+        let np = p.clone()
+        if p.id == parent_id {
+            let kids = tree_without(p.children.clone(), id)
+            let at: u64 = index
+            let len = kids.len()
+            if at > len { at = len }
+            let built = Vec.new<Node>()
+            let i: u64 = 0
+            let placed = false
+            for ch in kids.clone() {
+                if !placed && i == at {
+                    built.push(moved.clone())
+                    placed = true
+                }
+                built.push(ch.clone())
+                i += 1
+            }
+            if !placed { built.push(moved.clone()) }
+            np.children = built
+            found_p = true
+        } else {
+            let cleaned = tree_without(p.children.clone(), id)
+            let pair = tree_insert_at(cleaned, parent_id, index, moved.clone())?
+            np.children = pair.0
+            if pair.1 { found_p = true }
+        }
+        new_pages.push(np)
+    }
+    if !found_p { fail Invalid { message: "parent '$parent_id' not found" } }
+    out.pages = new_pages
+    out
+}
+
+priv fn clone_subtree(d: Doc, n: Node) -> Node {
+    let nx = n.clone()
+    nx.id = next_id(d, n.id)
+    let kids = Vec.new<Node>()
+    for ch in n.children.clone() {
+        kids.push(clone_subtree(d, ch))
+    }
+    nx.children = kids
+    nx
+}
+
+/// Insert a copy of the node right after it in its sibling list.
+priv fn dup_insert(xs: Vec<Node>, id: str, copy: Node) -> (Vec<Node>, bool) {
+    let out = Vec.new<Node>()
+    let found = false
+    for x in xs {
+        if !found && x.id != id {
+            let pair = dup_insert(x.children.clone(), id, copy.clone())
+            if pair.1 {
+                let nx = x.clone()
+                nx.children = pair.0
+                out.push(nx)
+                found = true
+            } else {
+                out.push(x.clone())
+            }
+        } else {
+            out.push(x.clone())
+            if !found && x.id == id {
+                out.push(copy.clone())
+                found = true
+            }
+        }
+    }
+    (out, found)
+}
+
+/// Duplicate the node with id (and its subtree, with fresh ids) as its next sibling.
+pub fn duplicate_node(d: Doc, id: str) -> (Doc, str) fails { Invalid } {
+    let orig = find_node(d, id)?
+    let copy = clone_subtree(d, orig)
+    let new_id = copy.id.clone()
+    let out = d.clone()
+    let found = false
+    let new_pages = Vec.new<Page>()
+    for p in out.pages.clone() {
+        let np = p.clone()
+        let pair = dup_insert(p.children.clone(), id, copy.clone())
+        np.children = pair.0
+        if pair.1 { found = true }
+        new_pages.push(np)
+    }
+    if !found { fail Invalid { message: "node '$id' not found" } }
+    out.pages = new_pages
+    (out, new_id)
+}

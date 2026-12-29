@@ -372,6 +372,40 @@ s3 = json.loads(body)
 assert s3.get('undo') == u0 + 1 and s3.get('redo') == 0, s3
 print('ok: editor en el visor (edit, undo, redo)')
 
+# Capas y arrastre: op move, duplicate, remove y validaciones.
+st, h, body = get('/')
+html = body.decode()
+assert 'bf-layers' in html and 'bf-up' in html and 'bf-dup' in html and 'bf-del' in html and 'pointerdown' in html
+
+st, body = post('/__edit', {'ops': [{'op': 'move', 'id': 't_title', 'parent': 'f_home', 'index': 2}]})
+assert st == 200 and json.loads(body)['ok'], (st, body)
+st, h, body = get('/__doc')
+kids = json.loads(body)['pages'][0]['children'][0]['children']
+assert [c['id'] for c in kids] == ['t_sub', 'i_logo', 't_title', 'r_bar'], [c['id'] for c in kids]
+st, body = post('/__edit', {'ops': [{'op': 'move', 'id': 't_title', 'parent': 'f_home', 'index': 0}]})
+assert st == 200, (st, body)
+st, h, body = get('/__doc')
+kids = json.loads(body)['pages'][0]['children'][0]['children']
+assert [c['id'] for c in kids] == ['t_title', 't_sub', 'i_logo', 'r_bar']
+st, body = post('/__edit', {'ops': [{'op': 'move', 'id': 'f_home', 'parent': 'f_home', 'index': 0}]})
+assert st == 400 and not json.loads(body)['ok'], (st, body)
+st, body = post('/__edit', {'ops': [{'op': 'move', 'id': 't_title', 'parent': 't_sub', 'index': 0}]})
+assert st == 400 and not json.loads(body)['ok'], (st, body)
+st, body = post('/__edit', {'ops': [{'op': 'duplicate', 'id': 'f_home'}]})
+assert st == 200 and json.loads(body)['ok'], (st, body)
+st, h, body = get('/__doc')
+doc = json.loads(body)
+assert [c['id'] for c in doc['pages'][0]['children']] == ['f_home', 'f_home_1', 'f_mobile']
+copy = doc['pages'][0]['children'][1]
+assert [c['id'] for c in copy['children']] == ['t_title_1', 't_sub_1', 'i_logo_1', 'r_bar_1']
+assert sum(len(p['children']) for p in doc['pages']) == 3 and copy['children'][0]['text']
+st, body = post('/__edit', {'ops': [{'op': 'remove', 'id': 'f_home_1'}]})
+assert st == 200, (st, body)
+st, h, body = get('/__doc')
+doc = json.loads(body)
+assert [c['id'] for c in doc['pages'][0]['children']] == ['f_home', 'f_mobile']
+print('ok: capas (move, duplicate, remove y validaciones)')
+
 try:
     get('/no-existe')
     raise AssertionError('404 esperado')

@@ -93,10 +93,22 @@ body { padding-right: 320px; }
 .bf-row input[type="checkbox"] { width: auto; align-self: flex-start; }
 .bf-row input:focus, .bf-row select:focus, .bf-row textarea:focus { outline: 1px solid #E23B3B; border-color: #E23B3B; }
 .bf-sep { margin: 12px 0 6px; color: #F2EFE6; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+#bf-layers { max-height: 200px; overflow-y: auto; margin-bottom: 4px; border: 1px solid #262632; border-radius: 4px; background: #101017; }
+.bf-layer { padding: 4px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #C9C6BE; border-left: 2px solid transparent; }
+.bf-layer:hover { background: #1b1b24; color: #F2EFE6; }
+.bf-layer[data-bf-layer-selected="1"] { background: #26161a; color: #F2EFE6; border-left-color: #E23B3B; }
+.bf-layer-page { color: #77747a; cursor: default; font-weight: 600; }
+.bf-layer-page:hover { background: transparent; color: #77747a; }
+body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select: none !important; }
 </style>
 <div id="bf-panel">
   <div class="bf-head"><h1>Blood Frame</h1><span id="bf-status">listo</span></div>
   <div class="bf-actions"><button id="bf-undo" type="button" disabled>Deshacer</button><button id="bf-redo" type="button" disabled>Rehacer</button></div>
+  <div class="bf-sep">Capas</div>
+  <div class="bf-actions"><button id="bf-up" type="button" title="Subir" disabled>Subir</button><button id="bf-down" type="button" title="Bajar" disabled>Bajar</button></div>
+  <div class="bf-actions"><button id="bf-dup" type="button" disabled>Duplicar</button><button id="bf-del" type="button" disabled>Borrar</button></div>
+  <div id="bf-layers"><div class="bf-layer bf-layer-page" style="padding-left:8px">Cargando...</div></div>
+  <div class="bf-sep">Propiedades</div>
   <div id="bf-meta">Elegí un elemento del diseño</div>
   <div id="bf-fields"></div>
 </div>
@@ -107,6 +119,13 @@ body { padding-right: 320px; }
   var statusEl = document.getElementById('bf-status');
   var undoBtn = document.getElementById('bf-undo');
   var redoBtn = document.getElementById('bf-redo');
+  var layersEl = document.getElementById('bf-layers');
+  var upBtn = document.getElementById('bf-up');
+  var downBtn = document.getElementById('bf-down');
+  var dupBtn = document.getElementById('bf-dup');
+  var delBtn = document.getElementById('bf-del');
+  var drag = null;
+  var suppressClickUntil = 0;
   var doc = null;
   var sel = null;
   var rev = null;
@@ -134,6 +153,83 @@ body { padding-right: 320px; }
     }
     return null;
   }
+  function locate(id) {
+    if (!doc || !id) { return null; }
+    function scan(list, parentId) {
+      if (!list) { return null; }
+      for (var i = 0; i < list.length; i++) {
+        var n = list[i];
+        if (n.id === id) { return { parent: parentId, index: i, total: list.length }; }
+        var hit = scan(n.children, n.id);
+        if (hit) { return hit; }
+      }
+      return null;
+    }
+    for (var p = 0; p < (doc.pages || []).length; p++) {
+      var hit = scan(doc.pages[p].children, doc.pages[p].id);
+      if (hit) { return hit; }
+    }
+    return null;
+  }
+  function layerRow(text, depth, isPage, id) {
+    var row = document.createElement('div');
+    row.className = 'bf-layer' + (isPage ? ' bf-layer-page' : '');
+    row.style.paddingLeft = (8 + depth * 12) + 'px';
+    row.textContent = text;
+    if (!isPage) {
+      row.setAttribute('data-layer-id', id);
+      if (id === sel) { row.setAttribute('data-bf-layer-selected', '1'); }
+    }
+    return row;
+  }
+  function renderLayers() {
+    if (!layersEl) { return; }
+    layersEl.innerHTML = '';
+    if (!doc || !doc.pages || !doc.pages.length) {
+      var empty = document.createElement('div');
+      empty.className = 'bf-layer bf-layer-page';
+      empty.textContent = 'Sin páginas';
+      layersEl.appendChild(empty);
+    } else {
+      function walk(list, depth) {
+        if (!list) { return; }
+        for (var i = 0; i < list.length; i++) {
+          var n = list[i];
+          layersEl.appendChild(layerRow(n.id + (n.name ? ' · ' + n.name : ''), depth, false, n.id));
+          walk(n.children, depth + 1);
+        }
+      }
+      for (var p = 0; p < doc.pages.length; p++) {
+        var pg = doc.pages[p];
+        layersEl.appendChild(layerRow(pg.name ? (pg.name + ' · ' + pg.id) : pg.id, 0, true, pg.id));
+        walk(pg.children, 1);
+      }
+    }
+    updateLayerButtons();
+  }
+  function updateLayerButtons() {
+    var loc = locate(sel);
+    if (upBtn) { upBtn.disabled = !loc || loc.index <= 0; }
+    if (downBtn) { downBtn.disabled = !loc || loc.index >= loc.total - 1; }
+    if (dupBtn) { dupBtn.disabled = !loc; }
+    if (delBtn) { delBtn.disabled = !loc; }
+  }
+  function reloadSoon() { setTimeout(function () { location.reload(); }, 60); }
+  function applyOps(ops, okText) {
+    setStatus('guardando...');
+    return fetch('/__edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: ops }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.j.ok) {
+          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'no se pudo guardar';
+          setStatus('error: ' + msg);
+          return false;
+        }
+        setStatus(okText || 'guardado');
+        return true;
+      })
+      .catch(function () { setStatus('error de red'); return false; });
+  }
   function mark() {
     var old = document.querySelectorAll('[data-bf-selected]');
     for (var i = 0; i < old.length; i++) { old[i].removeAttribute('data-bf-selected'); }
@@ -156,7 +252,7 @@ body { padding-right: 320px; }
           return;
         }
         setStatus('guardado');
-        return getDoc().then(function (d) { doc = d; renderPanel(); });
+        return getDoc().then(function (d) { doc = d; renderPanel(); renderLayers(); });
       })
       .catch(function () { setStatus('error de red'); });
   }
@@ -322,6 +418,7 @@ body { padding-right: 320px; }
     sel = id;
     try { sessionStorage.setItem('bf_sel', id); } catch (e) {}
     mark();
+    renderLayers();
     setStatus('seleccionado');
     renderPanel();
   }
@@ -344,7 +441,95 @@ body { padding-right: 320px; }
     undoBtn.disabled = !(u > 0);
     redoBtn.disabled = !(r > 0);
   }
+  layersEl.addEventListener('click', function (e) {
+    var row = e.target.closest('[data-layer-id]');
+    if (!row) { return; }
+    select(row.getAttribute('data-layer-id'));
+  });
+  upBtn.addEventListener('click', function () {
+    var loc = locate(sel);
+    if (!loc || loc.index <= 0) { return; }
+    applyOps([{ op: 'move', id: sel, parent: loc.parent, index: loc.index - 1 }], 'movido').then(function (ok) { if (ok) { reloadSoon(); } });
+  });
+  downBtn.addEventListener('click', function () {
+    var loc = locate(sel);
+    if (!loc || loc.index >= loc.total - 1) { return; }
+    applyOps([{ op: 'move', id: sel, parent: loc.parent, index: loc.index + 1 }], 'movido').then(function (ok) { if (ok) { reloadSoon(); } });
+  });
+  dupBtn.addEventListener('click', function () {
+    if (!sel) { return; }
+    applyOps([{ op: 'duplicate', id: sel }], 'duplicado').then(function (ok) { if (ok) { reloadSoon(); } });
+  });
+  delBtn.addEventListener('click', function () {
+    if (!sel) { return; }
+    applyOps([{ op: 'remove', id: sel }], 'borrado').then(function (ok) {
+      if (!ok) { return; }
+      sel = null;
+      try { sessionStorage.removeItem('bf_sel'); } catch (e) {}
+      reloadSoon();
+    });
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) { return; }
+    if (e.target.closest('#bf-panel')) { return; }
+    var el = e.target.closest('[data-id]');
+    if (!el || el.getAttribute('data-type') === 'page') { return; }
+    drag = { el: el, id: el.getAttribute('data-id'), sx: e.clientX, sy: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, moved: false };
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) { return; }
+    var dx = e.clientX - drag.sx;
+    var dy = e.clientY - drag.sy;
+    if (!drag.moved && (dx * dx + dy * dy) < 16) { return; }
+    if (!drag.moved) {
+      drag.moved = true;
+      document.body.classList.add('bf-dragging');
+      drag.el.style.zIndex = '9999';
+    }
+    drag.el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    e.preventDefault();
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    if (!drag) { return; }
+    var st = drag;
+    drag = null;
+    if (!st.moved) { return; }
+    document.body.classList.remove('bf-dragging');
+    suppressClickUntil = Date.now() + 250;
+    select(st.id);
+    var x = Math.round(st.ox + (e.clientX - st.sx));
+    var y = Math.round(st.oy + (e.clientY - st.sy));
+    setStatus('guardando...');
+    fetch('/__edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: [{ op: 'update', id: st.id, patch: { pos: { x: x, y: y } } }] }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.j.ok) {
+          st.el.style.transform = '';
+          st.el.style.zIndex = '';
+          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'no se pudo guardar';
+          setStatus('error: ' + msg);
+          return;
+        }
+        setStatus('guardado');
+        reloadSoon();
+      })
+      .catch(function () {
+        st.el.style.transform = '';
+        st.el.style.zIndex = '';
+        setStatus('error de red');
+      });
+  }, true);
+  document.addEventListener('pointercancel', function () {
+    if (!drag) { return; }
+    if (drag.moved) {
+      drag.el.style.transform = '';
+      drag.el.style.zIndex = '';
+      document.body.classList.remove('bf-dragging');
+    }
+    drag = null;
+  }, true);
   document.addEventListener('click', function (e) {
+    if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.target.closest('#bf-panel')) { return; }
     var el = e.target.closest('[data-id]');
     if (!el) { return; }
@@ -367,6 +552,7 @@ body { padding-right: 320px; }
     doc = d;
     mark();
     renderPanel();
+    renderLayers();
   }).catch(function () { setStatus('sin documento'); });
   function tick() {
     fetch('/__state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {

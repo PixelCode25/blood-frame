@@ -26,3 +26,27 @@ test "batch final validation rolls back" {
     let caught = try { let _ = bloodframe.batch.apply_text(d, bad)?; false } catch { bloodframe.batch.BatchError { op, .. } => op == "validate", std.json.Bad { .. } => false }
     assert caught
 }
+
+test "batch move reorders and rejects self-subtree" {
+    let d = bloodframe.model.blank("Batch")
+    let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"rect\",\"w\":10,\"h\":10,\"fill\":\"#fff\"}},{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"rect\",\"w\":10,\"h\":10,\"fill\":\"#eee\"}},{\"op\":\"move\",\"id\":\"r_2\",\"parent\":\"f_1\",\"index\":0}]}"
+    let out = bloodframe.batch.apply_text(d, payload)?
+    let f = bloodframe.model.find_node(out.doc, "f_1")?
+    assert f.children[0].id == "r_2"
+    assert f.children[1].id == "r_1"
+    let bad = "{\"ops\":[{\"op\":\"move\",\"id\":\"f_1\",\"parent\":\"f_1\",\"index\":0}]}"
+    let caught = try { let _ = bloodframe.batch.apply_text(out.doc.clone(), bad)?; false } catch { bloodframe.batch.BatchError { op, .. } => op == "move f_1", std.json.Bad { .. } => false }
+    assert caught
+}
+
+test "batch duplicate clones subtree with fresh ids" {
+    let d = bloodframe.model.blank("Batch")
+    let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"text\",\"text\":\"Hola\",\"size\":16,\"color\":\"#000\"}},{\"op\":\"duplicate\",\"id\":\"f_1\"}]}"
+    let out = bloodframe.batch.apply_text(d, payload)?
+    assert out.ops == 2
+    assert bloodframe.model.count_nodes(out.doc) == 4
+    let f2 = bloodframe.model.find_node(out.doc, "f_1_1")?
+    assert f2.children.len() == 1
+    assert f2.children[0].text == "Hola"
+    assert f2.children[0].id != "t_1"
+}

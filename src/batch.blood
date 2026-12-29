@@ -27,6 +27,7 @@ priv fn apply_op(d: bloodframe.model.Doc, el: std.json.Cursor, index: u64) -> bl
         let id = ""
         let name = ""
         let value = ""
+        let order: u64 = 0
         let oc = el
         while oc.next_field()? is .Some(f) {
             if std.json.Field.key_eq(f, "op") { op_name = f.value.as_str()? }
@@ -34,6 +35,7 @@ priv fn apply_op(d: bloodframe.model.Doc, el: std.json.Cursor, index: u64) -> bl
             else if std.json.Field.key_eq(f, "id") { id = f.value.as_str()? }
             else if std.json.Field.key_eq(f, "name") { name = f.value.as_str()? }
             else if std.json.Field.key_eq(f, "value") { value = f.value.as_str()? }
+            else if std.json.Field.key_eq(f, "index") { order = f.value.as_u64()? }
             else {
                 let v = f.value
                 v.skip_value()?
@@ -72,6 +74,16 @@ priv fn apply_op(d: bloodframe.model.Doc, el: std.json.Cursor, index: u64) -> bl
             if id == "" { fail BatchError { index: index, op: label.clone(), message: "remove necesita 'id'" } }
             label = "remove $id"
             return bloodframe.model.remove_node(d, id)?
+        } else if op_name == "move" {
+            if id == "" { fail BatchError { index: index, op: label.clone(), message: "move necesita 'id'" } }
+            if parent == "" { fail BatchError { index: index, op: label.clone(), message: "move necesita 'parent'" } }
+            label = "move $id"
+            return bloodframe.model.move_node(d, id, parent, order)?
+        } else if op_name == "duplicate" {
+            if id == "" { fail BatchError { index: index, op: label.clone(), message: "duplicate necesita 'id'" } }
+            label = "duplicate $id"
+            let pair = bloodframe.model.duplicate_node(d, id)?
+            return pair.0
         } else if op_name == "token_set" {
             label = "token_set"
             if name == "" { fail BatchError { index: index, op: label.clone(), message: "token_set necesita 'name'" } }
@@ -81,7 +93,7 @@ priv fn apply_op(d: bloodframe.model.Doc, el: std.json.Cursor, index: u64) -> bl
             if name == "" { fail BatchError { index: index, op: label.clone(), message: "token_remove necesita 'name'" } }
             return bloodframe.model.remove_token(d, name)?
         } else {
-            fail BatchError { index: index, op: label.clone(), message: "operación desconocida '${op_name}' (usá add, update, remove, token_set o token_remove)" }
+            fail BatchError { index: index, op: label.clone(), message: "operación desconocida '${op_name}' (usá add, update, remove, move, duplicate, token_set o token_remove)" }
         }
     } catch {
         BatchError { index, op, message } => fail BatchError { index: index, op: op, message: message },

@@ -1530,7 +1530,7 @@ priv fn dispatch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Env, std
     if cmd == "mcp" { return bloodframe.mcp.run() }
     if cmd == "serve" { return cmd_serve(args, json_mode) }
     if cmd == "version" || cmd == "--version" {
-        say("bloodframe 0.1.1\n")
+        say("bloodframe 0.2.0\n")
         return 0
     }
     if cmd == "help" || cmd == "--help" || cmd == "-h" {
