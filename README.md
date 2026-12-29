@@ -15,6 +15,7 @@
   <img src="https://img.shields.io/badge/CLI-1,9_MB_F2EFE6?style=flat-square" alt="Binario de 1,9 MB">
   <img src="https://img.shields.io/badge/MCP-24_tools-E23B3B?style=flat-square" alt="MCP con 24 herramientas">
   <img src="https://img.shields.io/badge/tests-25%2F25_ok-E23B3B?style=flat-square" alt="25 tests">
+  <img src="https://img.shields.io/badge/license-MIT-F2EFE6?style=flat-square" alt="Licencia MIT">
 </p>
 
 ![Demo de Blood Frame: plantillas renderizadas por la CLI](docs/demo.gif)
@@ -137,7 +138,13 @@ Fases **F0 a F7 completas** sobre Blood 0.0.25, Blood Browser 0.1.10 y bloodmoti
 | [`docs/INVESTIGACION-BLOOD.md`](docs/INVESTIGACION-BLOOD.md) | Lo investigado sobre Blood y Blood Browser. |
 | [`docs/PLAN.md`](docs/PLAN.md) | Fases, criterios de aceptación y estado del plan. |
 | [`docs/notas/`](docs/notas/) | Notas de cierre F0 y F4–F7 con mediciones y cómo reproducir. |
-| [`docs/difusion/`](docs/difusion/) | Textos para listados MCP, posts y guion de demo. |
+| [`docs/difusion/`](docs/difusion/) | Textos para listados MCP, posts, guion de demo y prompts de imágenes con Nano Banana. |
+
+## Licencia
+
+El código de Blood Frame está bajo licencia [MIT](LICENSE) © 2026 PixelCode25. Podés usarlo, modificarlo y redistribuirlo libremente citando el aviso de copyright.
+
+Los assets de terceros incluidos en `fixtures/` conservan sus propias licencias: los iconos de `fixtures/terrenos/assets/icons/` son Material Icons (Apache 2.0, ver `NOTICE.md` y `LICENSE-Apache-2.0.txt`) y las fuentes de `fixtures/terrenos/assets/fonts/` pertenecen a sus autores (Fraunces e Inter, SIL Open Font License).
 
 ## Contribuir
 
