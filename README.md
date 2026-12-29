@@ -26,6 +26,7 @@
 
 - **Hecho para agentes:** CLI con `--json` y errores uniformes, más servidor **MCP por stdio** con 24 herramientas.
 - **El agente ve lo que hace:** `render` captura PNGs, `inspect` devuelve cajas, estilos y alertas de overflow; `observe` hace las dos cosas de una pasada.
+- **Edición visual local:** `serve` abre el diseño en el navegador con auto-recarga, permite clickear cualquier elemento, editar sus propiedades en un panel lateral, y deshacer/rehacer con `Ctrl+Z`/`Ctrl+Shift+Z`; todo escribe sobre el mismo `doc.json` que usan la CLI y el agente.
 - **Flujo de diseño real:** tokens, estilos, fuentes `@font-face`, grid, curvas `path`, iconos SVG, gradientes, sombras, letter-spacing y timeline de animaciones.
 - **Confiable en git:** JSON canónico, `batch` transaccional, `undo`/`redo`, `lint` estático, `diff` de documento y de píxeles, `snapshot`/`verify`.
 - **Un documento, muchos formatos:** HTML autocontenido, SVG nativo por página, PDF, film HTML con timeline y video MP4 vía `bloodmotion`.
@@ -60,7 +61,7 @@ bloodframe lint --json
 bloodframe export --svg out-svg --json           # SVG nativo por página
 bloodframe export --pdf out-pdf --json           # PDF por página
 bloodframe export --video film.mp4 --fps 30 --quality high --json
-bloodframe serve --port 4173                     # visor local con auto-recarga
+bloodframe serve --port 4173                     # visor + editor local con auto-recarga
 ```
 
 ## Plantillas

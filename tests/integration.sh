@@ -331,6 +331,47 @@ st, h, body = get('/__state')
 s2 = json.loads(body)
 assert s2['rev'] != s1['rev'], (s1, s2)
 
+# Editor integrado: panel, edición por POST, undo/redo.
+st, h, body = get('/')
+html = body.decode()
+assert 'bf-panel' in html and '/__edit' in html and '/__doc' in html, 'falta editor en el visor'
+
+def post(path, payload):
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(base + path, data=data, headers={'Content-Type': 'application/json'})
+    try:
+        r = urllib.request.urlopen(req, timeout=5)
+        return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+st, h, body = get('/__state')
+u0 = json.loads(body).get('undo', 0)
+st, body = post('/__edit', {'ops': [{'op': 'update', 'id': 'f_home', 'patch': {'radius': 9}}]})
+assert st == 200 and json.loads(body)['ok'], (st, body)
+st, h, body = get('/__doc')
+assert json.loads(body)['pages'][0]['children'][0]['radius'] == 9
+st, body = post('/__edit', {'ops': [{'op': 'update', 'id': 'nope', 'patch': {'w': 1}}]})
+assert st == 400 and not json.loads(body)['ok'], (st, body)
+st, h, body = get('/__state')
+s2b = json.loads(body)
+assert s2b.get('undo') == u0 + 1, (u0, s2b)
+st, body = post('/__undo', {})
+assert st == 200, (st, body)
+st, h, body = get('/__doc')
+assert json.loads(body)['pages'][0]['children'][0].get('radius', 0) == 0
+st, h, body = get('/__state')
+s2c = json.loads(body)
+assert s2c.get('undo') == u0 and s2c.get('redo') == 1, (u0, s2c)
+st, body = post('/__redo', {})
+assert st == 200, (st, body)
+st, h, body = get('/__doc')
+assert json.loads(body)['pages'][0]['children'][0]['radius'] == 9
+st, h, body = get('/__state')
+s3 = json.loads(body)
+assert s3.get('undo') == u0 + 1 and s3.get('redo') == 0, s3
+print('ok: editor en el visor (edit, undo, redo)')
+
 try:
     get('/no-existe')
     raise AssertionError('404 esperado')
