@@ -1,3 +1,5 @@
+[![BloodPkg](https://bloodpkg.org/badge/pixelcode25/blood-frame.svg)](https://bloodpkg.org/pkg/pixelcode25/blood-frame/)
+
 <p align="center">
   <img src="assets/icon/bloodframe-icon-256.png" width="112" alt="Icono de Blood Frame">
 </p>
