@@ -129,11 +129,11 @@ pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool,
     if bloodframe.pool.env_mode() {
         let port = match bloodframe.pool.configured_port() {
             .Some(p) => p,
-            .None => return ShotResult { ok: false, code: 2, message: "BLOODFRAME_RENDERER debe ser http://127.0.0.1:<puerto>" },
+            .None => return ShotResult { ok: false, code: 2, message: "BLOODFRAME_RENDERER must be http://127.0.0.1:<port>" },
         }
         let html = match inline_html(html_url) {
             .Some(x) => x,
-            .None => return ShotResult { ok: false, code: 3, message: "no se pudo leer el HTML para el renderer compartido" },
+            .None => return ShotResult { ok: false, code: 3, message: "could not read the HTML for the shared renderer" },
         }
         let body = "{\"html\":${std.json.encode(html)},\"width\":${w},\"height\":${h},\"full_page\":${full_page}"
         body.push(",\"selector\":${std.json.encode(selector)}")
@@ -142,7 +142,7 @@ pub fn screenshot(html_url: str, png_path: str, w: u64, h: u64, full_page: bool,
         let rep = bloodframe.pool.post(port, "/v1/screenshot", body)
         if !rep.ok { return ShotResult { ok: false, code: 6, message: rep.message } }
         let wrote = try { std.sys.Fs.write(png_path, rep.body)?; true } catch { std.sys.IoError { .. } => false }
-        if !wrote { return ShotResult { ok: false, code: 3, message: "no se pudo escribir $png_path" } }
+        if !wrote { return ShotResult { ok: false, code: 3, message: "could not write $png_path" } }
         return ShotResult { ok: true, code: 0, message: "" }
     }
     let cmd = std.sys.command("blood-browser")
@@ -216,11 +216,11 @@ pub fn eval_json(html_url: str, script: str, w: u64, h: u64) -> EvalResult needs
     if bloodframe.pool.env_mode() {
         let port = match bloodframe.pool.configured_port() {
             .Some(p) => p,
-            .None => return EvalResult { ok: false, code: 2, json: "", message: "BLOODFRAME_RENDERER debe ser http://127.0.0.1:<puerto>" },
+            .None => return EvalResult { ok: false, code: 2, json: "", message: "BLOODFRAME_RENDERER must be http://127.0.0.1:<port>" },
         }
         let html = match inline_html(html_url) {
             .Some(x) => x,
-            .None => return EvalResult { ok: false, code: 3, json: "", message: "no se pudo leer el HTML para el renderer compartido" },
+            .None => return EvalResult { ok: false, code: 3, json: "", message: "could not read the HTML for the shared renderer" },
         }
         let body = "{\"html\":${std.json.encode(html)},\"width\":${w},\"height\":${h},\"script\":${std.json.encode(script)}}"
         let rep = bloodframe.pool.post(port, "/v1/evaluate", body)

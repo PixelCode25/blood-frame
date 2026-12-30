@@ -2,12 +2,12 @@ namespace bloodframe.batch_tests
 
 test "batch applies adds updates tokens" {
     let d = bloodframe.model.blank("Batch")
-    let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"text\",\"text\":\"Hola\",\"size\":16,\"color\":\"#000\"}},{\"op\":\"token_set\",\"name\":\"color.accent\",\"value\":\"#ff3366\"},{\"op\":\"update\",\"id\":\"f_1\",\"patch\":{\"fill\":\"#101010\"}}]}"
+    let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"text\",\"text\":\"Hello\",\"size\":16,\"color\":\"#000\"}},{\"op\":\"token_set\",\"name\":\"color.accent\",\"value\":\"#ff3366\"},{\"op\":\"update\",\"id\":\"f_1\",\"patch\":{\"fill\":\"#101010\"}}]}"
     let out = bloodframe.batch.apply_text(d, payload)?
     assert out.ops == 3
     assert bloodframe.model.count_nodes(out.doc) == 2
     let n = bloodframe.model.find_node(out.doc, "t_1")?
-    assert n.text == "Hola"
+    assert n.text == "Hello"
     let f = bloodframe.model.find_node(out.doc, "f_1")?
     assert f.fill == "#101010"
     assert out.doc.tokens.len() == 4
@@ -41,12 +41,12 @@ test "batch move reorders and rejects self-subtree" {
 
 test "batch duplicate clones subtree with fresh ids" {
     let d = bloodframe.model.blank("Batch")
-    let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"text\",\"text\":\"Hola\",\"size\":16,\"color\":\"#000\"}},{\"op\":\"duplicate\",\"id\":\"f_1\"}]}"
+    let payload = "{\"ops\":[{\"op\":\"add\",\"parent\":\"f_1\",\"node\":{\"type\":\"text\",\"text\":\"Hello\",\"size\":16,\"color\":\"#000\"}},{\"op\":\"duplicate\",\"id\":\"f_1\"}]}"
     let out = bloodframe.batch.apply_text(d, payload)?
     assert out.ops == 2
     assert bloodframe.model.count_nodes(out.doc) == 4
     let f2 = bloodframe.model.find_node(out.doc, "f_1_1")?
     assert f2.children.len() == 1
-    assert f2.children[0].text == "Hola"
+    assert f2.children[0].text == "Hello"
     assert f2.children[0].id != "t_1"
 }

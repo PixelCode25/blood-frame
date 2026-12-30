@@ -59,7 +59,7 @@ pub fn post(port: u16, path: str, body: str) -> Reply needs { std.sys.Net } {
     let fd: std.os.Fd = try {
         std.sys.Net.connect(addr, std.Option.None)?
     } catch {
-        std.sys.IoError { .. } => return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "no se pudo conectar al renderer compartido (¿está corriendo blood-browser serve?)" },
+        std.sys.IoError { .. } => return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "could not connect to the shared renderer (is blood-browser serve running?)" },
     }
     let fd_raw = std.os.into_raw(move fd)
     let req = "POST $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n"
@@ -78,7 +78,7 @@ pub fn post(port: u16, path: str, body: str) -> Reply needs { std.sys.Net } {
     if !sent_ok {
         let f0 = std.os.from_raw(fd_raw)
         std.sys.Net.close_quiet(move f0)
-        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "no se pudo enviar el pedido al renderer compartido" }
+        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "could not send the request to the shared renderer" }
     }
     let resp = std.bytes.Bytes.with_capacity(65536)
     let read_err = false
@@ -96,12 +96,12 @@ pub fn post(port: u16, path: str, body: str) -> Reply needs { std.sys.Net } {
     let f_end = std.os.from_raw(fd_raw)
     std.sys.Net.close_quiet(move f_end)
     if read_err {
-        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "error leyendo la respuesta del renderer compartido" }
+        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "error reading the shared renderer response" }
     }
     let raw = resp.view_of()
     let hend = find_header_end(raw)
     if hend == 0 {
-        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "respuesta HTTP inválida del renderer compartido" }
+        return Reply { ok: false, status: 0, body: Vec.new<u8>(), message: "invalid HTTP response from the shared renderer" }
     }
     let head = try { std.bytes.to_str(raw[0..hend])? } catch { _ => "" }
     let first = head.split("\r\n")

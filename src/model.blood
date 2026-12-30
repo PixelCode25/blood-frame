@@ -1615,7 +1615,7 @@ priv fn tree_insert_at(
 /// a node inside its own subtree and non-container parents.
 pub fn move_node(d: Doc, id: str, parent_id: str, index: u64) -> Doc fails { Invalid } {
     let moved = find_node(d, id)?
-    if parent_id == "" { fail Invalid { message: "move necesita 'parent'" } }
+    if parent_id == "" { fail Invalid { message: "move requires 'parent'" } }
     if parent_id == id || tree_has_id(moved, parent_id) {
         fail Invalid { message: "cannot move '$id' inside itself" }
     }

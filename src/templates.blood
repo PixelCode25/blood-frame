@@ -1,18 +1,18 @@
 namespace bloodframe.templates
 
-/// Summary of one starter template. kind is base, web, presentacion or cartel.
+/// Summary of one starter template. kind is base, web, presentation or print.
 pub struct TemplateInfo { pub name: str, pub kind: str, pub description: str, pub width: u64, pub height: u64, pub pages: u64 }
 
 /// List the available starter templates in stable order.
 pub fn list() -> Vec<TemplateInfo> {
     [
-        TemplateInfo { name: "blank", kind: "base", description: "Documento mínimo: una página con un frame de 1440x900.", width: 1440, height: 900, pages: 1 },
-        TemplateInfo { name: "landing", kind: "web", description: "Landing de una página: tokens, estilos, hero y grilla de tres tarjetas.", width: 1440, height: 900, pages: 1 },
-        TemplateInfo { name: "slide", kind: "presentacion", description: "Diapositiva 1920x1080 con tipografía espaciada y acentos geométricos.", width: 1920, height: 1080, pages: 1 },
-        TemplateInfo { name: "deck", kind: "presentacion", description: "Presentación de tres diapositivas 1920x1080 lista para exportar a film o video.", width: 1920, height: 1080, pages: 3 },
-        TemplateInfo { name: "poster", kind: "cartel", description: "Cartel 1080x1350 con gradiente, curva vectorial, medidas decimales y animación.", width: 1080, height: 1350, pages: 1 },
-        TemplateInfo { name: "social", kind: "cartel", description: "Pieza cuadrada 1080x1080 para redes con gradiente, cuerpo y llamada a la acción.", width: 1080, height: 1080, pages: 1 },
-        TemplateInfo { name: "a4", kind: "cartel", description: "Afiche A4 vertical (1240x1754, 150 ppp) con título, curva y bloque de cierre.", width: 1240, height: 1754, pages: 1 },
+        TemplateInfo { name: "blank", kind: "base", description: "Minimal document: one page with a 1440x900 frame.", width: 1440, height: 900, pages: 1 },
+        TemplateInfo { name: "landing", kind: "web", description: "Editorial landing 1440x900: typographic cover, CLI terminal, seal, palette and ticker.", width: 1440, height: 900, pages: 1 },
+        TemplateInfo { name: "slide", kind: "presentation", description: "Editorial 1920x1080 slide: giant headline, italic serif, blood disc and crop marks.", width: 1920, height: 1080, pages: 1 },
+        TemplateInfo { name: "deck", kind: "presentation", description: "Three-slide 1920x1080 presentation (ink, cream and blood) ready for film or video.", width: 1920, height: 1080, pages: 3 },
+        TemplateInfo { name: "poster", kind: "print", description: "1080x1350 Out of Frame poster: gradient sun, vector wave and animation.", width: 1080, height: 1350, pages: 1 },
+        TemplateInfo { name: "social", kind: "print", description: "1080x1080 square social piece: typographic manifesto and sun disc.", width: 1080, height: 1080, pages: 1 },
+        TemplateInfo { name: "a4", kind: "print", description: "Editorial portrait A4 poster (1240x1754, 150 ppi) with sun, wave, spec sheet and CTA.", width: 1240, height: 1754, pages: 1 },
     ]
 }
 
@@ -30,392 +30,2609 @@ pub fn build(name: str, doc_name: str) -> Option<bloodframe.model.Doc> {
 
 priv fn landing(doc_name: str) -> bloodframe.model.Doc {
     let tokens = Vec.new<bloodframe.model.Token>()
-    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#ffffff" })
-    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#141414" })
-    tokens.push(bloodframe.model.Token { name: "color.muted", value: "#5b5f66" })
-    tokens.push(bloodframe.model.Token { name: "color.brand", value: "#2563eb" })
-    tokens.push(bloodframe.model.Token { name: "color.surface", value: "#f4f5f7" })
-    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#0B0B10" })
+    tokens.push(bloodframe.model.Token { name: "color.cream", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.blood", value: "#E23B3B" })
+    tokens.push(bloodframe.model.Token { name: "color.bright", value: "#FF6B5E" })
+    tokens.push(bloodframe.model.Token { name: "color.deep", value: "#B8241F" })
+    tokens.push(bloodframe.model.Token { name: "color.muted", value: "#5D5952" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_dark", value: "#A8A6A0" })
+    tokens.push(bloodframe.model.Token { name: "color.paper", value: "#E4DED0" })
+    tokens.push(bloodframe.model.Token { name: "color.line", value: "#CFC8BA" })
+    tokens.push(bloodframe.model.Token { name: "color.dim", value: "#4A4954" })
+    tokens.push(bloodframe.model.Token { name: "color.rule_dark", value: "#26252F" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter Display, Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "font.serif", value: "C059, Nimbus Roman, Georgia, serif" })
+    tokens.push(bloodframe.model.Token { name: "font.body", value: "Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "font.mono", value: "Fira Code, DejaVu Sans Mono, monospace" })
+
     let style_display = bloodframe.model.StyleDef {
         name: "display"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 64.0, weight: 700, color: "$$color.ink", line_height: 70.0, letter_spacing: -20 }
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 170.0, weight: 900, color: "$$color.ink", line_height: 150.0, letter_spacing: -46 }
     }
-    let style_heading = bloodframe.model.StyleDef {
-        name: "heading"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 26.0, weight: 600, color: "$$color.ink", line_height: 34.0 }
+    let style_serif = bloodframe.model.StyleDef {
+        name: "serif"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 192.0, weight: 400, italic: true, color: "$$color.deep", line_height: 180.0, letter_spacing: -24 }
     }
-    let style_body = bloodframe.model.StyleDef {
-        name: "body"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 18.0, color: "$$color.muted", line_height: 28.0 }
+    let style_lead = bloodframe.model.StyleDef {
+        name: "lead"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.body", size: 19.0, weight: 400, color: "$$color.muted", line_height: 29.0 }
     }
-    let style_label = bloodframe.model.StyleDef {
-        name: "label"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 16.0, weight: 600, color: "#ffffff", line_height: 22.0 }
+    let style_mono = bloodframe.model.StyleDef {
+        name: "mono"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 12.0, weight: 500, color: "$$color.ink", line_height: 18.0, letter_spacing: 140 }
     }
-    let card1 = bloodframe.model.Node {
-        id: "card_1", kind: "frame", name: "Tarjeta 1", w: 400.0, h: 180.0, fill: "$$color.surface", radius: 16.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
+    let style_mono_meta = bloodframe.model.StyleDef {
+        name: "mono_meta"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 11.0, weight: 500, color: "$$color.muted", line_height: 16.0, letter_spacing: 100 }
+    }
+    let style_mono_dark = bloodframe.model.StyleDef {
+        name: "mono_dark"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 11.0, weight: 500, color: "$$color.muted_dark", line_height: 16.0, letter_spacing: 60 }
+    }
+    let style_badge = bloodframe.model.StyleDef {
+        name: "badge"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 10.0, weight: 600, color: "$$color.bright", line_height: 16.0, letter_spacing: 100 }
+    }
+    let style_caption = bloodframe.model.StyleDef {
+        name: "caption"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 11.0, weight: 600, color: "$$color.deep", line_height: 16.0, letter_spacing: 120 }
+    }
+    let style_brand = bloodframe.model.StyleDef {
+        name: "brand"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 19.0, weight: 800, color: "$$color.ink", line_height: 24.0, letter_spacing: -20 }
+    }
+    let style_brand_tag = bloodframe.model.StyleDef {
+        name: "brand_tag"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 10.0, weight: 500, color: "$$color.ink", line_height: 16.0, letter_spacing: 140 }
+    }
+    let style_nav_link = bloodframe.model.StyleDef {
+        name: "nav_link"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.body", size: 14.0, weight: 500, color: "$$color.ink", line_height: 20.0 }
+    }
+    let style_button = bloodframe.model.StyleDef {
+        name: "button"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 15.0, weight: 600, color: "$$color.cream", line_height: 20.0 }
+    }
+    let style_button_arrow = bloodframe.model.StyleDef {
+        name: "button_arrow"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 18.0, weight: 600, color: "$$color.bright", line_height: 20.0 }
+    }
+    let style_link = bloodframe.model.StyleDef {
+        name: "link"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 15.0, weight: 600, color: "$$color.ink", line_height: 20.0 }
+    }
+    let style_action_arrow = bloodframe.model.StyleDef {
+        name: "action_arrow"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 17.0, weight: 600, color: "$$color.deep", line_height: 20.0 }
+    }
+    let style_stat = bloodframe.model.StyleDef {
+        name: "stat"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 70.0, weight: 900, color: "$$color.ink", line_height: 74.0, letter_spacing: -40 }
+    }
+    let style_body_s = bloodframe.model.StyleDef {
+        name: "body_s"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.body", size: 14.0, weight: 400, color: "$$color.muted", line_height: 21.0 }
+    }
+    let style_ticker = bloodframe.model.StyleDef {
+        name: "ticker"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 17.0, weight: 700, color: "$$color.cream", line_height: 22.0, letter_spacing: 60 }
+    }
+    let style_ticker_export = bloodframe.model.StyleDef {
+        name: "ticker_export"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 12.0, weight: 600, color: "$$color.ink", line_height: 16.0, letter_spacing: 80 }
+    }
+    let style_code = bloodframe.model.StyleDef {
+        name: "code"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 500, color: "$$color.cream", line_height: 22.0 }
+    }
+    let style_code_dim = bloodframe.model.StyleDef {
+        name: "code_dim"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 500, color: "$$color.muted_dark", line_height: 22.0 }
+    }
+    let style_code_prompt = bloodframe.model.StyleDef {
+        name: "code_prompt"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.bright", line_height: 22.0 }
+    }
+
+    let orbit_ring = bloodframe.model.Node {
+        id: "orbit_ring", kind: "ellipse", name: "Thin orbit", w: 376.0, h: 376.0, fill: "", stroke: "$$color.ink", stroke_w: 1.2, has_pos: true, pos_x: 1058.0, pos_y: 84.0
+    }
+    let rule_col = bloodframe.model.Node {
+        id: "rule_col", kind: "rect", name: "Column rule", w: 1.0, h: 710.0, fill: "$$color.line", has_pos: true, pos_x: 836.0, pos_y: 104.0
+    }
+    let disc = bloodframe.model.Node {
+        id: "disc", kind: "frame", name: "Thousand-hands seal", w: 340.0, h: 340.0, radius: 170.0, fill: "$$color.blood", has_pos: true, pos_x: 1076.0, pos_y: 102.0
         children: [
-            bloodframe.model.Node { id: "card_1_dot", kind: "ellipse", w: 20.0, h: 20.0, fill: "$$color.brand" },
-            bloodframe.model.Node { id: "card_1_title", kind: "text", text: "Documento claro", style: "heading" },
-            bloodframe.model.Node { id: "card_1_body", kind: "text", text: "Un JSON versionado como contrato de todo el diseño.", style: "body" },
+            bloodframe.model.Node { id: "disc_ring", kind: "ellipse", w: 292.0, h: 292.0, fill: "", stroke: "$$color.cream", stroke_w: 1.5, has_pos: true, pos_x: 24.0, pos_y: 24.0 },
+            bloodframe.model.Node { id: "disc_star", kind: "path", name: "Twelve-point star", w: 340.0, h: 340.0, fill: "$$color.cream", d: "M 170.0 76.0 L 176.0 147.8 L 217.0 88.6 L 186.3 153.7 L 251.4 123.0 L 192.2 164.0 L 264.0 170.0 L 192.2 176.0 L 251.4 217.0 L 186.3 186.3 L 217.0 251.4 L 176.0 192.2 L 170.0 264.0 L 164.0 192.2 L 123.0 251.4 L 153.7 186.3 L 88.6 217.0 L 147.8 176.0 L 76.0 170.0 L 147.8 164.0 L 88.6 123.0 L 153.7 153.7 L 123.0 88.6 L 164.0 147.8 Z" }
         ]
     }
-    let card2 = bloodframe.model.Node {
-        id: "card_2", kind: "frame", name: "Tarjeta 2", w: 400.0, h: 180.0, fill: "$$color.surface", radius: 16.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
+    let terminal = bloodframe.model.Node {
+        id: "terminal", kind: "frame", name: "CLI terminal", w: 496.0, h: 222.0, radius: 2.0, fill: "$$color.ink", shadow: "0 20px 40px rgba(11,11,16,0.18)", has_pos: true, pos_x: 872.0, pos_y: 390.0
         children: [
-            bloodframe.model.Node { id: "card_2_dot", kind: "rect", w: 20.0, h: 20.0, fill: "$$color.brand", radius: 4.0 },
-            bloodframe.model.Node { id: "card_2_title", kind: "text", text: "Render liviano", style: "heading" },
-            bloodframe.model.Node { id: "card_2_body", kind: "text", text: "Salida HTML fiel medida con Blood Browser.", style: "body" },
+            bloodframe.model.Node { id: "term_dot_1", kind: "ellipse", w: 9.0, h: 9.0, fill: "$$color.blood", has_pos: true, pos_x: 24.0, pos_y: 21.0 },
+            bloodframe.model.Node { id: "term_dot_2", kind: "ellipse", w: 9.0, h: 9.0, fill: "$$color.paper", has_pos: true, pos_x: 39.0, pos_y: 21.0 },
+            bloodframe.model.Node { id: "term_dot_3", kind: "ellipse", w: 9.0, h: 9.0, fill: "$$color.dim", has_pos: true, pos_x: 54.0, pos_y: 21.0 },
+            bloodframe.model.Node { id: "term_title", kind: "text", text: "bloodframe / mcp", style: "mono_dark", has_pos: true, pos_x: 76.0, pos_y: 17.0 },
+            bloodframe.model.Node { id: "term_badge", kind: "text", text: "STDIO · 24 TOOLS", style: "badge", has_pos: true, pos_x: 307.0, pos_y: 17.0 },
+            bloodframe.model.Node { id: "term_divider", kind: "rect", w: 448.0, h: 1.0, fill: "$$color.rule_dark", has_pos: true, pos_x: 24.0, pos_y: 46.0 },
+            bloodframe.model.Node { id: "term_p1", kind: "text", text: "$$", style: "code_prompt", has_pos: true, pos_x: 26.0, pos_y: 62.0 },
+            bloodframe.model.Node { id: "term_c1", kind: "text", text: "bloodframe init landing --json", style: "code", has_pos: true, pos_x: 44.0, pos_y: 62.0 },
+            bloodframe.model.Node { id: "term_out1", kind: "text", text: "{\"ok\":true,\"template\":\"landing\"}", style: "code_dim", has_pos: true, pos_x: 26.0, pos_y: 89.0 },
+            bloodframe.model.Node { id: "term_p2", kind: "text", text: "$$", style: "code_prompt", has_pos: true, pos_x: 26.0, pos_y: 116.0 },
+            bloodframe.model.Node { id: "term_c2", kind: "text", text: "bloodframe render --json", style: "code", has_pos: true, pos_x: 44.0, pos_y: 116.0 },
+            bloodframe.model.Node { id: "term_out2", kind: "text", text: "{\"ok\":true,\"ms\":128,\"alerts\":0}", style: "code_dim", has_pos: true, pos_x: 26.0, pos_y: 143.0 },
+            bloodframe.model.Node { id: "term_p3", kind: "text", text: "$$", style: "code_prompt", has_pos: true, pos_x: 26.0, pos_y: 170.0 },
+            bloodframe.model.Node { id: "term_c3", kind: "text", text: "bloodframe mcp --stdio", style: "code", has_pos: true, pos_x: 44.0, pos_y: 170.0 },
+            bloodframe.model.Node { id: "term_cursor", kind: "rect", w: 9.0, h: 17.0, fill: "$$color.bright", has_pos: true, pos_x: 252.0, pos_y: 173.0 }
         ]
     }
-    let card3 = bloodframe.model.Node {
-        id: "card_3", kind: "frame", name: "Tarjeta 3", w: 400.0, h: 180.0, fill: "$$color.surface", radius: 16.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 24.0 }
+    let stat_card = bloodframe.model.Node {
+        id: "stat_card", kind: "frame", name: "Lightweight render card", w: 252.0, h: 204.0, radius: 2.0, fill: "$$color.cream", stroke: "$$color.ink", stroke_w: 1.5, shadow: "0 20px 40px rgba(11,11,16,0.18)", has_pos: true, pos_x: 816.0, pos_y: 584.0
         children: [
-            bloodframe.model.Node { id: "card_3_dot", kind: "rect", w: 20.0, h: 20.0, fill: "$$color.brand", radius: 10.0 },
-            bloodframe.model.Node { id: "card_3_title", kind: "text", text: "Listo para agentes", style: "heading" },
-            bloodframe.model.Node { id: "card_3_body", kind: "text", text: "CLI con --json y servidor MCP por stdio.", style: "body" },
+            bloodframe.model.Node { id: "stat_label", kind: "text", text: "LIGHTWEIGHT RENDER", style: "caption", has_pos: true, pos_x: 22.0, pos_y: 18.0 },
+            bloodframe.model.Node { id: "stat_dot", kind: "ellipse", w: 14.0, h: 14.0, fill: "$$color.blood", has_pos: true, pos_x: 216.0, pos_y: 19.0 },
+            bloodframe.model.Node { id: "stat_value", kind: "text", text: "2 MB", style: "stat", has_pos: true, pos_x: 19.0, pos_y: 34.0 },
+            bloodframe.model.Node { id: "stat_body", kind: "text", text: "No Chromium, no Electron.\nA small binary that renders\nin milliseconds.", style: "body_s", has_pos: true, pos_x: 22.0, pos_y: 122.0 }
         ]
     }
-    let cta = bloodframe.model.Node {
-        id: "cta", kind: "frame", w: 196.0, h: 50.0, fill: "$$color.brand", radius: 12.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 8.0, pad_x: 24.0, pad_y: 14.0, align: "center", justify: "center" }
+    let kicker_mark = bloodframe.model.Node {
+        id: "kicker_mark", kind: "rect", w: 8.0, h: 8.0, fill: "$$color.blood", has_pos: true, pos_x: 56.0, pos_y: 103.0
+    }
+    let kicker_index = bloodframe.model.Node {
+        id: "kicker_index", kind: "text", text: "01", style: "caption", size: 12.0, has_pos: true, pos_x: 76.0, pos_y: 94.0
+    }
+    let kicker_text = bloodframe.model.Node {
+        id: "kicker_text", kind: "text", text: "— HEADLESS EDITOR FOR AGENTS", style: "mono", has_pos: true, pos_x: 101.0, pos_y: 94.0
+    }
+    let kicker_meta = bloodframe.model.Node {
+        id: "kicker_meta", kind: "text", text: "DOC. V4 / 2026", style: "mono_meta", has_pos: true, pos_x: 727.0, pos_y: 95.0
+    }
+    let title_1 = bloodframe.model.Node { id: "title_1", kind: "text", text: "DESIGN", style: "display", has_pos: true, pos_x: 50.0, pos_y: 146.0 }
+    let title_2 = bloodframe.model.Node { id: "title_2", kind: "text", text: "WITH 1000", style: "display", has_pos: true, pos_x: 50.0, pos_y: 296.0 }
+    let title_3 = bloodframe.model.Node { id: "title_3", kind: "text", text: "hands.", style: "serif", has_pos: true, pos_x: 46.0, pos_y: 442.0 }
+    let lead = bloodframe.model.Node {
+        id: "lead", kind: "text", text: "Blood Frame is the headless editor where your agent designs for you:\nJSON v4 document, CLI with --json and MCP over stdio.\nLightweight render and export to HTML, SVG, PDF, film or MP4.", style: "lead", has_pos: true, pos_x: 56.0, pos_y: 638.0
+    }
+    let cta_primary = bloodframe.model.Node {
+        id: "cta_primary", kind: "frame", name: "Primary button", w: 250.0, h: 54.0, radius: 2.0, fill: "$$color.ink", has_pos: true, pos_x: 56.0, pos_y: 746.0
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 10.0, pad_x: 22.0, align: "center", justify: "between" }
         children: [
-            bloodframe.model.Node { id: "cta_label", kind: "text", text: "Empezar ahora", style: "label" },
+            bloodframe.model.Node { id: "cta_label", kind: "text", text: "Start in one command", style: "button" },
+            bloodframe.model.Node { id: "cta_arrow", kind: "text", text: "→", style: "button_arrow" }
         ]
     }
-    let actions = bloodframe.model.Node {
-        id: "actions", kind: "frame",
-        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 20.0, align: "center" }
+    let cta_secondary = bloodframe.model.Node {
+        id: "cta_secondary", kind: "frame", name: "Secondary link", w: 136.0, h: 54.0, has_pos: true, pos_x: 332.0, pos_y: 746.0
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 8.0, align: "center", justify: "start" }
         children: [
-            cta,
-            bloodframe.model.Node { id: "link", kind: "text", text: "Ver plantillas", style: "body", color: "$$color.ink" },
+            bloodframe.model.Node { id: "cta_secondary_label", kind: "text", text: "See formats", style: "link" },
+            bloodframe.model.Node { id: "cta_secondary_arrow", kind: "text", text: "↓", style: "action_arrow" }
         ]
     }
-    let grid = bloodframe.model.Node {
-        id: "grid", kind: "frame", w: 1248.0,
-        layout: bloodframe.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
-        children: [card1, card2, card3]
+    let cta_secondary_rule = bloodframe.model.Node {
+        id: "cta_secondary_rule", kind: "rect", w: 130.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 332.0, pos_y: 783.0
     }
-    let hero = bloodframe.model.Node {
-        id: "hero", kind: "frame", name: "Hero", w: 1440.0, h: 900.0, fill: "$$color.bg",
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad_x: 96.0, pad_y: 80.0 }
+    let nav = bloodframe.model.Node {
+        id: "nav", kind: "frame", name: "Navigation", w: 1440.0, h: 77.0, has_pos: true, pos_x: 0.0, pos_y: 0.0
         children: [
-            bloodframe.model.Node { id: "eyebrow", kind: "text", text: "DISEÑO QUE CONVIERTE", style: "body", color: "$$color.brand", letter_spacing: 120 },
-            bloodframe.model.Node { id: "title", kind: "text", text: "Diseñá tu próxima\nidea con Blood Frame", style: "display" },
-            bloodframe.model.Node { id: "lead", kind: "text", text: "Un editor liviano y controlable por agentes: documento JSON, render fiel y salida HTML al instante.", style: "body", max_w: 640.0 },
-            actions,
-            grid,
+            bloodframe.model.Node { id: "nav_mark", kind: "rect", w: 14.0, h: 14.0, fill: "$$color.blood", has_pos: true, pos_x: 56.0, pos_y: 30.0 },
+            bloodframe.model.Node { id: "nav_mark_pixel", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.ink", has_pos: true, pos_x: 64.0, pos_y: 38.0 },
+            bloodframe.model.Node { id: "nav_brand", kind: "text", text: "BLOOD FRAME", style: "brand", has_pos: true, pos_x: 80.0, pos_y: 25.0 },
+            bloodframe.model.Node { id: "nav_reg", kind: "text", text: "®", style: "brand_tag", has_pos: true, pos_x: 213.0, pos_y: 22.0 },
+            bloodframe.model.Node { id: "nav_divider", kind: "rect", w: 1.0, h: 20.0, fill: "$$color.line", has_pos: true, pos_x: 232.0, pos_y: 28.0 },
+            bloodframe.model.Node { id: "nav_tag", kind: "text", text: "EDITOR HEADLESS", style: "brand_tag", has_pos: true, pos_x: 246.0, pos_y: 30.0 },
+            bloodframe.model.Node {
+                id: "nav_links", kind: "frame", name: "Links", w: 356.0, h: 20.0, has_pos: true, pos_x: 548.0, pos_y: 28.0
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 0.0, align: "center", justify: "between" }
+                children: [
+                    bloodframe.model.Node { id: "nav_link_product", kind: "text", text: "Product", style: "nav_link" },
+                    bloodframe.model.Node { id: "nav_link_formats", kind: "text", text: "Formats", style: "nav_link" },
+                    bloodframe.model.Node { id: "nav_link_agents", kind: "text", text: "Agents", style: "nav_link" },
+                    bloodframe.model.Node { id: "nav_link_pricing", kind: "text", text: "Pricing", style: "nav_link" }
+                ]
+            },
+            bloodframe.model.Node { id: "nav_login", kind: "text", text: "Sign in", style: "nav_link", has_pos: true, pos_x: 1106.0, pos_y: 28.0 },
+            bloodframe.model.Node {
+                id: "nav_cta", kind: "frame", name: "Nav CTA", w: 170.0, h: 42.0, radius: 2.0, fill: "$$color.ink", has_pos: true, pos_x: 1214.0, pos_y: 16.0
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 8.0, align: "center", justify: "center" }
+                children: [
+                    bloodframe.model.Node { id: "nav_cta_label", kind: "text", text: "Try it free", style: "button" },
+                    bloodframe.model.Node { id: "nav_cta_arrow", kind: "text", text: "↗", style: "button_arrow" }
+                ]
+            },
+            bloodframe.model.Node { id: "nav_rule", kind: "rect", w: 1328.0, h: 1.0, fill: "$$color.line", has_pos: true, pos_x: 56.0, pos_y: 76.0 }
+        ]
+    }
+    let ticker = bloodframe.model.Node {
+        id: "ticker", kind: "frame", name: "Formats ticker", w: 1440.0, h: 62.0, fill: "$$color.ink", has_pos: true, pos_x: 0.0, pos_y: 838.0
+        children: [
+            bloodframe.model.Node {
+                id: "ticker_formats", kind: "frame", name: "Formats", w: 1018.0, h: 62.0, has_pos: true, pos_x: 56.0, pos_y: 0.0
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 0.0, align: "center", justify: "between" }
+                children: [
+                    bloodframe.model.Node { id: "ticker_web", kind: "text", text: "WEB", style: "ticker" },
+                    bloodframe.model.Node { id: "ticker_sep_1", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.bright", radius: 3.0 },
+                    bloodframe.model.Node { id: "ticker_presentations", kind: "text", text: "PRESENTATIONS", style: "ticker" },
+                    bloodframe.model.Node { id: "ticker_sep_2", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.bright", radius: 3.0 },
+                    bloodframe.model.Node { id: "ticker_posters", kind: "text", text: "POSTERS", style: "ticker" },
+                    bloodframe.model.Node { id: "ticker_sep_3", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.bright", radius: 3.0 },
+                    bloodframe.model.Node { id: "ticker_social", kind: "text", text: "SOCIAL", style: "ticker" },
+                    bloodframe.model.Node { id: "ticker_sep_4", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.bright", radius: 3.0 },
+                    bloodframe.model.Node { id: "ticker_print", kind: "text", text: "PRINT", style: "ticker" }
+                ]
+            },
+            bloodframe.model.Node {
+                id: "ticker_export", kind: "frame", name: "Outputs", w: 320.0, h: 62.0, fill: "$$color.bright", has_pos: true, pos_x: 1120.0, pos_y: 0.0
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 0.0, align: "center", justify: "center" }
+                children: [
+                    bloodframe.model.Node { id: "ticker_export_label", kind: "text", text: "HTML · SVG · PDF · FILM · MP4", style: "ticker_export" }
+                ]
+            }
+        ]
+    }
+    let title_star = bloodframe.model.Node { id: "title_star", kind: "path", name: "Footnote asterisk", w: 44.0, h: 44.0, fill: "$$color.blood", d: "M 22.0 2.0 L 23.3 17.0 L 32.0 4.7 L 25.7 18.3 L 39.3 12.0 L 27.0 20.7 L 42.0 22.0 L 27.0 23.3 L 39.3 32.0 L 25.7 25.7 L 32.0 39.3 L 23.3 27.0 L 22.0 42.0 L 20.7 27.0 L 12.0 39.3 L 18.3 25.7 L 4.7 32.0 L 17.0 23.3 L 2.0 22.0 L 17.0 20.7 L 4.7 12.0 L 18.3 18.3 L 12.0 4.7 L 20.7 17.0 Z", has_pos: true, pos_x: 656.0, pos_y: 456.0 }
+    let mark_tl_h = bloodframe.model.Node { id: "mark_tl_h", kind: "rect", name: "Crop mark", w: 20.0, h: 2.0, fill: "$$color.ink", has_pos: true, pos_x: 22.0, pos_y: 20.0 }
+    let mark_tl_v = bloodframe.model.Node { id: "mark_tl_v", kind: "rect", name: "Crop mark", w: 2.0, h: 20.0, fill: "$$color.ink", has_pos: true, pos_x: 22.0, pos_y: 20.0 }
+    let mark_tr_h = bloodframe.model.Node { id: "mark_tr_h", kind: "rect", name: "Crop mark", w: 20.0, h: 2.0, fill: "$$color.ink", has_pos: true, pos_x: 1398.0, pos_y: 20.0 }
+    let mark_tr_v = bloodframe.model.Node { id: "mark_tr_v", kind: "rect", name: "Crop mark", w: 2.0, h: 20.0, fill: "$$color.ink", has_pos: true, pos_x: 1416.0, pos_y: 20.0 }
+    let fig_1_mark = bloodframe.model.Node { id: "fig_1_mark", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.blood", has_pos: true, pos_x: 872.0, pos_y: 106.0 }
+    let fig_1_text = bloodframe.model.Node { id: "fig_1_text", kind: "text", text: "FIG. 01 — A THOUSAND HANDS", style: "mono_meta", size: 10.0, letter_spacing: 120, has_pos: true, pos_x: 886.0, pos_y: 100.0 }
+    let fig_1_rule = bloodframe.model.Node { id: "fig_1_rule", kind: "rect", w: 150.0, h: 1.0, fill: "$$color.line", has_pos: true, pos_x: 872.0, pos_y: 127.0 }
+    let sheet_caption = bloodframe.model.Node { id: "sheet_caption", kind: "text", text: "SHEET 01/01 · 1440 × 900 PX", style: "mono_meta", size: 10.0, letter_spacing: 100, has_pos: true, pos_x: 56.0, pos_y: 812.0 }
+    let fig_2_mark = bloodframe.model.Node { id: "fig_2_mark", kind: "rect", w: 6.0, h: 6.0, fill: "$$color.blood", has_pos: true, pos_x: 888.0, pos_y: 360.0 }
+    let fig_2_text = bloodframe.model.Node { id: "fig_2_text", kind: "text", text: "FIG. 02 — CLI + MCP", style: "mono_meta", size: 10.0, letter_spacing: 120, has_pos: true, pos_x: 902.0, pos_y: 354.0 }
+    let fig_2_rule = bloodframe.model.Node { id: "fig_2_rule", kind: "rect", w: 150.0, h: 1.0, fill: "$$color.line", has_pos: true, pos_x: 888.0, pos_y: 378.0 }
+    let reg_h = bloodframe.model.Node { id: "reg_h", kind: "rect", name: "Horizontal registration mark", w: 60.0, h: 1.0, fill: "$$color.ink", has_pos: true, pos_x: 1356.0, pos_y: 725.5 }
+    let reg_v = bloodframe.model.Node { id: "reg_v", kind: "rect", name: "Vertical registration mark", w: 1.0, h: 60.0, fill: "$$color.ink", has_pos: true, pos_x: 1385.5, pos_y: 696.0 }
+    let reg_ring = bloodframe.model.Node { id: "reg_ring", kind: "ellipse", name: "Registration ring", w: 40.0, h: 40.0, fill: "", stroke: "$$color.ink", stroke_w: 1.2, has_pos: true, pos_x: 1366.0, pos_y: 706.0 }
+    let reg_label = bloodframe.model.Node { id: "reg_label", kind: "text", text: "REG. 01", style: "mono_meta", size: 10.0, letter_spacing: 120, has_pos: true, pos_x: 1294.0, pos_y: 718.0 }
+    let palette_label = bloodframe.model.Node { id: "palette_label", kind: "text", text: "PALETTE 04", style: "mono_meta", size: 10.0, letter_spacing: 120, has_pos: true, pos_x: 1252.0, pos_y: 778.0 }
+    let chip_ink = bloodframe.model.Node { id: "chip_ink", kind: "rect", name: "Ink", w: 18.0, h: 18.0, fill: "$$color.ink", has_pos: true, pos_x: 1332.0, pos_y: 778.0 }
+    let chip_blood = bloodframe.model.Node { id: "chip_blood", kind: "rect", name: "Blood", w: 18.0, h: 18.0, fill: "$$color.blood", has_pos: true, pos_x: 1354.0, pos_y: 778.0 }
+    let chip_bright = bloodframe.model.Node { id: "chip_bright", kind: "rect", name: "Bright", w: 18.0, h: 18.0, fill: "$$color.bright", has_pos: true, pos_x: 1376.0, pos_y: 778.0 }
+    let chip_paper = bloodframe.model.Node { id: "chip_paper", kind: "rect", name: "Paper", w: 18.0, h: 18.0, fill: "$$color.paper", stroke: "$$color.ink", stroke_w: 1.0, has_pos: true, pos_x: 1398.0, pos_y: 778.0 }
+    let root = bloodframe.model.Node {
+        id: "landing", kind: "frame", name: "Blood Frame landing", w: 1440.0, h: 900.0, fill: "$$color.bg"
+        children: [
+            orbit_ring,
+            rule_col,
+            mark_tl_h,
+            mark_tl_v,
+            mark_tr_h,
+            mark_tr_v,
+            fig_1_mark,
+            fig_1_text,
+            fig_1_rule,
+            disc,
+            fig_2_mark,
+            fig_2_text,
+            fig_2_rule,
+            terminal,
+            stat_card,
+            reg_h,
+            reg_v,
+            reg_ring,
+            reg_label,
+            palette_label,
+            chip_ink,
+            chip_blood,
+            chip_bright,
+            chip_paper,
+            kicker_mark,
+            kicker_index,
+            kicker_text,
+            kicker_meta,
+            title_1,
+            title_2,
+            title_3,
+            title_star,
+            lead,
+            cta_primary,
+            cta_secondary,
+            cta_secondary_rule,
+            sheet_caption,
+            nav,
+            ticker
         ]
     }
     bloodframe.model.Doc {
         version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
-        styles: [style_display, style_heading, style_body, style_label]
-        pages: [bloodframe.model.Page { id: "p_1", name: "Inicio", children: [hero] }]
+        styles: [style_display, style_serif, style_lead, style_mono, style_mono_meta, style_mono_dark, style_badge, style_caption, style_brand, style_brand_tag, style_nav_link, style_button, style_button_arrow, style_link, style_action_arrow, style_stat, style_body_s, style_ticker, style_ticker_export, style_code, style_code_dim, style_code_prompt]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Home", children: [root] }]
     }
 }
 
-priv fn slide(doc_name: str) -> bloodframe.model.Doc {
-    let tokens = Vec.new<bloodframe.model.Token>()
-    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#0f172a" })
-    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#cbd5e1" })
-    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#38bdf8" })
-    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter, system-ui, sans-serif" })
-    let style_title = bloodframe.model.StyleDef {
-        name: "title"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
-    }
-    let style_kicker = bloodframe.model.StyleDef {
-        name: "kicker"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
-    }
-    let style_text = bloodframe.model.StyleDef {
-        name: "text"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 28.0, color: "$$color.soft", line_height: 40.0 }
-    }
-    let slide_frame = bloodframe.model.Node {
-        id: "slide", kind: "frame", name: "Diapositiva", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
-        children: [
-            bloodframe.model.Node { id: "dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
-            bloodframe.model.Node { id: "kicker", kind: "text", text: "BLOODFRAME · PRESENTACIÓN", style: "kicker" },
-            bloodframe.model.Node { id: "title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
-            bloodframe.model.Node { id: "subtitle", kind: "text", text: "Exportá cada página a SVG, PDF o film sin salir de la terminal.", style: "text", max_w: 1040.0 },
-            bloodframe.model.Node { id: "bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
-        ]
-    }
-    bloodframe.model.Doc {
-        version: bloodframe.model.VERSION
-        name: doc_name.clone()
-        tokens: tokens
-        styles: [style_title, style_kicker, style_text]
-        pages: [bloodframe.model.Page { id: "p_1", name: "Portada", children: [slide_frame] }]
-    }
-}
 priv fn poster(doc_name: str) -> bloodframe.model.Doc {
     let tokens = Vec.new<bloodframe.model.Token>()
-    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#0b1020" })
-    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#a8b3c7" })
-    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#ffb703" })
-    tokens.push(bloodframe.model.Token { name: "grad.warm", value: "linear-gradient(135deg, #ff7a18 0%, #af002d 100%)" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#0B0B10" })
+    tokens.push(bloodframe.model.Token { name: "color.paper", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.blood", value: "#E23B3B" })
+    tokens.push(bloodframe.model.Token { name: "color.bright", value: "#FF6B5E" })
+    tokens.push(bloodframe.model.Token { name: "color.deep", value: "#B8241F" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_dark", value: "#A8A6A0" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_light", value: "#5D5952" })
+    tokens.push(bloodframe.model.Token { name: "color.tint", value: "#E4DED0" })
+    tokens.push(bloodframe.model.Token { name: "color.orange", value: "#FF7A18" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter Display, Inter, system-ui, sans-serif" })
     tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = bloodframe.model.StyleDef {
-        name: "title"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 112.5, weight: 800, color: "$$color.ink", line_height: 118.5, letter_spacing: -35 }
-    }
-    let style_kicker = bloodframe.model.StyleDef {
-        name: "kicker"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 180 }
-    }
-    let style_body = bloodframe.model.StyleDef {
-        name: "body"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.5, color: "$$color.soft", line_height: 40.5 }
-    }
-    let poster_frame = bloodframe.model.Node {
-        id: "poster", kind: "frame", name: "Cartel", w: 1080.0, h: 1350.0, fill: "$$color.bg",
+    tokens.push(bloodframe.model.Token { name: "font.serif", value: "C059, Nimbus Roman, Georgia, serif" })
+    tokens.push(bloodframe.model.Token { name: "font.mono", value: "Fira Code, DejaVu Sans Mono, monospace" })
+    tokens.push(bloodframe.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #FF7A18 0%, #E23B3B 52%, #B8241F 100%)" })
+    let styles = Vec.new<bloodframe.model.StyleDef>()
+    styles.push(bloodframe.model.StyleDef { name: "display", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 280.0, weight: 900, color: "$$color.ink", line_height: 234.0, letter_spacing: -80 } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_lead", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 112.5, color: "$$color.paper", line_height: 112.0, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_hero", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 206.0, color: "$$color.paper", line_height: 194.0, letter_spacing: -15, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_brand", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 700, color: "$$color.ink", line_height: 20.0, letter_spacing: 120 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_kicker", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.bright", line_height: 20.0, letter_spacing: 140 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_note", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, color: "$$color.muted_dark", line_height: 25.0 } })
+    styles.push(bloodframe.model.StyleDef { name: "body", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 25.0, weight: 500, color: "$$color.paper", line_height: 33.0 } })
+    styles.push(bloodframe.model.StyleDef { name: "pill_text", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 17.0, weight: 700, color: "$$color.ink", line_height: 22.0, letter_spacing: 40 } })
+    styles.push(bloodframe.model.StyleDef { name: "ticker", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.ink", line_height: 20.0, letter_spacing: 90 } })
+    let root = bloodframe.model.Node {
+        id: "poster",
+        kind: "frame",
+        name: "Poster",
+        w: 1080.0,
+        h: 1350.0,
+        fill: "$$color.ink",
         children: [
-            bloodframe.model.Node { id: "glow", kind: "ellipse", name: "Resplandor", w: 760.0, h: 760.0, fill: "$$grad.warm", has_pos: true, pos_x: 160.5, pos_y: 80.0, radius: 0.0 },
-            bloodframe.model.Node { id: "curve", kind: "path", name: "Curva", w: 920.0, h: 280.0, d: "M 0 240 C 220 20, 520 20, 920 210 L 920 280 L 0 280 Z", fill: "$$color.accent", has_pos: true, pos_x: 80.0, pos_y: 900.0 },
-            bloodframe.model.Node { id: "kicker", kind: "text", text: "TEMPORADA 2027", style: "kicker", has_pos: true, pos_x: 96.0, pos_y: 148.0 },
-            bloodframe.model.Node { id: "title", kind: "text", text: "Ideas que\nse mueven", style: "title", has_pos: true, pos_x: 90.0, pos_y: 210.0 },
-            bloodframe.model.Node { id: "subtitle", kind: "text", text: "Un cartel vivo, exportable a SVG, PDF y video desde el mismo documento.", style: "body", has_pos: true, pos_x: 96.0, pos_y: 830.0, max_w: 780.0 },
+        bloodframe.model.Node {
+            id: "paper",
+            kind: "frame",
+            name: "Cream paper",
+            w: 1080.0,
+            h: 654.0,
+            fill: "$$color.paper",
+            children: [
             bloodframe.model.Node {
-                id: "pill", kind: "frame", name: "Píldora", w: 248.5, h: 56.0, radius: 28.0, fill: "$$color.ink", has_pos: true, pos_x: 96.0, pos_y: 1180.0,
-                layout: bloodframe.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 32.0 }
+                id: "crop_t_tl_h",
+                kind: "rect",
+                w: 26.0,
+                h: 2.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 30.0,
+                pos_y: 42.0
+            },
+            bloodframe.model.Node {
+                id: "crop_t_tl_v",
+                kind: "rect",
+                w: 2.0,
+                h: 26.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 42.0,
+                pos_y: 30.0
+            },
+            bloodframe.model.Node {
+                id: "crop_t_tr_h",
+                kind: "rect",
+                w: 26.0,
+                h: 2.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 1024.0,
+                pos_y: 42.0
+            },
+            bloodframe.model.Node {
+                id: "crop_t_tr_v",
+                kind: "rect",
+                w: 2.0,
+                h: 26.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 1036.0,
+                pos_y: 30.0
+            },
+            bloodframe.model.Node {
+                id: "brand",
+                kind: "text",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 46.0,
+                style: "mono_brand",
+                text: "BLOOD FRAME®"
+            },
+            bloodframe.model.Node {
+                id: "season",
+                kind: "text",
+                w: 282.0,
+                has_pos: true,
+                pos_x: 708.0,
+                pos_y: 48.0,
+                style: "mono_kicker",
+                text: "SEASON 01 — 2026/27",
+                color: "$$color.ink",
+                size: 14.0,
+                letter_spacing: 100,
+                align: "right"
+            },
+            bloodframe.model.Node {
+                id: "brand_dot",
+                kind: "rect",
+                w: 18.0,
+                h: 18.0,
+                fill: "$$color.blood",
+                has_pos: true,
+                pos_x: 1006.0,
+                pos_y: 48.0
+            },
+            bloodframe.model.Node {
+                id: "rule_top",
+                kind: "rect",
+                w: 968.0,
+                h: 1.5,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 88.0
+            },
+            bloodframe.model.Node {
+                id: "title_blood",
+                kind: "text",
+                has_pos: true,
+                pos_x: 50.0,
+                pos_y: 102.0,
+                style: "display",
+                text: "BLOOD"
+            },
+            bloodframe.model.Node {
+                id: "title_frame",
+                kind: "text",
+                has_pos: true,
+                pos_x: 50.0,
+                pos_y: 326.0,
+                style: "display",
+                text: "FRAME"
+            },
+            bloodframe.model.Node {
+                id: "rule_mid",
+                kind: "rect",
+                w: 968.0,
+                h: 1.5,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 574.0
+            },
+            bloodframe.model.Node {
+                id: "tagline",
+                kind: "text",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 590.0,
+                text: "Design without a window.",
+                font: "$$font.serif",
+                color: "$$color.ink",
+                size: 42.0,
+                line_height: 46.0,
+                letter_spacing: -5,
+                italic: true
+            },
+            bloodframe.model.Node {
+                id: "format_note",
+                kind: "text",
+                w: 368.0,
+                has_pos: true,
+                pos_x: 656.0,
+                pos_y: 590.0,
+                style: "mono_kicker",
+                text: "ONE DOCUMENT · SIX OUTPUTS\nHTML / SVG / PDF / PNG / FILM / VIDEO",
+                color: "$$color.deep",
+                size: 13.0,
+                line_height: 19.0,
+                weight: 700,
+                letter_spacing: 50,
+                align: "right"
+            }
+            ]
+        },
+        bloodframe.model.Node {
+            id: "band",
+            kind: "frame",
+            name: "Ink block",
+            w: 1080.0,
+            h: 696.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 0.0,
+            pos_y: 654.0,
+            children: [
+            bloodframe.model.Node {
+                id: "band_kicker",
+                kind: "text",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 26.0,
+                style: "mono_kicker",
+                text: "OUT OF FRAME — SEASON 01"
+            },
+            bloodframe.model.Node {
+                id: "band_domain",
+                kind: "text",
+                w: 200.0,
+                has_pos: true,
+                pos_x: 440.0,
+                pos_y: 28.0,
+                style: "mono_note",
+                text: "BLOODFRAME.DEV",
+                align: "right"
+            },
+            bloodframe.model.Node {
+                id: "serif_lead",
+                kind: "text",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 56.0,
+                style: "serif_lead",
+                text: "out of"
+            },
+            bloodframe.model.Node {
+                id: "serif_hero",
+                kind: "text",
+                has_pos: true,
+                pos_x: 48.0,
+                pos_y: 160.0,
+                style: "serif_hero",
+                text: "frame"
+            },
+            bloodframe.model.Node {
+                id: "sun_ring",
+                kind: "ellipse",
+                w: 416.0,
+                h: 416.0,
+                stroke_w: 1.2,
+                stroke: "$$color.paper",
+                has_pos: true,
+                pos_x: 664.0,
+                pos_y: 24.0
+            },
+            bloodframe.model.Node {
+                id: "sun",
+                kind: "ellipse",
+                w: 384.0,
+                h: 384.0,
+                fill: "$$grad.sun",
+                has_pos: true,
+                pos_x: 680.0,
+                pos_y: 40.0
+            },
+            bloodframe.model.Node {
+                id: "horizon",
+                kind: "path",
+                w: 390.0,
+                h: 96.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 690.0,
+                pos_y: 344.0,
+                d: "M 0 44 C 60 14, 130 4, 200 24 C 260 40, 320 38, 390 16 L 390 96 L 0 96 Z"
+            },
+            bloodframe.model.Node {
+                id: "rule_band",
+                kind: "rect",
+                w: 968.0,
+                h: 1.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 392.0
+            },
+            bloodframe.model.Node {
+                id: "manifesto_kicker",
+                kind: "text",
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 412.0,
+                style: "mono_kicker",
+                text: "MANIFESTO / 001",
+                size: 14.0,
+                letter_spacing: 160
+            },
+            bloodframe.model.Node {
+                id: "manifesto",
+                kind: "text",
+                w: 560.0,
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 440.0,
+                style: "body",
+                text: "One JSON document. Six formats.\nTwo megabytes. Zero windows."
+            },
+            bloodframe.model.Node {
+                id: "index",
+                kind: "text",
+                has_pos: true,
+                pos_x: 668.0,
+                pos_y: 410.0,
+                style: "mono_note",
+                text: "01  HTML\n02  SVG\n03  PDF\n04  PNG\n05  FILM\n06  VIDEO"
+            },
+            bloodframe.model.Node {
+                id: "colophon",
+                kind: "text",
+                has_pos: true,
+                pos_x: 848.0,
+                pos_y: 410.0,
+                style: "mono_note",
+                text: "ONE DOCUMENT.\nSIX FORMATS.\nNO EXCUSES.",
+                color: "$$color.paper",
+                size: 13.0,
+                line_height: 22.0,
+                weight: 700,
+                letter_spacing: 60
+            },
+            bloodframe.model.Node {
+                id: "cta",
+                kind: "frame",
+                name: "Callout",
+                w: 252.0,
+                h: 56.0,
+                fill: "$$color.paper",
+                radius: 28.0,
+                has_pos: true,
+                pos_x: 56.0,
+                pos_y: 536.0,
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", pad_x: 24.0, pad_y: 0.0, align: "center", justify: "center" },
                 children: [
-                    bloodframe.model.Node { id: "pill_label", kind: "text", text: "Blood Frame · 2027", size: 20.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 24.0 },
+                bloodframe.model.Node {
+                    id: "cta_label",
+                    kind: "text",
+                    style: "pill_text",
+                    text: "bloodframe.dev"
+                }
                 ]
             },
+            bloodframe.model.Node {
+                id: "bc_01",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 848.0,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_02",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 854.7,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_03",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 859.0,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_04",
+                kind: "rect",
+                w: 7.2,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 863.3,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_05",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 872.4,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_06",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 876.7,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_07",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 883.4,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_08",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 890.1,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_09",
+                kind: "rect",
+                w: 9.6,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 894.4,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_10",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 905.9,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_11",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 910.2,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_12",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 914.5,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_13",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 921.2,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_14",
+                kind: "rect",
+                w: 7.2,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 925.5,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_15",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 934.6,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_16",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 941.3,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_17",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 945.6,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_18",
+                kind: "rect",
+                w: 7.2,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 949.9,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_19",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 959.0,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_20",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 963.3,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_21",
+                kind: "rect",
+                w: 9.6,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 970.0,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_22",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 981.5,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_23",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 985.8,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_24",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 990.1,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_25",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 996.8,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_26",
+                kind: "rect",
+                w: 7.2,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 1001.1,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_27",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 1010.2,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_28",
+                kind: "rect",
+                w: 4.8,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 1014.5,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_29",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 1021.2,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "bc_30",
+                kind: "rect",
+                w: 2.4,
+                h: 46.0,
+                fill: "$$color.paper",
+                has_pos: true,
+                pos_x: 1025.5,
+                pos_y: 526.0
+            },
+            bloodframe.model.Node {
+                id: "barcode_label",
+                kind: "text",
+                w: 180.0,
+                has_pos: true,
+                pos_x: 848.0,
+                pos_y: 578.0,
+                style: "mono_kicker",
+                text: "ED. 001 — RUN 1000",
+                color: "$$color.muted_dark",
+                size: 12.0,
+                weight: 400,
+                letter_spacing: 80,
+                align: "right"
+            },
+            bloodframe.model.Node {
+                id: "ticker",
+                kind: "frame",
+                name: "Red ribbon",
+                w: 1080.0,
+                h: 44.0,
+                fill: "$$color.blood",
+                has_pos: true,
+                pos_x: 0.0,
+                pos_y: 596.0,
+                children: [
+                bloodframe.model.Node {
+                    id: "ticker_text",
+                    kind: "text",
+                    has_pos: true,
+                    pos_x: 20.0,
+                    pos_y: 12.0,
+                    style: "ticker",
+                    text: "ONE DOCUMENT · SIX FORMATS · ZERO WINDOWS · HTML · SVG · PDF · PNG · FILM · VIDEO · "
+                }
+                ]
+            }
+            ]
+        },
+        bloodframe.model.Node {
+            id: "crop_b_bl_h",
+            kind: "rect",
+            w: 26.0,
+            h: 2.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 30.0,
+            pos_y: 1306.0
+        },
+        bloodframe.model.Node {
+            id: "crop_b_bl_v",
+            kind: "rect",
+            w: 2.0,
+            h: 26.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 42.0,
+            pos_y: 1294.0
+        },
+        bloodframe.model.Node {
+            id: "crop_b_br_h",
+            kind: "rect",
+            w: 26.0,
+            h: 2.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 1024.0,
+            pos_y: 1306.0
+        },
+        bloodframe.model.Node {
+            id: "crop_b_br_v",
+            kind: "rect",
+            w: 2.0,
+            h: 26.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 1036.0,
+            pos_y: 1294.0
+        }
         ]
     }
     bloodframe.model.Doc {
         version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
-        styles: [style_title, style_kicker, style_body]
+        styles: styles
         animations: [
-            bloodframe.model.Animation { node: "glow", property: "scale", keys: [0.82, 1.0], start: 0.0, duration: 0.9, ease: "out" },
-            bloodframe.model.Animation { node: "title", property: "opacity", keys: [0.0, 1.0], start: 0.1, duration: 0.7, ease: "out" },
-            bloodframe.model.Animation { node: "title", property: "y", keys: [56.0, 0.0], start: 0.1, duration: 0.7, ease: "out" },
-            bloodframe.model.Animation { node: "subtitle", property: "opacity", keys: [0.0, 1.0], start: 0.45, duration: 0.55, ease: "out" },
-            bloodframe.model.Animation { node: "curve", property: "y", keys: [80.0, 0.0], start: 0.2, duration: 0.8, ease: "out" },
+            bloodframe.model.Animation { node: "sun", property: "scale", keys: [0.82, 1.0], start: 0.0, duration: 0.9, ease: "out" }
+            bloodframe.model.Animation { node: "sun", property: "opacity", keys: [0.0, 1.0], start: 0.0, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "title_blood", property: "opacity", keys: [0.0, 1.0], start: 0.05, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "title_blood", property: "y", keys: [30.0, 0.0], start: 0.05, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "title_frame", property: "opacity", keys: [0.0, 1.0], start: 0.12, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "title_frame", property: "y", keys: [40.0, 0.0], start: 0.12, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "horizon", property: "y", keys: [50.0, 0.0], start: 0.2, duration: 0.9, ease: "out" }
+            bloodframe.model.Animation { node: "serif_lead", property: "opacity", keys: [0.0, 1.0], start: 0.3, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "serif_lead", property: "x", keys: [-24.0, 0.0], start: 0.3, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "serif_hero", property: "opacity", keys: [0.0, 1.0], start: 0.38, duration: 0.8, ease: "out" }
+            bloodframe.model.Animation { node: "ticker_text", property: "x", keys: [40.0, 0.0], start: 0.45, duration: 0.8, ease: "out" }
         ]
-        pages: [bloodframe.model.Page { id: "p_1", name: "Cartel", children: [poster_frame] }]
-    }
-}
-
-
-priv fn deck(doc_name: str) -> bloodframe.model.Doc {
-    let tokens = Vec.new<bloodframe.model.Token>()
-    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#0f172a" })
-    tokens.push(bloodframe.model.Token { name: "color.card", value: "#1e293b" })
-    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#cbd5e1" })
-    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#38bdf8" })
-    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = bloodframe.model.StyleDef {
-        name: "title"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 84.0, weight: 700, color: "$$color.ink", line_height: 92.0, letter_spacing: -30 }
-    }
-    let style_kicker = bloodframe.model.StyleDef {
-        name: "kicker"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 600, color: "$$color.accent", line_height: 28.0, letter_spacing: 220 }
-    }
-    let style_text = bloodframe.model.StyleDef {
-        name: "text"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, color: "$$color.soft", line_height: 40.0 }
-    }
-    let style_card_title = bloodframe.model.StyleDef {
-        name: "card_title"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, weight: 700, color: "$$color.ink", line_height: 40.0 }
-    }
-    let style_card_body = bloodframe.model.StyleDef {
-        name: "card_body"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 21.0, color: "$$color.soft", line_height: 32.0 }
-    }
-    let style_card_num = bloodframe.model.StyleDef {
-        name: "card_num"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 22.0, weight: 700, color: "$$color.accent", line_height: 28.0, letter_spacing: 120 }
-    }
-    let p1 = bloodframe.model.Page {
-        id: "p_1", name: "Portada"
-        children: [
-            bloodframe.model.Node {
-                id: "s1", kind: "frame", name: "Portada", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
-                children: [
-                    bloodframe.model.Node { id: "s1_dot", kind: "ellipse", w: 56.0, h: 56.0, fill: "$$color.accent" },
-                    bloodframe.model.Node { id: "s1_kicker", kind: "text", text: "BLOODFRAME · PRESENTACIÓN", style: "kicker" },
-                    bloodframe.model.Node { id: "s1_title", kind: "text", text: "Ideas claras,\ndiapositivas livianas", style: "title" },
-                    bloodframe.model.Node { id: "s1_text", kind: "text", text: "Una presentación es un documento de varias páginas; cada página sale a SVG, PDF, film o video.", style: "text", max_w: 1120.0 },
-                    bloodframe.model.Node { id: "s1_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
-                ]
-            },
-        ]
-    }
-    let card1 = bloodframe.model.Node {
-        id: "s2_card1", kind: "frame", name: "Documento", fill: "$$color.card", radius: 24.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
-        children: [
-            bloodframe.model.Node { id: "s2_card1_num", kind: "text", text: "01", style: "card_num" },
-            bloodframe.model.Node { id: "s2_card1_title", kind: "text", text: "Documento JSON", style: "card_title" },
-            bloodframe.model.Node { id: "s2_card1_body", kind: "text", text: "Páginas, tokens, estilos y animaciones con IDs estables y diffables.", style: "card_body" },
-        ]
-    }
-    let card2 = bloodframe.model.Node {
-        id: "s2_card2", kind: "frame", name: "Render", fill: "$$color.card", radius: 24.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
-        children: [
-            bloodframe.model.Node { id: "s2_card2_num", kind: "text", text: "02", style: "card_num" },
-            bloodframe.model.Node { id: "s2_card2_title", kind: "text", text: "Render liviano", style: "card_title" },
-            bloodframe.model.Node { id: "s2_card2_body", kind: "text", text: "Cada página se mide con Blood Browser y se puede inspeccionar.", style: "card_body" },
-        ]
-    }
-    let card3 = bloodframe.model.Node {
-        id: "s2_card3", kind: "frame", name: "Salidas", fill: "$$color.card", radius: 24.0,
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, pad: 32.0 }
-        children: [
-            bloodframe.model.Node { id: "s2_card3_num", kind: "text", text: "03", style: "card_num" },
-            bloodframe.model.Node { id: "s2_card3_title", kind: "text", text: "Todas las salidas", style: "card_title" },
-            bloodframe.model.Node { id: "s2_card3_body", kind: "text", text: "HTML, SVG, PDF, PNG, film y video desde el mismo archivo.", style: "card_body" },
-        ]
-    }
-    let p2 = bloodframe.model.Page {
-        id: "p_2", name: "Desarrollo"
-        children: [
-            bloodframe.model.Node {
-                id: "s2", kind: "frame", name: "Desarrollo", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 36.0, pad_x: 160.0, pad_y: 160.0 }
-                children: [
-                    bloodframe.model.Node { id: "s2_kicker", kind: "text", text: "02 · CÓMO FUNCIONA", style: "kicker" },
-                    bloodframe.model.Node { id: "s2_title", kind: "text", text: "Un documento, tres pasos", style: "title" },
-                    bloodframe.model.Node {
-                        id: "s2_cards", kind: "frame", w: 1600.0,
-                        layout: bloodframe.model.Layout { mode: "grid", dir: "row", gap: 24.0, cols: 3 }
-                        children: [card1, card2, card3]
-                    },
-                ]
-            },
-        ]
-    }
-    let p3 = bloodframe.model.Page {
-        id: "p_3", name: "Cierre"
-        children: [
-            bloodframe.model.Node {
-                id: "s3", kind: "frame", name: "Cierre", w: 1920.0, h: 1080.0, fill: "$$color.bg",
-                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad_x: 160.0, pad_y: 180.0 }
-                children: [
-                    bloodframe.model.Node { id: "s3_kicker", kind: "text", text: "03 · LISTO", style: "kicker" },
-                    bloodframe.model.Node { id: "s3_title", kind: "text", text: "De la idea\na la salida", style: "title" },
-                    bloodframe.model.Node { id: "s3_text", kind: "text", text: "Exportá la presentación completa o una página suelta sin salir de la terminal.", style: "text", max_w: 1120.0 },
-                    bloodframe.model.Node { id: "s3_bar", kind: "rect", w: 180.0, h: 10.0, radius: 5.0, fill: "$$color.accent" },
-                ]
-            },
-        ]
-    }
-    bloodframe.model.Doc {
-        version: bloodframe.model.VERSION
-        name: doc_name.clone()
-        tokens: tokens
-        styles: [style_title, style_kicker, style_text, style_card_title, style_card_body, style_card_num]
-        pages: [p1, p2, p3]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Poster", children: [root] }]
     }
 }
 
 priv fn social(doc_name: str) -> bloodframe.model.Doc {
     let tokens = Vec.new<bloodframe.model.Token>()
-    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#111827" })
-    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#f8fafc" })
-    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#cbd5e1" })
-    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#fbbf24" })
-    tokens.push(bloodframe.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #f97316 0%, #db2777 100%)" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#0B0B10" })
+    tokens.push(bloodframe.model.Token { name: "color.paper", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.blood", value: "#E23B3B" })
+    tokens.push(bloodframe.model.Token { name: "color.bright", value: "#FF6B5E" })
+    tokens.push(bloodframe.model.Token { name: "color.deep", value: "#B8241F" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_dark", value: "#A8A6A0" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_light", value: "#5D5952" })
+    tokens.push(bloodframe.model.Token { name: "color.tint", value: "#E4DED0" })
+    tokens.push(bloodframe.model.Token { name: "color.orange", value: "#FF7A18" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter Display, Inter, system-ui, sans-serif" })
     tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = bloodframe.model.StyleDef {
-        name: "title"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 108.0, weight: 800, color: "$$color.ink", line_height: 108.0, letter_spacing: -30 }
-    }
-    let style_kicker = bloodframe.model.StyleDef {
-        name: "kicker"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
-    }
-    let style_body = bloodframe.model.StyleDef {
-        name: "body"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 30.0, color: "$$color.soft", line_height: 42.0 }
-    }
-    let social_frame = bloodframe.model.Node {
-        id: "social", kind: "frame", name: "Pieza social", w: 1080.0, h: 1080.0, fill: "$$color.bg",
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 24.0, pad: 88.0 }
+    tokens.push(bloodframe.model.Token { name: "font.serif", value: "C059, Nimbus Roman, Georgia, serif" })
+    tokens.push(bloodframe.model.Token { name: "font.mono", value: "Fira Code, DejaVu Sans Mono, monospace" })
+    tokens.push(bloodframe.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #FF7A18 0%, #E23B3B 52%, #B8241F 100%)" })
+    let styles = Vec.new<bloodframe.model.StyleDef>()
+    styles.push(bloodframe.model.StyleDef { name: "mega", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 186.0, weight: 900, color: "$$color.paper", line_height: 172.0, letter_spacing: -70 } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_accent", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 84.0, color: "$$color.paper", line_height: 86.0, letter_spacing: -5, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_band", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 64.0, color: "$$color.paper", line_height: 70.0, letter_spacing: -5, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_kicker", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.bright", line_height: 22.0, letter_spacing: 140 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_note", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, color: "$$color.muted_dark", line_height: 22.0 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_band", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 14.0, weight: 700, color: "$$color.ink", line_height: 20.0, letter_spacing: 130 } })
+    styles.push(bloodframe.model.StyleDef { name: "pill_text", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 20.0, weight: 700, color: "$$color.paper", line_height: 24.0, letter_spacing: 30 } })
+    styles.push(bloodframe.model.StyleDef { name: "ticker", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.bright", line_height: 20.0, letter_spacing: 80 } })
+    let root = bloodframe.model.Node {
+        id: "social",
+        kind: "frame",
+        name: "Social piece",
+        w: 1080.0,
+        h: 1080.0,
+        fill: "$$color.ink",
         children: [
-            bloodframe.model.Node { id: "sun", kind: "ellipse", name: "Sol", w: 300.0, h: 300.0, fill: "$$grad.sun", has_pos: true, pos_x: 700.0, pos_y: 690.0 },
-            bloodframe.model.Node { id: "kicker", kind: "text", text: "BLOODFRAME · REDES", style: "kicker" },
-            bloodframe.model.Node { id: "title", kind: "text", text: "Un diseño,\ntodas las salidas", style: "title" },
-            bloodframe.model.Node { id: "body", kind: "text", text: "Piezas para redes, carteles, impresos y presentaciones desde un mismo documento.", style: "body", max_w: 760.0 },
+        bloodframe.model.Node {
+            id: "crop_tl_h",
+            kind: "rect",
+            w: 20.0,
+            h: 2.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 24.0,
+            pos_y: 33.0
+        },
+        bloodframe.model.Node {
+            id: "crop_tl_v",
+            kind: "rect",
+            w: 2.0,
+            h: 20.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 33.0,
+            pos_y: 24.0
+        },
+        bloodframe.model.Node {
+            id: "crop_tr_h",
+            kind: "rect",
+            w: 20.0,
+            h: 2.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 1036.0,
+            pos_y: 33.0
+        },
+        bloodframe.model.Node {
+            id: "crop_tr_v",
+            kind: "rect",
+            w: 2.0,
+            h: 20.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 1045.0,
+            pos_y: 24.0
+        },
+        bloodframe.model.Node {
+            id: "brand_dot",
+            kind: "rect",
+            w: 16.0,
+            h: 16.0,
+            fill: "$$color.blood",
+            has_pos: true,
+            pos_x: 52.0,
+            pos_y: 54.0
+        },
+        bloodframe.model.Node {
+            id: "brand",
+            kind: "text",
+            has_pos: true,
+            pos_x: 80.0,
+            pos_y: 52.0,
+            style: "mono_kicker",
+            text: "BLOOD FRAME®"
+        },
+        bloodframe.model.Node {
+            id: "season",
+            kind: "text",
+            w: 240.0,
+            has_pos: true,
+            pos_x: 786.0,
+            pos_y: 54.0,
+            style: "mono_note",
+            text: "SEASON 01",
+            weight: 700,
+            letter_spacing: 100,
+            align: "right"
+        },
+        bloodframe.model.Node {
+            id: "head_1",
+            kind: "text",
+            has_pos: true,
+            pos_x: 46.0,
+            pos_y: 112.0,
+            style: "mega",
+            text: "ONE JSON."
+        },
+        bloodframe.model.Node {
+            id: "head_2",
+            kind: "text",
+            has_pos: true,
+            pos_x: 46.0,
+            pos_y: 278.0,
+            style: "mega",
+            text: "SIX"
+        },
+        bloodframe.model.Node {
+            id: "head_3",
+            kind: "text",
+            has_pos: true,
+            pos_x: 46.0,
+            pos_y: 444.0,
+            style: "mega",
+            text: "OUTPUTS.",
+            color: "$$color.blood"
+        },
+        bloodframe.model.Node {
+            id: "sun_ring",
+            kind: "ellipse",
+            w: 238.0,
+            h: 238.0,
+            stroke_w: 1.2,
+            stroke: "$$color.paper",
+            has_pos: true,
+            pos_x: 788.0,
+            pos_y: 238.0
+        },
+        bloodframe.model.Node {
+            id: "sun",
+            kind: "ellipse",
+            w: 214.0,
+            h: 214.0,
+            fill: "$$grad.sun",
+            has_pos: true,
+            pos_x: 800.0,
+            pos_y: 250.0
+        },
+        bloodframe.model.Node {
+            id: "kicker_left",
+            kind: "text",
+            has_pos: true,
+            pos_x: 48.0,
+            pos_y: 634.0,
+            style: "mono_kicker",
+            text: "HEADLESS DESIGN\nFOR AGENTS",
+            size: 14.0,
+            line_height: 22.0
+        },
+        bloodframe.model.Node {
+            id: "serif_accent",
+            kind: "text",
+            has_pos: true,
+            pos_x: 520.0,
+            pos_y: 626.0,
+            style: "serif_accent",
+            text: "no window."
+        },
+        bloodframe.model.Node {
+            id: "band",
+            kind: "frame",
+            name: "Blood block",
+            w: 1080.0,
+            h: 286.0,
+            fill: "$$color.blood",
+            has_pos: true,
+            pos_x: 0.0,
+            pos_y: 736.0,
+            children: [
             bloodframe.model.Node {
-                id: "cta", kind: "frame", name: "Llamada", w: 620.0, h: 76.0, radius: 38.0, fill: "$$color.ink",
-                layout: bloodframe.model.Layout { mode: "stack", dir: "row", align: "center", justify: "center", pad_x: 36.0 }
+                id: "band_kicker",
+                kind: "text",
+                has_pos: true,
+                pos_x: 48.0,
+                pos_y: 22.0,
+                style: "mono_band",
+                text: "MANIFESTO / 001 — EVERYTHING FROM ONE FILE",
+                size: 13.0,
+                letter_spacing: 150
+            },
+            bloodframe.model.Node {
+                id: "band_serif",
+                kind: "text",
+                has_pos: true,
+                pos_x: 46.0,
+                pos_y: 54.0,
+                style: "serif_band",
+                text: "Everything from one file."
+            },
+            bloodframe.model.Node {
+                id: "cta",
+                kind: "frame",
+                name: "Callout",
+                w: 304.0,
+                h: 60.0,
+                fill: "$$color.ink",
+                radius: 30.0,
+                has_pos: true,
+                pos_x: 48.0,
+                pos_y: 158.0,
+                layout: bloodframe.model.Layout { mode: "stack", dir: "row", pad_x: 24.0, pad_y: 0.0, align: "center", justify: "center" },
                 children: [
-                    bloodframe.model.Node { id: "cta_label", kind: "text", text: "Exportá PDF, SVG, PNG o video", size: 24.0, weight: 700, color: "$$color.bg", font: "$$font.sans", line_height: 30.0 },
+                bloodframe.model.Node {
+                    id: "cta_label",
+                    kind: "text",
+                    style: "pill_text",
+                    text: "@bloodframe"
+                }
                 ]
             },
+            bloodframe.model.Node {
+                id: "domain",
+                kind: "text",
+                has_pos: true,
+                pos_x: 392.0,
+                pos_y: 174.0,
+                text: "bloodframe.dev",
+                font: "$$font.mono",
+                color: "$$color.ink",
+                size: 19.0,
+                line_height: 26.0,
+                weight: 700,
+                letter_spacing: 50
+            },
+            bloodframe.model.Node {
+                id: "big_six",
+                kind: "text",
+                has_pos: true,
+                pos_x: 886.0,
+                pos_y: 136.0,
+                text: "06",
+                font: "$$font.display",
+                color: "$$color.ink",
+                size: 76.0,
+                line_height: 76.0,
+                weight: 900,
+                letter_spacing: -50
+            },
+            bloodframe.model.Node {
+                id: "six_label",
+                kind: "text",
+                w: 122.0,
+                has_pos: true,
+                pos_x: 872.0,
+                pos_y: 222.0,
+                style: "mono_band",
+                text: "OUTPUTS",
+                size: 12.0,
+                letter_spacing: 140,
+                align: "right"
+            }
+            ]
+        },
+        bloodframe.model.Node {
+            id: "ticker_rule",
+            kind: "rect",
+            w: 1080.0,
+            h: 2.0,
+            fill: "$$color.paper",
+            has_pos: true,
+            pos_x: 0.0,
+            pos_y: 1022.0
+        },
+        bloodframe.model.Node {
+            id: "ticker",
+            kind: "frame",
+            name: "Ribbon",
+            w: 1080.0,
+            h: 56.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 0.0,
+            pos_y: 1024.0,
+            children: [
+            bloodframe.model.Node {
+                id: "ticker_text",
+                kind: "text",
+                has_pos: true,
+                pos_x: 24.0,
+                pos_y: 18.0,
+                style: "ticker",
+                text: "BLOODFRAME.DEV · ONE DOCUMENT · SIX FORMATS · HTML · SVG · PDF · PNG · FILM · VIDEO · BLOODFRAME"
+            }
+            ]
+        }
         ]
     }
     bloodframe.model.Doc {
         version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
-        styles: [style_title, style_kicker, style_body]
-        pages: [bloodframe.model.Page { id: "p_1", name: "Pieza", children: [social_frame] }]
+        styles: styles
+        animations: [
+            bloodframe.model.Animation { node: "sun", property: "scale", keys: [0.82, 1.0], start: 0.0, duration: 0.9, ease: "out" }
+            bloodframe.model.Animation { node: "head_1", property: "opacity", keys: [0.0, 1.0], start: 0.05, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "head_3", property: "opacity", keys: [0.0, 1.0], start: 0.25, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "serif_accent", property: "y", keys: [24.0, 0.0], start: 0.35, duration: 0.7, ease: "out" }
+        ]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Piece", children: [root] }]
     }
 }
 
 priv fn a4(doc_name: str) -> bloodframe.model.Doc {
     let tokens = Vec.new<bloodframe.model.Token>()
-    tokens.push(bloodframe.model.Token { name: "color.bg", value: "#f7f1e5" })
-    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#1a1a1a" })
-    tokens.push(bloodframe.model.Token { name: "color.soft", value: "#3d3a35" })
-    tokens.push(bloodframe.model.Token { name: "color.accent", value: "#b42318" })
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#0B0B10" })
+    tokens.push(bloodframe.model.Token { name: "color.paper", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.blood", value: "#E23B3B" })
+    tokens.push(bloodframe.model.Token { name: "color.bright", value: "#FF6B5E" })
+    tokens.push(bloodframe.model.Token { name: "color.deep", value: "#B8241F" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_dark", value: "#A8A6A0" })
+    tokens.push(bloodframe.model.Token { name: "color.muted_light", value: "#5D5952" })
+    tokens.push(bloodframe.model.Token { name: "color.tint", value: "#E4DED0" })
+    tokens.push(bloodframe.model.Token { name: "color.orange", value: "#FF7A18" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter Display, Inter, system-ui, sans-serif" })
     tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
-    let style_title = bloodframe.model.StyleDef {
-        name: "title"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 148.0, weight: 800, color: "$$color.ink", line_height: 150.0, letter_spacing: -40 }
-    }
-    let style_kicker = bloodframe.model.StyleDef {
-        name: "kicker"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, weight: 700, color: "$$color.accent", line_height: 30.0, letter_spacing: 180 }
-    }
-    let style_body = bloodframe.model.StyleDef {
-        name: "body"
-        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 32.0, color: "$$color.soft", line_height: 46.0 }
-    }
-    let a4_frame = bloodframe.model.Node {
-        id: "a4", kind: "frame", name: "Afiche A4", w: 1240.0, h: 1754.0, fill: "$$color.bg",
-        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 32.0, pad: 96.0 }
+    tokens.push(bloodframe.model.Token { name: "font.serif", value: "C059, Nimbus Roman, Georgia, serif" })
+    tokens.push(bloodframe.model.Token { name: "font.mono", value: "Fira Code, DejaVu Sans Mono, monospace" })
+    tokens.push(bloodframe.model.Token { name: "grad.sun", value: "linear-gradient(135deg, #FF7A18 0%, #E23B3B 52%, #B8241F 100%)" })
+    let styles = Vec.new<bloodframe.model.StyleDef>()
+    styles.push(bloodframe.model.StyleDef { name: "hero", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 252.0, weight: 900, color: "$$color.ink", line_height: 236.0, letter_spacing: -85 } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_de", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 250.0, color: "$$color.blood", line_height: 236.0, letter_spacing: -15, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_intro", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 52.0, color: "$$color.ink", line_height: 58.0, letter_spacing: -5, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "serif_panel", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 104.0, color: "$$color.paper", line_height: 108.0, letter_spacing: -8, italic: true } })
+    styles.push(bloodframe.model.StyleDef { name: "panel_num", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 310.0, weight: 900, color: "$$color.ink", line_height: 292.0, letter_spacing: -80 } })
+    styles.push(bloodframe.model.StyleDef { name: "subhead", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 42.0, weight: 800, color: "$$color.ink", line_height: 48.0, letter_spacing: -25 } })
+    styles.push(bloodframe.model.StyleDef { name: "body", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 24.0, color: "$$color.muted_light", line_height: 35.0 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_kicker", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.deep", line_height: 20.0, letter_spacing: 160 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_ficha", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 17.0, color: "$$color.ink", line_height: 28.0 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_micro", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 13.0, color: "$$color.muted_light", line_height: 18.0, letter_spacing: 90 } })
+    styles.push(bloodframe.model.StyleDef { name: "mono_panel", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 15.0, weight: 700, color: "$$color.paper", line_height: 20.0, letter_spacing: 100 } })
+    styles.push(bloodframe.model.StyleDef { name: "cta", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 62.0, weight: 900, color: "$$color.ink", line_height: 64.0, letter_spacing: -40 } })
+    let root = bloodframe.model.Node {
+        id: "a4",
+        kind: "frame",
+        name: "A4 poster",
+        w: 1240.0,
+        h: 1754.0,
+        fill: "$$color.paper",
         children: [
-            bloodframe.model.Node { id: "kicker", kind: "text", text: "AFICHE A4 · 150 PPP", style: "kicker" },
-            bloodframe.model.Node { id: "title", kind: "text", text: "Diseño\nen serio", style: "title" },
-            bloodframe.model.Node { id: "body", kind: "text", text: "Carteles, afiches y piezas de impresión con medidas reales, curvas y tipografía propia.", style: "body", max_w: 880.0 },
-            bloodframe.model.Node { id: "wave", kind: "path", name: "Onda", w: 1048.0, h: 260.0, d: "M 0 210 C 240 30, 560 30, 1048 190 L 1048 260 L 0 260 Z", fill: "$$color.accent", has_pos: true, pos_x: 96.0, pos_y: 1310.0 },
+        bloodframe.model.Node {
+            id: "crop_tl_h",
+            kind: "rect",
+            w: 26.0,
+            h: 2.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 34.0,
+            pos_y: 46.0
+        },
+        bloodframe.model.Node {
+            id: "crop_tl_v",
+            kind: "rect",
+            w: 2.0,
+            h: 26.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 46.0,
+            pos_y: 34.0
+        },
+        bloodframe.model.Node {
+            id: "crop_tr_h",
+            kind: "rect",
+            w: 26.0,
+            h: 2.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1180.0,
+            pos_y: 46.0
+        },
+        bloodframe.model.Node {
+            id: "crop_tr_v",
+            kind: "rect",
+            w: 2.0,
+            h: 26.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1192.0,
+            pos_y: 34.0
+        },
+        bloodframe.model.Node {
+            id: "crop_bl_h",
+            kind: "rect",
+            w: 26.0,
+            h: 2.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 34.0,
+            pos_y: 1706.0
+        },
+        bloodframe.model.Node {
+            id: "crop_bl_v",
+            kind: "rect",
+            w: 2.0,
+            h: 26.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 46.0,
+            pos_y: 1694.0
+        },
+        bloodframe.model.Node {
+            id: "crop_br_h",
+            kind: "rect",
+            w: 26.0,
+            h: 2.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1180.0,
+            pos_y: 1706.0
+        },
+        bloodframe.model.Node {
+            id: "crop_br_v",
+            kind: "rect",
+            w: 2.0,
+            h: 26.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1192.0,
+            pos_y: 1694.0
+        },
+        bloodframe.model.Node {
+            id: "brand",
+            kind: "text",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 56.0,
+            text: "BLOOD FRAME®",
+            font: "$$font.mono",
+            color: "$$color.ink",
+            size: 16.0,
+            line_height: 20.0,
+            weight: 700,
+            letter_spacing: 120
+        },
+        bloodframe.model.Node {
+            id: "masthead",
+            kind: "text",
+            has_pos: true,
+            pos_x: 430.0,
+            pos_y: 58.0,
+            style: "mono_micro",
+            text: "HEADLESS DESIGN MAGAZINE",
+            color: "$$color.deep",
+            weight: 700,
+            letter_spacing: 160
+        },
+        bloodframe.model.Node {
+            id: "issue",
+            kind: "text",
+            w: 212.0,
+            has_pos: true,
+            pos_x: 940.0,
+            pos_y: 56.0,
+            text: "Nº 01 — 2026/27",
+            font: "$$font.mono",
+            color: "$$color.ink",
+            size: 15.0,
+            line_height: 20.0,
+            weight: 700,
+            letter_spacing: 90,
+            align: "right"
+        },
+        bloodframe.model.Node {
+            id: "rule_head",
+            kind: "rect",
+            w: 1064.0,
+            h: 2.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 96.0
+        },
+        bloodframe.model.Node {
+            id: "title_fuera",
+            kind: "text",
+            has_pos: true,
+            pos_x: 82.0,
+            pos_y: 126.0,
+            style: "hero",
+            text: "OUT"
+        },
+        bloodframe.model.Node {
+            id: "title_de",
+            kind: "text",
+            has_pos: true,
+            pos_x: 848.0,
+            pos_y: 116.0,
+            style: "serif_de",
+            text: "of"
+        },
+        bloodframe.model.Node {
+            id: "title_cuadro",
+            kind: "text",
+            has_pos: true,
+            pos_x: 78.0,
+            pos_y: 338.0,
+            style: "hero",
+            text: "FRAME"
+        },
+        bloodframe.model.Node {
+            id: "title_mark",
+            kind: "rect",
+            w: 24.0,
+            h: 24.0,
+            fill: "$$color.blood",
+            has_pos: true,
+            pos_x: 1100.0,
+            pos_y: 548.0
+        },
+        bloodframe.model.Node {
+            id: "intro",
+            kind: "text",
+            has_pos: true,
+            pos_x: 86.0,
+            pos_y: 600.0,
+            style: "serif_intro",
+            text: "Design does not need a window."
+        },
+        bloodframe.model.Node {
+            id: "intro_meta",
+            kind: "text",
+            w: 222.0,
+            has_pos: true,
+            pos_x: 930.0,
+            pos_y: 602.0,
+            text: "BLOOD FRAME\nSEASON 01",
+            font: "$$font.mono",
+            color: "$$color.deep",
+            size: 14.0,
+            line_height: 22.0,
+            weight: 700,
+            letter_spacing: 100,
+            align: "right"
+        },
+        bloodframe.model.Node {
+            id: "rule_intro",
+            kind: "rect",
+            w: 1064.0,
+            h: 1.5,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 676.0
+        },
+        bloodframe.model.Node {
+            id: "panel",
+            kind: "frame",
+            name: "Blood panel",
+            w: 1064.0,
+            h: 468.0,
+            fill: "$$color.blood",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 710.0,
+            children: [
             bloodframe.model.Node {
-                id: "footer", kind: "frame", name: "Cierre", w: 820.0, has_pos: true, pos_x: 96.0, pos_y: 1560.0,
-                layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 8.0 }
-                children: [
-                    bloodframe.model.Node { id: "footer_title", kind: "text", text: "Blood Frame · impresión", size: 30.0, weight: 700, color: "$$color.ink", font: "$$font.sans", line_height: 38.0 },
-                    bloodframe.model.Node { id: "footer_note", kind: "text", text: "1240 × 1754 px ≈ 210 × 297 mm a 150 ppp", size: 22.0, color: "$$color.soft", font: "$$font.sans", line_height: 30.0 },
-                ]
+                id: "panel_num",
+                kind: "text",
+                has_pos: true,
+                pos_x: 34.0,
+                pos_y: 8.0,
+                style: "panel_num",
+                text: "01"
             },
+            bloodframe.model.Node {
+                id: "panel_serif",
+                kind: "text",
+                has_pos: true,
+                pos_x: 416.0,
+                pos_y: 44.0,
+                style: "serif_panel",
+                text: "no window."
+            },
+            bloodframe.model.Node {
+                id: "sun_ring",
+                kind: "ellipse",
+                w: 328.0,
+                h: 328.0,
+                stroke_w: 1.2,
+                stroke: "$$color.paper",
+                has_pos: true,
+                pos_x: 728.0,
+                pos_y: 138.0
+            },
+            bloodframe.model.Node {
+                id: "sun",
+                kind: "ellipse",
+                w: 292.0,
+                h: 292.0,
+                fill: "$$grad.sun",
+                has_pos: true,
+                pos_x: 746.0,
+                pos_y: 156.0
+            },
+            bloodframe.model.Node {
+                id: "horizon",
+                kind: "path",
+                w: 1064.0,
+                h: 156.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 0.0,
+                pos_y: 312.0,
+                d: "M 0 82 C 160 30, 320 20, 500 60 C 660 96, 860 92, 1064 26 L 1064 156 L 0 156 Z"
+            },
+            bloodframe.model.Node {
+                id: "panel_caption",
+                kind: "frame",
+                name: "Panel footer",
+                w: 1064.0,
+                h: 48.0,
+                fill: "$$color.ink",
+                has_pos: true,
+                pos_x: 0.0,
+                pos_y: 420.0,
+                children: [
+                bloodframe.model.Node {
+                    id: "panel_manifesto",
+                    kind: "text",
+                    has_pos: true,
+                    pos_x: 40.0,
+                    pos_y: 10.0,
+                    style: "mono_panel",
+                    text: "ONE DOCUMENT · SIX FORMATS · ZERO WINDOWS"
+                },
+                bloodframe.model.Node {
+                    id: "panel_edition",
+                    kind: "text",
+                    w: 300.0,
+                    has_pos: true,
+                    pos_x: 720.0,
+                    pos_y: 11.0,
+                    style: "mono_panel",
+                    text: "EDITION 001 — RUN 1000",
+                    size: 13.0,
+                    letter_spacing: 80,
+                    align: "right"
+                }
+                ]
+            }
+            ]
+        },
+        bloodframe.model.Node {
+            id: "rule_body",
+            kind: "rect",
+            w: 1064.0,
+            h: 1.5,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 1210.0
+        },
+        bloodframe.model.Node {
+            id: "manifesto_kicker",
+            kind: "text",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 1232.0,
+            style: "mono_kicker",
+            text: "MANIFESTO / 001"
+        },
+        bloodframe.model.Node {
+            id: "manifesto_head",
+            kind: "text",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 1262.0,
+            style: "subhead",
+            text: "To design is to decide."
+        },
+        bloodframe.model.Node {
+            id: "manifesto_body",
+            kind: "text",
+            w: 510.0,
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 1320.0,
+            style: "body",
+            text: "Blood Frame is a headless editor: one JSON document, six outputs and a faithful render. No windows, no friction, no installing a whole browser."
+        },
+        bloodframe.model.Node {
+            id: "ficha_kicker",
+            kind: "text",
+            has_pos: true,
+            pos_x: 676.0,
+            pos_y: 1232.0,
+            style: "mono_kicker",
+            text: "SPEC SHEET"
+        },
+        bloodframe.model.Node {
+            id: "ficha",
+            kind: "text",
+            has_pos: true,
+            pos_x: 676.0,
+            pos_y: 1262.0,
+            style: "mono_ficha",
+            text: "FORMAT     A4 · 210 × 297 mm\nRESOLUTION 150 ppi · 1240 × 1754\nENGINE     swappable renderer\nOUTPUTS    HTML · SVG · PDF · PNG\n           FILM · VIDEO\nWEIGHT     ~2 MB · CLI + MCP"
+        },
+        bloodframe.model.Node {
+            id: "chip_ink",
+            kind: "rect",
+            w: 22.0,
+            h: 22.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 676.0,
+            pos_y: 1462.0
+        },
+        bloodframe.model.Node {
+            id: "chip_blood",
+            kind: "rect",
+            w: 22.0,
+            h: 22.0,
+            fill: "$$color.blood",
+            has_pos: true,
+            pos_x: 706.0,
+            pos_y: 1462.0
+        },
+        bloodframe.model.Node {
+            id: "chip_orange",
+            kind: "rect",
+            w: 22.0,
+            h: 22.0,
+            fill: "$$color.orange",
+            has_pos: true,
+            pos_x: 736.0,
+            pos_y: 1462.0
+        },
+        bloodframe.model.Node {
+            id: "chip_tint",
+            kind: "rect",
+            w: 22.0,
+            h: 22.0,
+            fill: "$$color.tint",
+            stroke_w: 1.0,
+            stroke: "$$color.ink",
+            has_pos: true,
+            pos_x: 766.0,
+            pos_y: 1462.0
+        },
+        bloodframe.model.Node {
+            id: "chip_paper",
+            kind: "rect",
+            w: 22.0,
+            h: 22.0,
+            fill: "$$color.paper",
+            stroke_w: 1.0,
+            stroke: "$$color.ink",
+            has_pos: true,
+            pos_x: 796.0,
+            pos_y: 1462.0
+        },
+        bloodframe.model.Node {
+            id: "palette_label",
+            kind: "text",
+            has_pos: true,
+            pos_x: 838.0,
+            pos_y: 1465.0,
+            style: "mono_micro",
+            text: "PALETTE 001 — INK / BLOOD / EMBER / CREAM",
+            letter_spacing: 60
+        },
+        bloodframe.model.Node {
+            id: "cta",
+            kind: "text",
+            has_pos: true,
+            pos_x: 86.0,
+            pos_y: 1580.0,
+            style: "cta",
+            text: "bloodframe.dev"
+        },
+        bloodframe.model.Node {
+            id: "closing",
+            kind: "text",
+            has_pos: true,
+            pos_x: 566.0,
+            pos_y: 1584.0,
+            text: "enter the frame.",
+            font: "$$font.serif",
+            color: "$$color.blood",
+            size: 54.0,
+            line_height: 60.0,
+            letter_spacing: -10,
+            italic: true
+        },
+        bloodframe.model.Node {
+            id: "bc_01",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 972.0,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_02",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 978.7,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_03",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 983.0,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_04",
+            kind: "rect",
+            w: 7.2,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 987.3,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_05",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 996.4,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_06",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1000.7,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_07",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1007.4,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_08",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1014.1,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_09",
+            kind: "rect",
+            w: 9.6,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1018.4,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_10",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1029.9,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_11",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1034.2,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_12",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1038.5,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_13",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1045.2,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_14",
+            kind: "rect",
+            w: 7.2,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1049.5,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_15",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1058.6,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_16",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1065.3,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_17",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1069.6,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_18",
+            kind: "rect",
+            w: 7.2,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1073.9,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_19",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1083.0,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_20",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1087.3,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_21",
+            kind: "rect",
+            w: 9.6,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1094.0,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_22",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1105.5,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_23",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1109.8,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_24",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1114.1,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_25",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1120.8,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_26",
+            kind: "rect",
+            w: 7.2,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1125.1,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_27",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1134.2,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_28",
+            kind: "rect",
+            w: 4.8,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1138.5,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_29",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1145.2,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "bc_30",
+            kind: "rect",
+            w: 2.4,
+            h: 60.0,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 1149.5,
+            pos_y: 1578.0
+        },
+        bloodframe.model.Node {
+            id: "barcode_label",
+            kind: "text",
+            w: 220.0,
+            has_pos: true,
+            pos_x: 932.0,
+            pos_y: 1648.0,
+            style: "mono_micro",
+            text: "ED. 001 / RUN 1000",
+            letter_spacing: 100,
+            align: "right"
+        },
+        bloodframe.model.Node {
+            id: "rule_foot",
+            kind: "rect",
+            w: 1064.0,
+            h: 1.5,
+            fill: "$$color.ink",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 1688.0
+        },
+        bloodframe.model.Node {
+            id: "foot_left",
+            kind: "text",
+            has_pos: true,
+            pos_x: 88.0,
+            pos_y: 1704.0,
+            style: "mono_micro",
+            text: "BLOOD FRAME® — SEASON 01",
+            size: 12.0
+        },
+        bloodframe.model.Node {
+            id: "foot_mid",
+            kind: "text",
+            w: 360.0,
+            has_pos: true,
+            pos_x: 440.0,
+            pos_y: 1704.0,
+            style: "mono_micro",
+            text: "ONE JSON DOCUMENT · SIX FORMATS",
+            size: 12.0,
+            letter_spacing: 80,
+            align: "center"
+        },
+        bloodframe.model.Node {
+            id: "foot_right",
+            kind: "text",
+            w: 252.0,
+            has_pos: true,
+            pos_x: 900.0,
+            pos_y: 1704.0,
+            style: "mono_micro",
+            text: "1240 × 1754 PX · 150 PPI",
+            size: 12.0,
+            align: "right"
+        }
         ]
     }
     bloodframe.model.Doc {
         version: bloodframe.model.VERSION
         name: doc_name.clone()
         tokens: tokens
-        styles: [style_title, style_kicker, style_body]
-        pages: [bloodframe.model.Page { id: "p_1", name: "A4", children: [a4_frame] }]
+        styles: styles
+        animations: [
+            bloodframe.model.Animation { node: "sun", property: "scale", keys: [0.88, 1.0], start: 0.0, duration: 0.9, ease: "out" }
+            bloodframe.model.Animation { node: "title_fuera", property: "opacity", keys: [0.0, 1.0], start: 0.05, duration: 0.7, ease: "out" }
+            bloodframe.model.Animation { node: "panel", property: "opacity", keys: [0.0, 1.0], start: 0.2, duration: 0.6, ease: "out" }
+        ]
+        pages: [bloodframe.model.Page { id: "p_1", name: "A4", children: [root] }]
+    }
+}
+
+priv fn slide(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#0B0B10" })
+    tokens.push(bloodframe.model.Token { name: "color.cream", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.blood", value: "#E23B3B" })
+    tokens.push(bloodframe.model.Token { name: "color.bright", value: "#FF6B5E" })
+    tokens.push(bloodframe.model.Token { name: "color.muted", value: "#A8A6A0" })
+    tokens.push(bloodframe.model.Token { name: "color.paper", value: "#E4DED0" })
+    tokens.push(bloodframe.model.Token { name: "color.line", value: "#2B2B35" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter Display, Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "font.serif", value: "C059, Nimbus Roman, Georgia, serif" })
+    tokens.push(bloodframe.model.Token { name: "font.mono", value: "Fira Code, DejaVu Sans Mono, monospace" })
+    let style_hero = bloodframe.model.StyleDef {
+        name: "hero"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 176.0, weight: 900, color: "$$color.cream", line_height: 156.0, letter_spacing: -60 }
+    }
+    let style_hero_accent = bloodframe.model.StyleDef {
+        name: "hero_accent"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 188.0, weight: 400, color: "$$color.blood", line_height: 150.0, letter_spacing: -30, italic: true }
+    }
+    let style_hero_serif = bloodframe.model.StyleDef {
+        name: "hero_serif"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 188.0, weight: 400, color: "$$color.cream", line_height: 150.0, letter_spacing: -30, italic: true }
+    }
+    let style_brand = bloodframe.model.StyleDef {
+        name: "brand"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 18.0, weight: 700, color: "$$color.cream", line_height: 24.0, letter_spacing: 190 }
+    }
+    let style_kicker = bloodframe.model.StyleDef {
+        name: "kicker"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 19.0, weight: 700, color: "$$color.bright", line_height: 26.0, letter_spacing: 200 }
+    }
+    let style_micro = bloodframe.model.StyleDef {
+        name: "micro"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 400, color: "$$color.muted", line_height: 22.0, letter_spacing: 130 }
+    }
+    let style_index = bloodframe.model.StyleDef {
+        name: "index"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 18.0, weight: 700, color: "$$color.cream", line_height: 24.0, letter_spacing: 100 }
+    }
+    let style_ticker_accent = bloodframe.model.StyleDef {
+        name: "ticker_accent"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 700, color: "$$color.bright", line_height: 22.0, letter_spacing: 150 }
+    }
+    let style_lead = bloodframe.model.StyleDef {
+        name: "lead"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, weight: 400, color: "$$color.paper", line_height: 38.0, letter_spacing: -4 }
+    }
+    let kids = Vec.new<bloodframe.model.Node>()
+    kids.push(bloodframe.model.Node { id: "rule_top", kind: "rect", name: "Top rule", w: 1728.0, h: 1.5, fill: "$$color.line", has_pos: true, pos_x: 96.0, pos_y: 100.0 })
+    // Crop marks around the frame.
+    kids.push(bloodframe.model.Node { id: "crop_tl_h", kind: "rect", w: 28.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1116.0, pos_y: 134.5 })
+    kids.push(bloodframe.model.Node { id: "crop_tl_v", kind: "rect", w: 3.0, h: 28.0, fill: "$$color.cream", has_pos: true, pos_x: 1142.5, pos_y: 108.0 })
+    kids.push(bloodframe.model.Node { id: "crop_tr_h", kind: "rect", w: 28.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1884.0, pos_y: 134.5 })
+    kids.push(bloodframe.model.Node { id: "crop_tr_v", kind: "rect", w: 3.0, h: 28.0, fill: "$$color.cream", has_pos: true, pos_x: 1882.5, pos_y: 108.0 })
+    kids.push(bloodframe.model.Node { id: "crop_bl_h", kind: "rect", w: 28.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1116.0, pos_y: 874.5 })
+    kids.push(bloodframe.model.Node { id: "crop_bl_v", kind: "rect", w: 3.0, h: 28.0, fill: "$$color.cream", has_pos: true, pos_x: 1142.5, pos_y: 876.0 })
+    kids.push(bloodframe.model.Node { id: "crop_br_h", kind: "rect", w: 28.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1884.0, pos_y: 874.5 })
+    kids.push(bloodframe.model.Node { id: "crop_br_v", kind: "rect", w: 3.0, h: 28.0, fill: "$$color.cream", has_pos: true, pos_x: 1882.5, pos_y: 876.0 })
+    kids.push(bloodframe.model.Node { id: "frame_ring", kind: "rect", name: "Frame", w: 740.0, h: 740.0, fill: "", stroke: "$$color.cream", stroke_w: 3.0, has_pos: true, pos_x: 1144.0, pos_y: 136.0 })
+    kids.push(bloodframe.model.Node { id: "disc", kind: "ellipse", name: "Blood disc", w: 700.0, h: 700.0, fill: "$$color.blood", has_pos: true, pos_x: 1164.0, pos_y: 156.0 })
+    kids.push(bloodframe.model.Node { id: "disc_ring", kind: "ellipse", name: "Inner ring", w: 540.0, h: 540.0, fill: "", stroke: "$$color.ink", stroke_w: 2.0, has_pos: true, pos_x: 1244.0, pos_y: 236.0 })
+    // Header.
+    kids.push(bloodframe.model.Node { id: "logo_frame", kind: "rect", w: 30.0, h: 30.0, fill: "", stroke: "$$color.cream", stroke_w: 2.5, has_pos: true, pos_x: 96.0, pos_y: 52.0 })
+    kids.push(bloodframe.model.Node { id: "logo_disc", kind: "ellipse", w: 16.0, h: 16.0, fill: "$$color.blood", has_pos: true, pos_x: 103.0, pos_y: 59.0 })
+    kids.push(bloodframe.model.Node { id: "brand", kind: "text", text: "BLOOD FRAME", style: "brand", has_pos: true, pos_x: 140.0, pos_y: 53.0 })
+    kids.push(bloodframe.model.Node { id: "top_meta", kind: "text", text: "HEADLESS DESIGN SYSTEM — DOC v4", style: "micro", w: 1000.0, align: "right", has_pos: true, pos_x: 824.0, pos_y: 55.0 })
+    // Headline.
+    kids.push(bloodframe.model.Node { id: "kicker", kind: "text", text: "01 — FOR AGENTS, STUDIOS AND PRODUCT", style: "kicker", has_pos: true, pos_x: 96.0, pos_y: 150.0 })
+    kids.push(bloodframe.model.Node { id: "hero_1", kind: "text", text: "Design that", style: "hero", has_pos: true, pos_x: 90.0, pos_y: 200.0 })
+    kids.push(bloodframe.model.Node { id: "hero_2", kind: "text", text: "gets written,", style: "hero_accent", has_pos: true, pos_x: 86.0, pos_y: 402.0 })
+    kids.push(bloodframe.model.Node { id: "hero_3", kind: "text", text: "not dragged.", style: "hero_serif", has_pos: true, pos_x: 86.0, pos_y: 614.0 })
+    // Lead.
+    kids.push(bloodframe.model.Node { id: "lead", kind: "text", text: "One JSON document as the single source of truth.
+Lightweight render, CLI with --json and MCP.
+Output to HTML, SVG, PDF, film and video.", style: "lead", max_w: 740.0, has_pos: true, pos_x: 96.0, pos_y: 832.0 })
+    // Figure caption under the geometry.
+    kids.push(bloodframe.model.Node { id: "figure_note", kind: "text", text: "FIG. 01 — FRAME 740 × 740 · DISC Ø 700 · STROKE 3 PX", style: "micro", has_pos: true, pos_x: 1144.0, pos_y: 912.0 })
+    // Formats ticker.
+    kids.push(bloodframe.model.Node { id: "rule_ticker_top", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.line", has_pos: true, pos_x: 0.0, pos_y: 964.0 })
+    kids.push(bloodframe.model.Node { id: "rule_ticker_bottom", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.line", has_pos: true, pos_x: 0.0, pos_y: 1036.0 })
+    let ticker = bloodframe.model.Node {
+        id: "ticker", kind: "frame", name: "Formats ticker", w: 1920.0, h: 70.0, has_pos: true, pos_x: 0.0, pos_y: 965.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", pad_x: 96.0, align: "center", justify: "between" }
+        children: [
+            bloodframe.model.Node { id: "ticker_index", kind: "text", text: "01 / 01", style: "index" },
+            bloodframe.model.Node { id: "ticker_formats", kind: "text", text: "WEB · PRESENTATION · POSTER · SOCIAL · PRINT", style: "micro" },
+            bloodframe.model.Node { id: "ticker_outputs", kind: "text", text: "HTML · SVG · PDF · FILM · VIDEO", style: "ticker_accent" },
+        ]
+    }
+    kids.push(ticker)
+    let slide_frame = bloodframe.model.Node {
+        id: "slide", kind: "frame", name: "Slide", w: 1920.0, h: 1080.0, fill: "$$color.ink",
+        children: kids
+    }
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
+        name: doc_name.clone()
+        tokens: tokens
+        styles: [style_hero, style_hero_accent, style_hero_serif, style_brand, style_kicker, style_micro, style_index, style_ticker_accent, style_lead]
+        pages: [bloodframe.model.Page { id: "p_1", name: "Cover", children: [slide_frame] }]
+    }
+}
+
+priv fn deck(doc_name: str) -> bloodframe.model.Doc {
+    let tokens = Vec.new<bloodframe.model.Token>()
+    tokens.push(bloodframe.model.Token { name: "color.ink", value: "#0B0B10" })
+    tokens.push(bloodframe.model.Token { name: "color.cream", value: "#F2EFE6" })
+    tokens.push(bloodframe.model.Token { name: "color.blood", value: "#E23B3B" })
+    tokens.push(bloodframe.model.Token { name: "color.bright", value: "#FF6B5E" })
+    tokens.push(bloodframe.model.Token { name: "color.deep", value: "#B8241F" })
+    tokens.push(bloodframe.model.Token { name: "color.muted", value: "#A8A6A0" })
+    tokens.push(bloodframe.model.Token { name: "color.ash", value: "#5D5952" })
+    tokens.push(bloodframe.model.Token { name: "color.paper", value: "#E4DED0" })
+    tokens.push(bloodframe.model.Token { name: "color.line", value: "#2B2B35" })
+    tokens.push(bloodframe.model.Token { name: "color.rule", value: "#CFC8B8" })
+    tokens.push(bloodframe.model.Token { name: "font.display", value: "Inter Display, Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "font.sans", value: "Inter, system-ui, sans-serif" })
+    tokens.push(bloodframe.model.Token { name: "font.serif", value: "C059, Nimbus Roman, Georgia, serif" })
+    tokens.push(bloodframe.model.Token { name: "font.mono", value: "Fira Code, DejaVu Sans Mono, monospace" })
+    let style_brand = bloodframe.model.StyleDef {
+        name: "brand"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 18.0, weight: 700, color: "$$color.cream", line_height: 24.0, letter_spacing: 190 }
+    }
+    let style_kicker = bloodframe.model.StyleDef {
+        name: "kicker"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 19.0, weight: 700, color: "$$color.bright", line_height: 26.0, letter_spacing: 200 }
+    }
+    let style_micro = bloodframe.model.StyleDef {
+        name: "micro"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 400, color: "$$color.muted", line_height: 22.0, letter_spacing: 130 }
+    }
+    let style_index = bloodframe.model.StyleDef {
+        name: "index"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 18.0, weight: 700, color: "$$color.cream", line_height: 24.0, letter_spacing: 100 }
+    }
+    let style_ticker_accent = bloodframe.model.StyleDef {
+        name: "ticker_accent"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 700, color: "$$color.bright", line_height: 22.0, letter_spacing: 150 }
+    }
+    let style_lead = bloodframe.model.StyleDef {
+        name: "lead"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, weight: 400, color: "$$color.paper", line_height: 38.0, letter_spacing: -4 }
+    }
+    let style_hero = bloodframe.model.StyleDef {
+        name: "hero"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 196.0, weight: 900, color: "$$color.cream", line_height: 184.0, letter_spacing: -58 }
+    }
+    let style_hero_serif = bloodframe.model.StyleDef {
+        name: "hero_serif"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 216.0, weight: 400, color: "$$color.cream", line_height: 184.0, letter_spacing: -30, italic: true }
+    }
+    let style_spec_label = bloodframe.model.StyleDef {
+        name: "spec_label"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 14.0, weight: 700, color: "$$color.muted", line_height: 18.0, letter_spacing: 180 }
+    }
+    let style_spec_value = bloodframe.model.StyleDef {
+        name: "spec_value"
+        node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 36.0, weight: 700, color: "$$color.cream", line_height: 42.0, letter_spacing: -15 }
+    }
+    // ---------- Page 1: cover ----------
+    let p1_kids = Vec.new<bloodframe.model.Node>()
+    p1_kids.push(bloodframe.model.Node { id: "p1_rule_top", kind: "rect", w: 1728.0, h: 1.5, fill: "$$color.line", has_pos: true, pos_x: 96.0, pos_y: 100.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_crop_h", kind: "rect", w: 34.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1406.0, pos_y: 138.5 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_crop_v", kind: "rect", w: 3.0, h: 34.0, fill: "$$color.cream", has_pos: true, pos_x: 1438.5, pos_y: 106.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_frame_top", kind: "rect", name: "Frame: top edge", w: 480.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1440.0, pos_y: 138.5 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_frame_left", kind: "rect", name: "Frame: left edge", w: 3.0, h: 824.0, fill: "$$color.cream", has_pos: true, pos_x: 1438.5, pos_y: 140.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_disc", kind: "path", name: "Blood disc (clipped to frame)", w: 480.0, h: 824.0, fill: "$$color.blood", d: "M 480 21.6 A 500 500 0 0 0 122.8 824 L 480 824 Z", has_pos: true, pos_x: 1440.0, pos_y: 140.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_disc_ring", kind: "path", name: "Inner ring (arc)", w: 480.0, h: 824.0, fill: "none", stroke: "$$color.ink", stroke_w: 2.0, d: "M 480 142.1 A 380 380 0 0 0 292 824", has_pos: true, pos_x: 1440.0, pos_y: 140.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_logo_frame", kind: "rect", w: 30.0, h: 30.0, fill: "", stroke: "$$color.cream", stroke_w: 2.5, has_pos: true, pos_x: 96.0, pos_y: 52.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_logo_disc", kind: "ellipse", w: 16.0, h: 16.0, fill: "$$color.blood", has_pos: true, pos_x: 103.0, pos_y: 59.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_brand", kind: "text", text: "BLOOD FRAME", style: "brand", has_pos: true, pos_x: 140.0, pos_y: 53.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_meta", kind: "text", text: "HEADLESS DESIGN SYSTEM — DOC v4", style: "micro", w: 1100.0, align: "right", has_pos: true, pos_x: 724.0, pos_y: 55.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_kicker", kind: "text", text: "01 — FOR AGENTS, STUDIOS AND PRODUCT", style: "kicker", has_pos: true, pos_x: 96.0, pos_y: 150.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_hero_1", kind: "text", text: "All the design,", style: "hero", has_pos: true, pos_x: 90.0, pos_y: 196.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_hero_2", kind: "text", text: "no interface.", style: "hero_serif", has_pos: true, pos_x: 90.0, pos_y: 396.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_lead", kind: "text", text: "A JSON v4 document as the single source of truth.\nWritten with CLI or MCP, rendered lightweight\nand output to HTML, SVG, PDF, PNG, film or video.", style: "lead", max_w: 760.0, has_pos: true, pos_x: 96.0, pos_y: 626.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_spec_rule_1", kind: "rect", w: 1.5, h: 78.0, fill: "$$color.line", has_pos: true, pos_x: 344.0, pos_y: 794.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_spec_rule_2", kind: "rect", w: 1.5, h: 78.0, fill: "$$color.line", has_pos: true, pos_x: 612.0, pos_y: 794.0 })
+    let spec1 = bloodframe.model.Node {
+        id: "p1_spec_1", kind: "frame", name: "Spec: document", w: 240.0, has_pos: true, pos_x: 96.0, pos_y: 796.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0 }
+        children: [
+            bloodframe.model.Node { id: "p1_spec_1_label", kind: "text", text: "DOCUMENT", style: "spec_label" },
+            bloodframe.model.Node { id: "p1_spec_1_value", kind: "text", text: "JSON v4", style: "spec_value" },
+        ]
+    }
+    let spec2 = bloodframe.model.Node {
+        id: "p1_spec_2", kind: "frame", name: "Spec: render", w: 240.0, has_pos: true, pos_x: 366.0, pos_y: 796.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0 }
+        children: [
+            bloodframe.model.Node { id: "p1_spec_2_label", kind: "text", text: "RENDER", style: "spec_label" },
+            bloodframe.model.Node { id: "p1_spec_2_value", kind: "text", text: "Lightweight", style: "spec_value" },
+        ]
+    }
+    let spec3 = bloodframe.model.Node {
+        id: "p1_spec_3", kind: "frame", name: "Spec: outputs", w: 240.0, has_pos: true, pos_x: 634.0, pos_y: 796.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0 }
+        children: [
+            bloodframe.model.Node { id: "p1_spec_3_label", kind: "text", text: "OUTPUTS", style: "spec_label" },
+            bloodframe.model.Node { id: "p1_spec_3_value", kind: "text", text: "6 formats", style: "spec_value" },
+        ]
+    }
+    p1_kids.push(spec1)
+    p1_kids.push(spec2)
+    p1_kids.push(spec3)
+    p1_kids.push(bloodframe.model.Node { id: "p1_footer_bar", kind: "rect", name: "Footer bar", w: 1920.0, h: 116.0, fill: "$$color.ink", has_pos: true, pos_x: 0.0, pos_y: 964.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_footer_rule_top", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.line", has_pos: true, pos_x: 0.0, pos_y: 963.0 })
+    p1_kids.push(bloodframe.model.Node { id: "p1_footer_rule_bottom", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.line", has_pos: true, pos_x: 0.0, pos_y: 1036.0 })
+    let p1_ticker = bloodframe.model.Node {
+        id: "p1_ticker", kind: "frame", name: "Formats ticker", w: 1920.0, h: 70.0, has_pos: true, pos_x: 0.0, pos_y: 965.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", pad_x: 96.0, align: "center", justify: "between" }
+        children: [
+            bloodframe.model.Node { id: "p1_ticker_index", kind: "text", text: "01 / 03", style: "index" },
+            bloodframe.model.Node { id: "p1_ticker_formats", kind: "text", text: "WEB · PRESENTATION · POSTER · SOCIAL · PRINT", style: "micro" },
+            bloodframe.model.Node { id: "p1_ticker_outputs", kind: "text", text: "HTML · SVG · PDF · FILM · VIDEO", style: "ticker_accent" },
+        ]
+    }
+    p1_kids.push(p1_ticker)
+    let p1_frame = bloodframe.model.Node { id: "p1", kind: "frame", name: "Cover", w: 1920.0, h: 1080.0, fill: "$$color.ink", children: p1_kids }
+    // ---------- Page 2: how it works ----------
+    let p2_kids = Vec.new<bloodframe.model.Node>()
+    p2_kids.push(bloodframe.model.Node { id: "p2_rule_top", kind: "rect", w: 1728.0, h: 1.5, fill: "$$color.rule", has_pos: true, pos_x: 96.0, pos_y: 100.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_logo_frame", kind: "rect", w: 30.0, h: 30.0, fill: "", stroke: "$$color.ink", stroke_w: 2.5, has_pos: true, pos_x: 96.0, pos_y: 52.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_logo_disc", kind: "ellipse", w: 16.0, h: 16.0, fill: "$$color.blood", has_pos: true, pos_x: 103.0, pos_y: 59.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_brand", kind: "text", text: "BLOOD FRAME", style: "brand", color: "$$color.ink", has_pos: true, pos_x: 140.0, pos_y: 53.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_meta", kind: "text", text: "HEADLESS DESIGN SYSTEM — DOC v4", style: "micro", color: "$$color.ash", w: 1100.0, align: "right", has_pos: true, pos_x: 724.0, pos_y: 55.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_kicker", kind: "text", text: "02 — HOW IT WORKS", style: "kicker", color: "$$color.deep", has_pos: true, pos_x: 96.0, pos_y: 148.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_title_1", kind: "text", text: "Three steps,", style: "title_dark", has_pos: true, pos_x: 92.0, pos_y: 186.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_title_2", kind: "text", text: "one document.", style: "title_dark_serif", has_pos: true, pos_x: 92.0, pos_y: 296.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_paragraph", kind: "text", text: "Design lives in a JSON v4: pages, tokens and styles. The lightweight renderer measures it and export sends it to HTML, SVG, PDF, film or video without leaving the terminal.", style: "body_light", max_w: 560.0, has_pos: true, pos_x: 96.0, pos_y: 428.0 })
+    let term_dots = bloodframe.model.Node {
+        id: "p2_term_dots", kind: "frame", name: "Terminal dots", w: 60.0, h: 12.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", gap: 8.0, align: "center" }
+        children: [
+            bloodframe.model.Node { id: "p2_term_dot_a", kind: "ellipse", w: 11.0, h: 11.0, fill: "$$color.blood" },
+            bloodframe.model.Node { id: "p2_term_dot_b", kind: "ellipse", w: 11.0, h: 11.0, fill: "$$color.paper" },
+            bloodframe.model.Node { id: "p2_term_dot_c", kind: "ellipse", w: 11.0, h: 11.0, fill: "$$color.muted" },
+        ]
+    }
+    let terminal = bloodframe.model.Node {
+        id: "p2_terminal", kind: "frame", name: "Terminal", w: 560.0, fill: "$$color.ink", radius: 16.0, has_pos: true, pos_x: 96.0, pos_y: 652.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 12.0, pad: 30.0 }
+        children: [
+            term_dots,
+            bloodframe.model.Node { id: "p2_term_1", kind: "text", text: "$ bf init --template deck", style: "term_cmd", color: "$$color.bright" },
+            bloodframe.model.Node { id: "p2_term_2", kind: "text", text: "$ bf render --json && bf inspect --json", style: "term_cmd" },
+            bloodframe.model.Node { id: "p2_term_3", kind: "text", text: "  ok · alerts 0 · lint clean", style: "term_note" },
+            bloodframe.model.Node { id: "p2_term_4", kind: "text", text: "$ bf export --pdf --film", style: "term_cmd" },
+        ]
+    }
+    p2_kids.push(terminal)
+    // Numbered editorial list.
+    p2_kids.push(bloodframe.model.Node { id: "p2_rule_r1", kind: "rect", w: 1024.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 800.0, pos_y: 140.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_rule_r2", kind: "rect", w: 1024.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 800.0, pos_y: 406.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_rule_r3", kind: "rect", w: 1024.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 800.0, pos_y: 672.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_rule_r4", kind: "rect", w: 1024.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 800.0, pos_y: 938.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_num_1", kind: "text", text: "01", style: "numeral", has_pos: true, pos_x: 800.0, pos_y: 168.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_1_title", kind: "text", text: "Write the document", style: "step_title", has_pos: true, pos_x: 1010.0, pos_y: 176.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_1_body", kind: "text", text: "Pages, tokens and styles in a JSON v4 with stable IDs and deterministic diff. Written by a person or your agent via CLI or MCP.", style: "body_light", max_w: 580.0, has_pos: true, pos_x: 1010.0, pos_y: 236.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_1_tag", kind: "text", text: "doc.json", style: "tag", w: 200.0, align: "right", has_pos: true, pos_x: 1624.0, pos_y: 180.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_num_2", kind: "text", text: "02", style: "numeral", has_pos: true, pos_x: 800.0, pos_y: 434.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_2_title", kind: "text", text: "Render and measure", style: "step_title", has_pos: true, pos_x: 1010.0, pos_y: 442.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_2_body", kind: "text", text: "Lightweight, measurable render: inspect returns boxes, styles and alerts; lint checks contrast. If something overflows, it tells you.", style: "body_light", max_w: 580.0, has_pos: true, pos_x: 1010.0, pos_y: 502.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_2_tag", kind: "text", text: "bf inspect --json", style: "tag", w: 200.0, align: "right", has_pos: true, pos_x: 1624.0, pos_y: 446.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_num_3", kind: "text", text: "03", style: "numeral", has_pos: true, pos_x: 800.0, pos_y: 700.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_3_title", kind: "text", text: "Export to anything", style: "step_title", has_pos: true, pos_x: 1010.0, pos_y: 708.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_3_body", kind: "text", text: "Outputs to HTML, SVG, PDF, PNG, film or video. Web, presentation, poster, social or print: change the size, not the method.", style: "body_light", max_w: 580.0, has_pos: true, pos_x: 1010.0, pos_y: 768.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_step_3_tag", kind: "text", text: "bf export --pdf", style: "tag", w: 200.0, align: "right", has_pos: true, pos_x: 1624.0, pos_y: 712.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_footer_rule_top", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.rule", has_pos: true, pos_x: 0.0, pos_y: 964.0 })
+    p2_kids.push(bloodframe.model.Node { id: "p2_footer_rule_bottom", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.rule", has_pos: true, pos_x: 0.0, pos_y: 1036.0 })
+    let p2_ticker = bloodframe.model.Node {
+        id: "p2_ticker", kind: "frame", name: "Formats ticker", w: 1920.0, h: 70.0, has_pos: true, pos_x: 0.0, pos_y: 965.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", pad_x: 96.0, align: "center", justify: "between" }
+        children: [
+            bloodframe.model.Node { id: "p2_ticker_index", kind: "text", text: "02 / 03", style: "index", color: "$$color.ink" },
+            bloodframe.model.Node { id: "p2_ticker_formats", kind: "text", text: "WEB · PRESENTATION · POSTER · SOCIAL · PRINT", style: "micro", color: "$$color.ash" },
+            bloodframe.model.Node { id: "p2_ticker_outputs", kind: "text", text: "HTML · SVG · PDF · FILM · VIDEO", style: "ticker_accent", color: "$$color.deep" },
+        ]
+    }
+    p2_kids.push(p2_ticker)
+    let p2_frame = bloodframe.model.Node { id: "p2", kind: "frame", name: "How it works", w: 1920.0, h: 1080.0, fill: "$$color.cream", children: p2_kids }
+    // ---------- Page 3: closing ----------
+    let p3_kids = Vec.new<bloodframe.model.Node>()
+    p3_kids.push(bloodframe.model.Node { id: "p3_rule_top", kind: "rect", w: 1728.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 96.0, pos_y: 100.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_logo_frame", kind: "rect", w: 30.0, h: 30.0, fill: "$$color.ink", has_pos: true, pos_x: 96.0, pos_y: 52.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_logo_disc", kind: "ellipse", w: 16.0, h: 16.0, fill: "$$color.cream", has_pos: true, pos_x: 103.0, pos_y: 59.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_brand", kind: "text", text: "BLOOD FRAME", style: "brand", color: "$$color.ink", has_pos: true, pos_x: 140.0, pos_y: 53.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_meta", kind: "text", text: "HEADLESS DESIGN SYSTEM — DOC v4", style: "micro", color: "$$color.ink", w: 1100.0, align: "right", has_pos: true, pos_x: 724.0, pos_y: 55.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_kicker", kind: "text", text: "03 — START WITH ONE DOCUMENT", style: "kicker", color: "$$color.ink", has_pos: true, pos_x: 96.0, pos_y: 150.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_hero_1", kind: "text", text: "Start with", style: "hero_red", has_pos: true, pos_x: 90.0, pos_y: 196.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_hero_2", kind: "text", text: "one line.", style: "hero_red_serif", has_pos: true, pos_x: 90.0, pos_y: 400.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_body", kind: "text", text: "Write your document from scratch or start from a template.\nBlood Frame renders it, measures it and exports it wherever\nthe brief asks: web, presentation, poster, social or print.", style: "lead_red", max_w: 900.0, has_pos: true, pos_x: 96.0, pos_y: 640.0 })
+    // Closing seal: the cover motif, now complete and in negative.
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_tl_h", kind: "rect", w: 30.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1090.0, pos_y: 138.5 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_tl_v", kind: "rect", w: 3.0, h: 30.0, fill: "$$color.cream", has_pos: true, pos_x: 1118.5, pos_y: 110.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_tr_h", kind: "rect", w: 30.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1840.0, pos_y: 138.5 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_tr_v", kind: "rect", w: 3.0, h: 30.0, fill: "$$color.cream", has_pos: true, pos_x: 1838.5, pos_y: 110.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_bl_h", kind: "rect", w: 30.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1090.0, pos_y: 858.5 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_bl_v", kind: "rect", w: 3.0, h: 30.0, fill: "$$color.cream", has_pos: true, pos_x: 1118.5, pos_y: 860.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_br_h", kind: "rect", w: 30.0, h: 3.0, fill: "$$color.cream", has_pos: true, pos_x: 1840.0, pos_y: 858.5 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_crop_br_v", kind: "rect", w: 3.0, h: 30.0, fill: "$$color.cream", has_pos: true, pos_x: 1838.5, pos_y: 860.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_seal_frame", kind: "rect", name: "Seal frame", w: 720.0, h: 720.0, fill: "", stroke: "$$color.cream", stroke_w: 3.0, has_pos: true, pos_x: 1120.0, pos_y: 140.0 })
+    let seal_stamp = bloodframe.model.Node {
+        id: "p3_stamp", kind: "frame", name: "Formats seal", w: 680.0, has_pos: true, pos_x: 0.0, pos_y: 241.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "col", gap: 14.0, align: "center" }
+        children: [
+            bloodframe.model.Node { id: "p3_stamp_brand", kind: "text", text: "BLOOD FRAME", style: "stamp_brand" },
+            bloodframe.model.Node { id: "p3_stamp_formats", kind: "text", text: "WEB\nPRESENTATION\nPOSTER\nSOCIAL\nPRINT", style: "stamp" },
+        ]
+    }
+    let seal_disc = bloodframe.model.Node {
+        id: "p3_seal_disc", kind: "frame", name: "Seal disc", w: 680.0, h: 680.0, fill: "$$color.ink", radius: 340.0, has_pos: true, pos_x: 1140.0, pos_y: 160.0,
+        children: [
+            bloodframe.model.Node { id: "p3_seal_ring", kind: "ellipse", name: "Seal ring", w: 520.0, h: 520.0, fill: "", stroke: "$$color.cream", stroke_w: 2.0, has_pos: true, pos_x: 80.0, pos_y: 80.0 },
+            seal_stamp,
+        ]
+    }
+    p3_kids.push(seal_disc)
+    let p3_cmd = bloodframe.model.Node {
+        id: "p3_cmd", kind: "frame", name: "Start command", w: 760.0, h: 92.0, fill: "$$color.ink", radius: 14.0, has_pos: true, pos_x: 96.0, pos_y: 790.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", align: "center", justify: "between", pad_x: 34.0 }
+        children: [
+            bloodframe.model.Node { id: "p3_cmd_text", kind: "text", text: "bf init my-presentation --template deck", style: "cmd", color: "$$color.cream" },
+            bloodframe.model.Node { id: "p3_cmd_arrow", kind: "text", text: "→", style: "cmd_arrow", color: "$$color.bright" },
+        ]
+    }
+    p3_kids.push(p3_cmd)
+    p3_kids.push(bloodframe.model.Node { id: "p3_footer_rule_top", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 0.0, pos_y: 964.0 })
+    p3_kids.push(bloodframe.model.Node { id: "p3_footer_rule_bottom", kind: "rect", w: 1920.0, h: 1.5, fill: "$$color.ink", has_pos: true, pos_x: 0.0, pos_y: 1036.0 })
+    let p3_ticker = bloodframe.model.Node {
+        id: "p3_ticker", kind: "frame", name: "Formats ticker", w: 1920.0, h: 70.0, has_pos: true, pos_x: 0.0, pos_y: 965.0,
+        layout: bloodframe.model.Layout { mode: "stack", dir: "row", pad_x: 96.0, align: "center", justify: "between" }
+        children: [
+            bloodframe.model.Node { id: "p3_ticker_index", kind: "text", text: "03 / 03", style: "index", color: "$$color.ink" },
+            bloodframe.model.Node { id: "p3_ticker_formats", kind: "text", text: "WEB · PRESENTATION · POSTER · SOCIAL · PRINT", style: "micro", color: "$$color.ink" },
+            bloodframe.model.Node { id: "p3_ticker_outputs", kind: "text", text: "HTML · SVG · PDF · FILM · VIDEO", style: "ticker_accent", color: "$$color.ink" },
+        ]
+    }
+    p3_kids.push(p3_ticker)
+    let p3_frame = bloodframe.model.Node { id: "p3", kind: "frame", name: "Closing", w: 1920.0, h: 1080.0, fill: "$$color.blood", children: p3_kids }
+    bloodframe.model.Doc {
+        version: bloodframe.model.VERSION
+        name: doc_name.clone()
+        tokens: tokens
+        styles: [
+            style_brand, style_kicker, style_micro, style_index, style_ticker_accent, style_lead, style_hero, style_hero_serif,
+            style_spec_label, style_spec_value,
+            bloodframe.model.StyleDef { name: "title_dark", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 100.0, weight: 900, color: "$$color.ink", line_height: 96.0, letter_spacing: -42 } },
+            bloodframe.model.StyleDef { name: "title_dark_serif", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 108.0, weight: 400, color: "$$color.deep", line_height: 96.0, letter_spacing: -24, italic: true } },
+            bloodframe.model.StyleDef { name: "body_light", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 25.0, weight: 400, color: "$$color.ash", line_height: 36.0, letter_spacing: -3 } },
+            bloodframe.model.StyleDef { name: "step_title", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 42.0, weight: 800, color: "$$color.ink", line_height: 48.0, letter_spacing: -20 } },
+            bloodframe.model.StyleDef { name: "numeral", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 150.0, weight: 400, color: "$$color.blood", line_height: 140.0, letter_spacing: -20, italic: true } },
+            bloodframe.model.StyleDef { name: "tag", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 500, color: "$$color.deep", line_height: 22.0, letter_spacing: 20 } },
+            bloodframe.model.StyleDef { name: "term_cmd", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 17.0, weight: 500, color: "$$color.cream", line_height: 26.0, letter_spacing: 0 } },
+            bloodframe.model.StyleDef { name: "term_note", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 17.0, weight: 400, color: "$$color.muted", line_height: 26.0, letter_spacing: 0 } },
+            bloodframe.model.StyleDef { name: "hero_red", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.display", size: 206.0, weight: 900, color: "$$color.ink", line_height: 192.0, letter_spacing: -60 } },
+            bloodframe.model.StyleDef { name: "hero_red_serif", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.serif", size: 222.0, weight: 400, color: "$$color.ink", line_height: 192.0, letter_spacing: -30, italic: true } },
+            bloodframe.model.StyleDef { name: "lead_red", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.sans", size: 28.0, weight: 500, color: "$$color.ink", line_height: 38.0, letter_spacing: -4 } },
+            bloodframe.model.StyleDef { name: "cmd", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 24.0, weight: 500, color: "$$color.cream", line_height: 32.0, letter_spacing: 0 } },
+            bloodframe.model.StyleDef { name: "stamp_brand", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 16.0, weight: 700, color: "$$color.bright", line_height: 22.0, letter_spacing: 260 } },
+            bloodframe.model.StyleDef { name: "stamp", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 20.0, weight: 700, color: "$$color.cream", line_height: 32.0, letter_spacing: 200, align: "center" } },
+            bloodframe.model.StyleDef { name: "cmd_arrow", node: bloodframe.model.Node { id: "", kind: "text", font: "$$font.mono", size: 34.0, weight: 700, color: "$$color.bright", line_height: 40.0, letter_spacing: 0 } },
+        ]
+        pages: [
+            bloodframe.model.Page { id: "p_1", name: "Cover", children: [p1_frame] },
+            bloodframe.model.Page { id: "p_2", name: "How it works", children: [p2_frame] },
+            bloodframe.model.Page { id: "p_3", name: "Closing", children: [p3_frame] },
+        ]
     }
 }

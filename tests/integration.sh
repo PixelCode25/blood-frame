@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prueba de integración de Blood Frame: compila la CLI, corre el fixture demo y
-# verifica F1 (validate, render, inspect, alertas, determinismo), F2 (tokens,
-# batch, undo/redo, lint, diff, snapshot/verify, export), F3 (MCP, serve) y F4–F7.
+# Blood Frame integration test: builds the CLI, runs the demo fixture and
+# verifies F1 (validate, render, inspect, alerts, determinism), F2 (tokens,
+# batch, undo/redo, lint, diff, snapshot/verify, export), F3 (MCP, serve) and F4–F7.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,17 +30,17 @@ blood build -o "$BIN" 2>&1 | tail -1
 export BIN
 export WORK
 
-echo "== fixtures/demo: flujo base"
+echo "== fixtures/demo: basic flow"
 cp -r "$ROOT/fixtures/demo" "$WORK/demo"
 cd "$WORK/demo"
 BEFORE="$(sha256sum doc.json | cut -d' ' -f1)"
 "$BIN" doc validate --json | grep -q '"ok":true.*"nodes":8'
 "$BIN" render --json | grep -q '"ok":true'
 "$BIN" inspect --json | grep -q '"ok":true.*"alerts":0'
-# Un update sin cambios no debe alterar el JSON canónico.
+# An update with no changes must not alter the canonical JSON.
 "$BIN" node update f_home '{"fill":"$color.bg"}' --json >/dev/null
 AFTER="$(sha256sum doc.json | cut -d' ' -f1)"
-[ "$BEFORE" = "$AFTER" ] || { echo "doc.json no es determinista"; exit 1; }
+[ "$BEFORE" = "$AFTER" ] || { echo "doc.json is not deterministic"; exit 1; }
 
 python3 - <<'PY'
 import json, struct
@@ -59,16 +59,16 @@ for p, wh in (('out/render/index.png', (960, 900)), ('out/render/p_1.png', (960,
     b = open(p, 'rb').read()
     dims = struct.unpack('>II', b[16:24])
     assert dims == wh, (p, dims)
-print('ok: cajas, alerts y PNG del fixture')
+print('ok: boxes, alerts and PNG from the fixture')
 PY
 
-echo "== alertas forzadas"
+echo "== forced alerts"
 cp -r "$ROOT/fixtures/demo" "$WORK/bad"
 cd "$WORK/bad"
 "$BIN" node add p_1 '{"id":"f_tight","type":"frame","w":60,"h":40,"layout":{"mode":"stack","dir":"row","pad":4}}' --json >/dev/null
 "$BIN" node add f_tight '{"id":"r_wide","type":"rect","w":200,"h":30,"fill":"#223344"}' --json >/dev/null
 "$BIN" node add p_1 '{"id":"t_empty","type":"text","text":"","size":16,"color":"#000000"}' --json >/dev/null
-"$BIN" node add p_1 '{"id":"i_missing","type":"image","w":32,"h":32,"src":"no-existe.png","fit":"cover"}' --json >/dev/null
+"$BIN" node add p_1 '{"id":"i_missing","type":"image","w":32,"h":32,"src":"missing.png","fit":"cover"}' --json >/dev/null
 "$BIN" inspect --json | grep -q '"ok":true'
 python3 - <<'PY'
 import json
@@ -78,7 +78,7 @@ assert kinds == ['empty_text', 'image_missing', 'overflow_x'], kinds
 nodes = {n['id']: n for n in d['pages'][0]['nodes']}
 assert 'overflow' in nodes['f_tight']['alerts'], nodes['f_tight']
 assert nodes['f_tight']['overflow'] == {'x': True, 'y': False}, nodes['f_tight']
-print('ok: alertas esperadas', kinds)
+print('ok: expected alerts', kinds)
 PY
 
 echo "== F2: tokens, batch, undo/redo"
@@ -87,7 +87,7 @@ cd "$WORK/f2"
 "$BIN" token set color.accent '#3366ff' --json | grep -q '"command":"token set"'
 "$BIN" token list --json | grep -q '"name":"color.accent".*"count":4'
 if "$BIN" token remove color.bg --json > token_err.json; then
-    echo "token remove de un token usado debió fallar"; exit 1
+    echo "token remove of a used token should have failed"; exit 1
 fi
 grep -q '"kind":"invalid"' token_err.json
 
@@ -109,26 +109,26 @@ cat > batch_bad.json <<'JSON'
 JSON
 H1="$(sha256sum doc.json | cut -d' ' -f1)"
 if "$BIN" batch batch_bad.json --json > batch_err.json; then
-    echo "batch inválido debió fallar"; exit 1
+    echo "invalid batch should have failed"; exit 1
 fi
 grep -q '"kind":"batch"' batch_err.json
 grep -q '"index":2' batch_err.json
 grep -q '"op":"update nope"' batch_err.json
 H2="$(sha256sum doc.json | cut -d' ' -f1)"
-[ "$H1" = "$H2" ] || { echo "batch fallido no fue transaccional"; exit 1; }
+[ "$H1" = "$H2" ] || { echo "failed batch was not transactional"; exit 1; }
 
 printf '%s' '{"ops":[{"op":"token_set","name":"color.extra","value":"#123456"}]}' | "$BIN" batch - --json | grep -q '"ops":1'
 "$BIN" doc validate --json | grep -q '"valid":true'
-echo "ok: tokens, batch transaccional, undo/redo y stdin"
+echo "ok: tokens, transactional batch, undo/redo and stdin"
 
-echo "== F2: lint estático"
+echo "== F2: static lint"
 cp -r "$ROOT/fixtures/demo" "$WORK/f2-lint"
 cd "$WORK/f2-lint"
 "$BIN" lint --json | grep -q '"clean":true'
 cat > lint_batch.json <<'JSON'
 {"ops":[
   {"op":"add","parent":"p_1","node":{"id":"t_empty2","type":"text","text":"","size":16,"color":"#000000"}},
-  {"op":"add","parent":"p_1","node":{"id":"i_missing2","type":"image","w":32,"h":32,"src":"no-existe.png","fit":"cover"}},
+  {"op":"add","parent":"p_1","node":{"id":"i_missing2","type":"image","w":32,"h":32,"src":"missing.png","fit":"cover"}},
   {"op":"update","id":"t_title","patch":{"color":"#d8d2c4"}}
 ]}
 JSON
@@ -142,24 +142,24 @@ kinds = sorted(i['kind'] for i in d['issues'])
 assert kinds == ['contrast', 'empty_text', 'image_missing'], kinds
 ids = {i['id'] for i in d['issues']}
 assert ids == {'t_title', 't_empty2', 'i_missing2'}, ids
-print('ok: lint detectó contraste, texto vacío e imagen faltante')
+print('ok: lint detected contrast, empty text and missing image')
 PY
 "$BIN" undo --json >/dev/null
 "$BIN" lint --json | grep -q '"clean":true'
 echo "ok: lint"
 
-echo "== F2: snapshot, verify, diff y export"
+echo "== F2: snapshot, verify, diff and export"
 cp -r "$ROOT/fixtures/demo" "$WORK/f2-snap"
 cd "$WORK/f2-snap"
 "$BIN" snapshot base --json | grep -q '"ok":true.*"name":"base"'
 for f in doc.json index.html index.png p_1.png inspect.json snapshot.json; do
-    [ -f "out/snapshots/base/$f" ] || { echo "falta snapshot/$f"; exit 1; }
+    [ -f "out/snapshots/base/$f" ] || { echo "missing snapshot/$f"; exit 1; }
 done
 "$BIN" verify base --json | grep -q '"match":true.*"doc_changes":0.*"inspect_match":true'
 
 "$BIN" node update r_bar '{"fill":"#00ff00"}' --json >/dev/null
 if "$BIN" verify base --json > verify_bad.json; then
-    echo "verify debió fallar tras cambiar el doc"; exit 1
+    echo "verify should have failed after changing the doc"; exit 1
 fi
 grep -q '"match":false' verify_bad.json
 grep -q '"doc_changes":1' verify_bad.json
@@ -169,7 +169,7 @@ import json, os
 d = json.load(open('diff_png.json'))
 assert d['kind'] == 'png' and d['has_diff'] is True and d['pixels'] > 0, d
 assert os.path.exists('diff.png') and os.path.getsize('diff.png') > 0
-print('ok: diff PNG detectó', d['pixels'], 'píxeles')
+print('ok: PNG diff detected', d['pixels'], 'pixels')
 PY
 "$BIN" diff doc.json doc.json --json | grep -q '"count":0'
 "$BIN" undo --json >/dev/null
@@ -177,10 +177,10 @@ PY
 
 "$BIN" export --html exp --json | grep -q '"ok":true.*"html":"exp/index.html"'
 grep -q 'assets/logo.png' exp/index.html
-[ -f exp/assets/logo.png ] || { echo "export no copió assets"; exit 1; }
-echo "ok: snapshot/verify, diff y export"
+[ -f exp/assets/logo.png ] || { echo "export did not copy assets"; exit 1; }
+echo "ok: snapshot/verify, diff and export"
 
-echo "== F3: MCP por stdio"
+echo "== F3: MCP over stdio"
 cp -r "$ROOT/fixtures/demo" "$WORK/mcp"
 cd "$WORK/mcp"
 python3 - <<'PY'
@@ -223,10 +223,10 @@ assert bad["isError"] is True and "nope" in bad["content"][0]["text"], bad
 undo = out[8]["result"]
 assert undo["isError"] is False and '"nodes":9' in undo["content"][0]["text"], undo
 assert out[9]["error"]["code"] == -32601, out[9]
-print('ok: MCP initialize/list/call/errores')
+print('ok: MCP initialize/list/call/errors')
 PY
 
-echo "== F3: observe, render por nodo/región/escala y tools MCP"
+echo "== F3: observe, render by node/region/scale and MCP tools"
 cp -r "$ROOT/fixtures/demo" "$WORK/extras"
 cd "$WORK/extras"
 "$BIN" observe --json > obs.json
@@ -279,7 +279,7 @@ assert len(tools) == 24 and 'observe' in tools and 'list_templates' in tools and
 for ln in lines[1:]:
     assert ln['result']['isError'] is False, ln
     assert '"ok":true' in ln['result']['content'][0]['text'], ln
-print('ok: observe, render node/region/scale y MCP')
+print('ok: observe, render node/region/scale and MCP')
 PY
 echo "== F3: serve HTTP"
 cp -r "$ROOT/fixtures/demo" "$WORK/serve"
@@ -306,12 +306,12 @@ for _ in range(50):
         break
     except Exception:
         time.sleep(0.1)
-assert ready, 'el servidor no respondió'
+assert ready, 'the server did not respond'
 
 st, h, body = get('/')
 html = body.decode()
 assert st == 200 and 'no-store' in (h.get('Cache-Control') or ''), h
-assert 'location.reload' in html and '/__state' in html, 'falta auto-recarga'
+assert 'location.reload' in html and '/__state' in html, 'auto-reload is missing'
 assert '/assets/logo.png' in html
 
 st, h, body = get('/__state')
@@ -324,17 +324,17 @@ assert st == 200 and body[:4] == b'\x89PNG' and h.get('Content-Type') == 'image/
 st, h, body = get('/render/index.png')
 assert st == 200 and body[:4] == b'\x89PNG'
 
-# Cambiar el doc cambia la revisión que usa la auto-recarga.
+# Changing the doc changes the revision used by auto-reload.
 subprocess.run([os.environ['BIN'], 'token', 'set', 'color.accent', '#112233', '--json'],
                check=True, capture_output=True)
 st, h, body = get('/__state')
 s2 = json.loads(body)
 assert s2['rev'] != s1['rev'], (s1, s2)
 
-# Editor integrado: panel, edición por POST, undo/redo.
+# Built-in editor: panel, POST editing, undo/redo.
 st, h, body = get('/')
 html = body.decode()
-assert 'bf-panel' in html and '/__edit' in html and '/__doc' in html, 'falta editor en el visor'
+assert 'bf-panel' in html and '/__edit' in html and '/__doc' in html, 'editor is missing from the viewer'
 
 def post(path, payload):
     data = json.dumps(payload).encode()
@@ -370,9 +370,9 @@ assert json.loads(body)['pages'][0]['children'][0]['radius'] == 9
 st, h, body = get('/__state')
 s3 = json.loads(body)
 assert s3.get('undo') == u0 + 1 and s3.get('redo') == 0, s3
-print('ok: editor en el visor (edit, undo, redo)')
+print('ok: built-in viewer editor (edit, undo, redo)')
 
-# Capas y arrastre: op move, duplicate, remove y validaciones.
+# Layers and drag: move, duplicate, remove operations and validations.
 st, h, body = get('/')
 html = body.decode()
 assert 'bf-layers' in html and 'bf-up' in html and 'bf-dup' in html and 'bf-del' in html and 'pointerdown' in html
@@ -404,11 +404,11 @@ assert st == 200, (st, body)
 st, h, body = get('/__doc')
 doc = json.loads(body)
 assert [c['id'] for c in doc['pages'][0]['children']] == ['f_home', 'f_mobile']
-print('ok: capas (move, duplicate, remove y validaciones)')
+print('ok: layers (move, duplicate, remove and validations)')
 
 try:
-    get('/no-existe')
-    raise AssertionError('404 esperado')
+    get('/no-such')
+    raise AssertionError('expected 404')
 except urllib.error.HTTPError as e:
     assert e.code == 404, e.code
 
@@ -426,13 +426,13 @@ def raw(path):
 
 assert raw('/assets/../doc.json') == b'HTTP/1.1 403 Forbidden'
 assert raw('/assets/..%2fdoc.json') == b'HTTP/1.1 403 Forbidden'
-print('ok: serve, auto-recarga, assets, render y guard de rutas')
+print('ok: serve, auto-reload, assets, render and path guard')
 PY
 kill "$SERVER_PID" 2>/dev/null || true
 wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
 
-echo "== F4: fixture terrenos (v3, fuentes, estilos, iconos y golden)"
+echo "== F4: terrenos fixture (v3, fonts, styles, icons and golden)"
 cp -r "$ROOT/fixtures/terrenos" "$WORK/terrenos"
 cd "$WORK/terrenos"
 "$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":57'
@@ -442,7 +442,7 @@ import json
 d = json.load(open('lint.json'))
 assert d['ok'] and d['clean'] is False and d['count'] == 24, d
 assert {i['kind'] for i in d['issues']} == {'contrast'}, d
-print('ok: lint terrenos = 24 contrast (paleta real, esperado)')
+print('ok: terrenos lint = 24 contrast (real palette, expected)')
 PY
 "$BIN" render --json | grep -q '"ok":true'
 "$BIN" inspect --json >/dev/null
@@ -452,35 +452,35 @@ d = json.load(open('out/inspect.json'))
 assert len(d['alerts']) == 1, d['alerts']
 a = d['alerts'][0]
 assert a['id'] == 'cinta' and a['kind'] == 'overflow_x', a
-print('ok: única alerta = cinta overflow_x (ticker recortado, esperado)')
+print('ok: single alert = cinta overflow_x (clipped ticker, expected)')
 PY
 cmp out/render/index.html golden/index.html
 python3 - <<'PY'
 import json
 a = json.load(open('out/inspect.json'))
 g = json.load(open('golden/inspect.json'))
-assert a == g, 'inspect no coincide con el golden'
+assert a == g, 'inspect does not match the golden'
 assert len(a['pages'][0]['nodes']) == 57, len(a['pages'][0]['nodes'])
-print('ok: HTML e inspect coinciden con el golden (57 nodos)')
+print('ok: HTML and inspect match the golden (57 nodes)')
 PY
 if cmp -s out/render/p_desktop.png golden/p_desktop.png; then
-    echo "ok: PNG idéntico al golden"
+    echo "ok: PNG identical to golden"
 else
     "$BIN" diff golden/p_desktop.png out/render/p_desktop.png --json | grep -q '"pixels":0' \
-        || { echo "PNG difiere del golden"; exit 1; }
-    echo "ok: PNG coincide con el golden (0 px de diferencia)"
+        || { echo "PNG differs from golden"; exit 1; }
+    echo "ok: PNG matches golden (0 px difference)"
 fi
 "$BIN" snapshot base --json | grep -q '"ok":true.*"name":"base"'
 "$BIN" verify base --json | grep -q '"match":true.*"doc_changes":0.*"inspect_match":true'
-# El guardado canónico conserva la versión 3 sin cambios.
+# Canonical save keeps version 3 unchanged.
 H1="$(sha256sum doc.json | cut -d' ' -f1)"
 "$BIN" node update brand_dot '{}' --json >/dev/null
 H2="$(sha256sum doc.json | cut -d' ' -f1)"
-[ "$H1" = "$H2" ] || { echo "doc.json terrenos no es determinista"; exit 1; }
+[ "$H1" = "$H2" ] || { echo "terrenos doc.json is not deterministic"; exit 1; }
 grep -q '"version": 4' doc.json
-echo "ok: snapshot/verify y v3 determinista en terrenos"
+echo "ok: snapshot/verify and deterministic v3 in terrenos"
 
-echo "== F5: export PDF/SVG/film, plantillas, iconos y MCP"
+echo "== F5: PDF/SVG/film export, templates, icons and MCP"
 "$BIN" template list --json > tpl.json
 python3 - <<'PY'
 import json
@@ -489,12 +489,12 @@ names = [t['name'] for t in d['templates']]
 assert d['ok'] and names == ['blank', 'landing', 'slide', 'deck', 'poster', 'social', 'a4'], d
 assert d['templates'][1]['width'] == 1440 and d['templates'][2]['height'] == 1080, d
 kinds = {t['name']: t['kind'] for t in d['templates']}
-assert kinds == {'blank': 'base', 'landing': 'web', 'slide': 'presentacion', 'deck': 'presentacion',
-                 'poster': 'cartel', 'social': 'cartel', 'a4': 'cartel'}, kinds
+assert kinds == {'blank': 'base', 'landing': 'web', 'slide': 'presentation', 'deck': 'presentation',
+                 'poster': 'print', 'social': 'print', 'a4': 'print'}, kinds
 assert {t['name']: t['pages'] for t in d['templates']}['deck'] == 3, d
-print('ok: template list devuelve blank, landing, slide, deck, poster, social y a4')
+print('ok: template list returns blank, landing, slide, deck, poster, social and a4')
 PY
-# Export SVG del fixture terrenos: textos, imagen, iconos inline y clip de cinta.
+# SVG export of the terrenos fixture: texts, image, inline icons and cinta clip.
 "$BIN" export --svg svg-out --json > svg.json
 python3 - <<'PY'
 import json, os
@@ -508,9 +508,9 @@ assert s.count('<image') == 1 and s.count('<svg x=') == 3, (s.count('<image'), s
 assert 'data-id="cta_icon"' in s and 'fill="rgb(244, 239, 227)"' in s
 assert 'clip-path="url(#c_' in s and '<filter id="fs_card_bg"' in s
 assert 'Uno en San José de los Arroyos' in s and 'TODO AMURALLADO' in s
-print('ok: SVG nativo con texto por línea, imagen, iconos inline, clips y sombra')
+print('ok: native SVG with per-line text, image, inline icons, clips and shadow')
 PY
-# Export PDF del fixture: una página y cabecera %PDF.
+# PDF export of the fixture: one page and %PDF header.
 "$BIN" export --pdf pdf-out --json > pdf.json
 python3 - <<'PY'
 import json
@@ -518,9 +518,9 @@ j = json.load(open('pdf.json'))
 assert j['ok'] and j['target'] == 'pdf' and j['files'] == ['pdf-out/p_desktop.pdf'], j
 b = open('pdf-out/p_desktop.pdf', 'rb').read()
 assert b[:5] == b'%PDF-' and len(b) > 10000, (b[:8], len(b))
-print('ok: PDF de una página generado con Blood Browser')
+print('ok: single-page PDF generated with Blood Browser')
 PY
-# Film del fixture: composición estática HyperFrames-style.
+# Film of the fixture: static HyperFrames-style composition.
 "$BIN" export --film film-out --page p_desktop --duration 3 --json > film.json
 python3 - <<'PY'
 import json
@@ -529,32 +529,32 @@ assert j['ok'] and j['target'] == 'film' and j['duration'] == 3 and j['files'] =
 h = open('film-out/index.html').read()
 assert 'data-composition-id="main"' in h and 'data-width="1440" data-height="950" data-duration="3"' in h, h[:500]
 assert h.count('class="clip"') == 1 and 'data-start="0" data-duration="3"' in h
-print('ok: film exportado con clip por página y duración')
+print('ok: film exported with one clip per page and duration')
 PY
-# Plantillas: init --template slide usa ellipse y letter_spacing; lint limpio.
+# Templates: init --template slide uses ellipse and letter_spacing; clean lint.
 "$BIN" init "$WORK/tpl-slide" --template slide --json | grep -q '"ok":true.*"template":"slide"'
 "$BIN" init "$WORK/tpl-landing" --template landing --json | grep -q '"ok":true.*"template":"landing"'
 cd "$WORK/tpl-slide"
-"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":6'
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":29'
 "$BIN" lint --json | grep -q '"clean":true'
 "$BIN" export --svg s --json >/dev/null
 python3 - <<'PY'
 s = open('s/p_1.svg').read()
 assert 'width="1920" height="1080"' in s and '<ellipse' in s
-assert 'letter-spacing="4.84"' in s and 'letter-spacing="-2.52"' in s
-print('ok: plantilla slide valida y exporta ellipse/letter_spacing')
+assert 'letter-spacing="3.8"' in s and 'letter-spacing="-10.56"' in s
+print('ok: slide template validates and exports ellipse/letter_spacing')
 PY
 "$BIN" export --film film-slide --duration 2 --json >/dev/null
 if command -v bloodmotion >/dev/null 2>&1; then
     out="$(bloodmotion check film-slide 2>&1 || true)"
-    echo "$out" | grep -qx ok || { echo "$out" | tail -5; echo "bloodmotion check falló en slide"; exit 1; }
-    echo "ok: bloodmotion check acepta el film de la plantilla (estático)"
+    echo "$out" | grep -qx ok || { echo "$out" | tail -5; echo "bloodmotion check failed on slide"; exit 1; }
+    echo "ok: bloodmotion check accepts the template film (static)"
 fi
 cd "$WORK/tpl-landing"
 "$BIN" lint --json | grep -q '"clean":true'
 "$BIN" export --pdf p --json >/dev/null
-[ -s p/p_1.pdf ] || { echo "falta PDF de landing"; exit 1; }
-# MCP: las 4 herramientas nuevas.
+[ -s p/p_1.pdf ] || { echo "missing landing PDF"; exit 1; }
+# MCP: the 4 new tools.
 printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_templates","arguments":{}}}' \
@@ -574,13 +574,13 @@ for ln in lines[1:]:
 tpl = json.loads(lines[1]['result']['content'][0]['text'])
 assert [t['name'] for t in tpl['templates']] == ['blank', 'landing', 'slide', 'deck', 'poster', 'social', 'a4'], tpl
 assert os.path.exists('mcp-svg/p_1.svg') and os.path.exists('mcp-pdf/p_1.pdf') and os.path.exists('mcp-film/index.html')
-print('ok: MCP con export_pdf, export_svg, export_film y list_templates')
+print('ok: MCP with export_pdf, export_svg, export_film and list_templates')
 PY
 
-echo "== F6: esquema v4, fidelidad, animación, video y renderer compartido"
+echo "== F6: v4 schema, fidelity, animation, video and shared renderer"
 "$BIN" init "$WORK/tpl-poster" --template poster --json | grep -q '"ok":true.*"template":"poster"'
 cd "$WORK/tpl-poster"
-"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":8'
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"nodes":67'
 "$BIN" lint --json | grep -q '"clean":true'
 python3 - <<'PY'
 import json
@@ -590,7 +590,7 @@ text = open('doc.json').read()
 for needle in ('"w": 1080', '"size": 112.5', '"radius": 28', '"type": "path"', 'linear-gradient(135deg',
                '"animations"', '"property": "opacity"', '"keys": [0.82, 1]', '"duration": 0.7'):
     assert needle in text, (needle, text[:400])
-print('ok: doc v4 con decimales, gradiente, path y timeline')
+print('ok: v4 doc with decimals, gradient, path and timeline')
 PY
 "$BIN" render --json >/dev/null
 "$BIN" inspect --json | grep -q '"alerts":0'
@@ -600,15 +600,15 @@ PY
 python3 - <<'PY'
 import json
 sv = open('svg-out/p_1.svg').read()
-assert '<linearGradient id="g_glow"' in sv and '<path d="M 0 240 C 220 20, 520 20, 920 210' in sv, sv[:900]
-assert 'transform="translate(80 900)"' in sv and '<ellipse cx="540.5" cy="460" rx="380" ry="380" fill="url(#g_glow)"/>' in sv
+assert '<linearGradient id="g_sun"' in sv and '<path d="M 0 44 C 60 14, 130 4, 200 24 C 260 40, 320 38, 390 16 L 390 96 L 0 96 Z' in sv, sv[:900]
+assert 'transform="translate(690 998)"' in sv and '<ellipse cx="872" cy="886" rx="192" ry="192" fill="url(#g_sun)"/>' in sv
 pj = json.load(open('pdf4.json'))
 assert pj['ok'] and open('pdf-out/p_1.pdf', 'rb').read(5) == b'%PDF-'
 fj = json.load(open('film4.json'))
 assert fj['ok'] and fj['duration'] == 2, fj
 h = open('film-out/index.html').read()
 assert 'window.__timelines' in h and '"property":"opacity"' in h and 'data-duration="2"' in h, h[-1200:]
-print('ok: SVG con gradiente, decimal y curva, PDF y film animado')
+print('ok: SVG with gradient, decimals and curve, PDF and animated film')
 PY
 if command -v bloodmotion >/dev/null 2>&1; then
     bloodmotion check film-out --json > bm4.json
@@ -616,14 +616,14 @@ if command -v bloodmotion >/dev/null 2>&1; then
 import json
 d = json.load(open('bm4.json'))
 assert d['ok'] and d['supported'] and not d['warnings'], d['warnings']
-print('ok: bloodmotion check acepta el film con movimiento real')
+print('ok: bloodmotion check accepts the film with real motion')
 PY
     bloodmotion snapshot film-out --at 0.15,1.4 --json > snap4.json
     SNAP="$(python3 -c 'import json; print(json.load(open("snap4.json"))["outputDir"])')"
     f0="$(ls "$SNAP"/frame-*.png | head -1)"
     f1="$(ls "$SNAP"/frame-*.png | tail -1)"
     "$BIN" diff "$f0" "$f1" --json | grep -q '"has_diff":true'
-    echo "ok: la animación cambia entre fotogramas"
+    echo "ok: the animation changes between frames"
     "$BIN" export --video video.mp4 --duration 1 --fps 10 --quality draft --json > video4.json
     python3 - <<'PY'
 import json
@@ -631,7 +631,7 @@ j = json.load(open('video4.json'))
 assert j['ok'] and j['target'] == 'video' and j['fps'] == 10 and j['quality'] == 'draft', j
 b = open('video.mp4', 'rb').read()
 assert len(b) > 10000 and b[4:8] == b'ftyp', (len(b), b[:12])
-print('ok: export --video generó MP4 con bloodmotion (' + str(len(b)) + ' B)')
+print('ok: export --video generated MP4 with bloodmotion (' + str(len(b)) + ' B)')
 PY
 fi
 printf '%s\n' \
@@ -650,7 +650,7 @@ assert j['target'] == 'video' and os.path.getsize('mcp.mp4') > 10000, j
 print('ok: MCP export_video')
 PY
 
-echo "== F6: renderer compartido (BLOODFRAME_RENDERER)"
+echo "== F6: shared renderer (BLOODFRAME_RENDERER)"
 cp -r "$ROOT/fixtures/demo" "$WORK/pool"
 cd "$WORK/pool"
 "$BIN" observe --json > one.json
@@ -673,7 +673,7 @@ for _ in range(100):
     except Exception:
         time.sleep(0.05)
 else:
-    raise SystemExit('el renderer compartido no arrancó')
+    raise SystemExit('the shared renderer did not start')
 PY
 export BLOODFRAME_RENDERER="http://127.0.0.1:$POOL_PORT"
 "$BIN" observe --json > pool.json
@@ -689,13 +689,13 @@ unset BLOODFRAME_RENDERER
 kill "$POOL_PID" 2>/dev/null || true
 wait "$POOL_PID" 2>/dev/null || true
 POOL_PID=""
-echo "ok: renderer compartido devuelve PNG e inspect idénticos al modo subproceso"
+echo "ok: shared renderer returns PNG and inspect identical to subprocess mode"
 
-echo "== F7: alcance general (web, presentación, cartel e impresión)"
-# deck: presentación de 3 páginas; film, PDF y SVG por página.
+echo "== F7: general scope (web, presentation, poster and print)"
+# deck: 3-page presentation; film, PDF and SVG per page.
 "$BIN" init "$WORK/tpl-deck" --template deck --json | grep -q '"ok":true.*"template":"deck"'
 cd "$WORK/tpl-deck"
-"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"pages":3.*"nodes":27'
+"$BIN" doc validate --json | grep -q '"ok":true.*"valid":true.*"pages":3.*"nodes":108'
 "$BIN" lint --json | grep -q '"clean":true'
 "$BIN" render --json >/dev/null
 "$BIN" inspect --json | grep -q '"ok":true.*"alerts":0'
@@ -713,9 +713,9 @@ assert all(open(f, 'rb').read(5) == b'%PDF-' for f in pj['files'])
 h = open('film/index.html').read()
 assert h.count('class="clip"') == 3, h.count('class="clip"')
 assert 'data-start="0" data-duration="2"' in h and 'data-start="4" data-duration="2"' in h
-print('ok: presentación de 3 páginas exporta SVG, PDF y film con clips')
+print('ok: 3-page presentation exports SVG, PDF and film with clips')
 PY
-# social y a4: formatos de cartel con render limpio y export imprimible.
+# social and a4: poster formats with clean render and printable export.
 for t in social a4; do
     "$BIN" init "$WORK/tpl-$t" --template "$t" --json | grep -q '"ok":true.*"template":"'"$t"'"'
     cd "$WORK/tpl-$t"
@@ -725,7 +725,7 @@ for t in social a4; do
     "$BIN" inspect --json | grep -q '"ok":true.*"alerts":0'
     "$BIN" export --svg svg --json >/dev/null
     "$BIN" export --pdf pdf --json >/dev/null
-    [ -s "svg/p_1.svg" ] && [ -s "pdf/p_1.pdf" ] || { echo "faltan salidas de $t"; exit 1; }
+    [ -s "svg/p_1.svg" ] && [ -s "pdf/p_1.pdf" ] || { echo "missing outputs for $t"; exit 1; }
 done
 python3 - <<'PY'
 import os
@@ -735,7 +735,7 @@ for name, w, h in (('social', 1080, 1080), ('a4', 1240, 1754)):
     assert ('width="%d" height="%d"' % (w, h)) in svg, (name, svg[:160])
     pdf = open(os.path.join(base, 'pdf/p_1.pdf'), 'rb').read()
     assert pdf[:5] == b'%PDF-', name
-print('ok: cartel social 1080x1080 y afiche A4 1240x1754 exportan SVG y PDF')
+print('ok: social poster 1080x1080 and A4 poster 1240x1754 export SVG and PDF')
 PY
 
-echo "ok: integración completa"
+echo "ok: full integration"

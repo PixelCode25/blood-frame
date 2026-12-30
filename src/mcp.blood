@@ -94,7 +94,7 @@ priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs }
     let exe = try {
         std.sys.Process.self_path()?
     } catch {
-        std.sys.IoError { .. } => return tool_err("no se pudo resolver el binario de bloodframe"),
+        std.sys.IoError { .. } => return tool_err("could not resolve the bloodframe binary"),
     }
     let cmd = std.sys.command(exe)
     for a in args {
@@ -104,7 +104,7 @@ priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs }
     let out = try {
         std.sys.Process.run_status(cmd)?
     } catch {
-        std.sys.IoError { .. } => return tool_err("no se pudo ejecutar bloodframe"),
+        std.sys.IoError { .. } => return tool_err("could not execute bloodframe"),
     }
     let code: u8 = match out.status {
         .Code { code } => code,
@@ -117,7 +117,7 @@ priv fn run_cli(args: Vec<str>) -> ToolOut needs { std.sys.Process, std.sys.Fs }
     } else {
         let o = out.stdout.trim()
         let e = out.stderr.trim()
-        let msg = if !o.is_empty() { o.clone() } else if !e.is_empty() { e.clone() } else { "bloodframe terminó con código $code" }
+        let msg = if !o.is_empty() { o.clone() } else if !e.is_empty() { e.clone() } else { "bloodframe exited with code $code" }
         ToolOut { text: msg, is_error: true }
     }
 }
@@ -127,8 +127,8 @@ priv fn tool_get_document() -> ToolOut needs { std.sys.Fs } {
         let text = std.sys.Fs.read_text("doc.json")?
         ToolOut { text: text, is_error: false }
     } catch {
-        std.sys.IoError { .. } => tool_err("no se pudo leer doc.json"),
-        std.Malformed { .. } => tool_err("doc.json no está en UTF-8 válido"),
+        std.sys.IoError { .. } => tool_err("could not read doc.json"),
+        std.Malformed { .. } => tool_err("doc.json is not valid UTF-8"),
     }
 }
 
@@ -137,27 +137,27 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
     let bag = try {
         parse_args(args_raw)?
     } catch {
-        _ => return tool_err("argumentos inválidos (tiene que ser un objeto JSON)"),
+        _ => return tool_err("invalid arguments (must be a JSON object)"),
     }
     if name == "validate" { return run_cli(["doc", "validate", "--json"]) }
     if name == "add_node" {
-        if bag.parent.is_empty() || bag.node_raw.is_empty() { return tool_err("add_node necesita 'parent' y 'node'") }
+        if bag.parent.is_empty() || bag.node_raw.is_empty() { return tool_err("add_node requires 'parent' and 'node'") }
         return run_cli(["node", "add", bag.parent, bag.node_raw, "--json"])
     }
     if name == "update_node" {
-        if bag.id.is_empty() || bag.patch_raw.is_empty() { return tool_err("update_node necesita 'id' y 'patch'") }
+        if bag.id.is_empty() || bag.patch_raw.is_empty() { return tool_err("update_node requires 'id' and 'patch'") }
         return run_cli(["node", "update", bag.id, bag.patch_raw, "--json"])
     }
     if name == "remove_node" {
-        if bag.id.is_empty() { return tool_err("remove_node necesita 'id'") }
+        if bag.id.is_empty() { return tool_err("remove_node requires 'id'") }
         return run_cli(["node", "remove", bag.id, "--json"])
     }
     if name == "token_set" {
-        if bag.name.is_empty() || bag.value.is_empty() { return tool_err("token_set necesita 'name' y 'value'") }
+        if bag.name.is_empty() || bag.value.is_empty() { return tool_err("token_set requires 'name' and 'value'") }
         return run_cli(["token", "set", bag.name, bag.value, "--json"])
     }
     if name == "token_remove" {
-        if bag.name.is_empty() { return tool_err("token_remove necesita 'name'") }
+        if bag.name.is_empty() { return tool_err("token_remove requires 'name'") }
         return run_cli(["token", "remove", bag.name, "--json"])
     }
     if name == "list_tokens" { return run_cli(["token", "list", "--json"]) }
@@ -165,10 +165,10 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         if !bag.file.is_empty() {
             return run_cli(["batch", bag.file, "--json"])
         }
-        if !bag.has_ops { return tool_err("batch necesita 'ops' (array) o 'file'") }
+        if !bag.has_ops { return tool_err("batch requires 'ops' (array) or 'file'") }
         let payload = "{\"ops\":${bag.ops_raw}}"
-        std.sys.Fs.make_dir_all(".bloodframe/tmp") ?? return tool_err("no se pudo crear .bloodframe/tmp")
-        std.sys.write_text(".bloodframe/tmp/batch.json", payload) ?? return tool_err("no se pudo escribir el lote temporal")
+        std.sys.Fs.make_dir_all(".bloodframe/tmp") ?? return tool_err("could not create .bloodframe/tmp")
+        std.sys.write_text(".bloodframe/tmp/batch.json", payload) ?? return tool_err("could not write the temporary batch")
         let res = run_cli(["batch", ".bloodframe/tmp/batch.json", "--json"])
         try { std.sys.Fs.remove(".bloodframe/tmp/batch.json")? } catch { std.sys.IoError { .. } => () }
         return res
@@ -200,52 +200,52 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         return run_cli(a)
     }
     if name == "diff" {
-        if bag.a.is_empty() || bag.b.is_empty() { return tool_err("diff necesita 'a' y 'b'") }
+        if bag.a.is_empty() || bag.b.is_empty() { return tool_err("diff requires 'a' and 'b'") }
         let a: Vec<str> = ["diff", bag.a, bag.b, "--json"]
         if !bag.diff.is_empty() { a.push("--diff".clone()); a.push(bag.diff.clone()) }
         return run_cli(a)
     }
     if name == "lint" { return run_cli(["lint", "--json"]) }
     if name == "snapshot" {
-        if bag.name.is_empty() { return tool_err("snapshot necesita 'name'") }
+        if bag.name.is_empty() { return tool_err("snapshot requires 'name'") }
         let a: Vec<str> = ["snapshot", bag.name, "--json"]
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         if !bag.viewport.is_empty() { a.push("--viewport".clone()); a.push(bag.viewport.clone()) }
         return run_cli(a)
     }
     if name == "verify" {
-        if bag.name.is_empty() { return tool_err("verify necesita 'name'") }
+        if bag.name.is_empty() { return tool_err("verify requires 'name'") }
         let a: Vec<str> = ["verify", bag.name, "--json"]
         if !bag.tolerance.is_empty() { a.push("--tolerance".clone()); a.push(bag.tolerance.clone()) }
         return run_cli(a)
     }
     if name == "export_html" {
-        if bag.dir.is_empty() { return tool_err("export_html necesita 'dir'") }
+        if bag.dir.is_empty() { return tool_err("export_html requires 'dir'") }
         let a: Vec<str> = ["export", "--html", bag.dir, "--json"]
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         return run_cli(a)
     }
     if name == "export_pdf" {
-        if bag.dir.is_empty() { return tool_err("export_pdf necesita 'dir'") }
+        if bag.dir.is_empty() { return tool_err("export_pdf requires 'dir'") }
         let a: Vec<str> = ["export", "--pdf", bag.dir, "--json"]
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         return run_cli(a)
     }
     if name == "export_svg" {
-        if bag.dir.is_empty() { return tool_err("export_svg necesita 'dir'") }
+        if bag.dir.is_empty() { return tool_err("export_svg requires 'dir'") }
         let a: Vec<str> = ["export", "--svg", bag.dir, "--json"]
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         return run_cli(a)
     }
     if name == "export_film" {
-        if bag.dir.is_empty() { return tool_err("export_film necesita 'dir'") }
+        if bag.dir.is_empty() { return tool_err("export_film requires 'dir'") }
         let a: Vec<str> = ["export", "--film", bag.dir, "--json"]
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         if !bag.duration.is_empty() { a.push("--duration".clone()); a.push(bag.duration.clone()) }
         return run_cli(a)
     }
     if name == "export_video" {
-        if bag.file.is_empty() { return tool_err("export_video necesita 'file'") }
+        if bag.file.is_empty() { return tool_err("export_video requires 'file'") }
         let a: Vec<str> = ["export", "--video", bag.file, "--json"]
         if !bag.page.is_empty() { a.push("--page".clone()); a.push(bag.page.clone()) }
         if !bag.duration.is_empty() { a.push("--duration".clone()); a.push(bag.duration.clone()) }
@@ -254,36 +254,36 @@ priv fn dispatch_tool(name: str, args_raw: str) -> ToolOut needs { std.sys.Fs, s
         return run_cli(a)
     }
     if name == "list_templates" { return run_cli(["template", "list", "--json"]) }
-    tool_err("herramienta desconocida '$name'")
+    tool_err("unknown tool '$name'")
 }
 
 priv fn tools_json() -> str {
     """
 [
-  {"name":"get_document","description":"Devuelve doc.json completo.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"validate","description":"Valida doc.json.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"add_node","description":"Agrega un nodo hijo a un padre.","inputSchema":{"type":"object","properties":{"parent":{"type":"string"},"node":{"type":"object"}},"required":["parent","node"]}},
-  {"name":"update_node","description":"Aplica un parche JSON a un nodo.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"patch":{"type":"object"}},"required":["id","patch"]}},
-  {"name":"remove_node","description":"Elimina un nodo y su subárbol.","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},
-  {"name":"token_set","description":"Crea o actualiza un token de diseño.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}},
-  {"name":"token_remove","description":"Elimina un token.","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}},
-  {"name":"list_tokens","description":"Lista los tokens ordenados por nombre.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"batch","description":"Aplica un lote transaccional de operaciones (ops o file).","inputSchema":{"type":"object","properties":{"ops":{"type":"array"},"file":{"type":"string"}}}},
-  {"name":"undo","description":"Deshace el último cambio.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"redo","description":"Rehace el último cambio deshecho.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"render","description":"Compila y captura screenshots; con node o region captura solo ese recorte.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"},"node":{"type":"string"},"region":{"type":"string"},"scale":{"type":"number"}}}},
-  {"name":"inspect","description":"Inspecciona cajas y alertas de layout.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
-  {"name":"observe","description":"Render e inspect juntos en una sola corrida.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
-  {"name":"diff","description":"Diff semántico de documentos o de píxeles PNG.","inputSchema":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"diff":{"type":"string"}},"required":["a","b"]}},
-  {"name":"lint","description":"Lint estático: contraste WCAG, imágenes faltantes y textos vacíos.","inputSchema":{"type":"object","properties":{}}},
-  {"name":"snapshot","description":"Guarda un snapshot de referencia (doc, inspect y PNGs).","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string"},"viewport":{"type":"string"}},"required":["name"]}},
-  {"name":"verify","description":"Compara el estado actual contra un snapshot.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"tolerance":{"type":"integer"}},"required":["name"]}},
-  {"name":"export_html","description":"Exporta HTML estático y assets a un directorio.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
-  {"name":"export_pdf","description":"Exporta cada página como PDF de una página.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
-  {"name":"export_svg","description":"Exporta cada página como SVG nativo con capas y texto.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
-  {"name":"export_film","description":"Exporta un film HyperFrames-style (index.html + assets) con las animaciones del documento.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"}},"required":["dir"]}},
-  {"name":"export_video","description":"Renderiza el film a MP4 con bloodmotion.","inputSchema":{"type":"object","properties":{"file":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"},"fps":{"type":"integer"},"quality":{"type":"string"}},"required":["file"]}},
-  {"name":"list_templates","description":"Lista las plantillas disponibles para init.","inputSchema":{"type":"object","properties":{}}}
+  {"name":"get_document","description":"Returns the full doc.json.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"validate","description":"Validates doc.json.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"add_node","description":"Adds a child node to a parent.","inputSchema":{"type":"object","properties":{"parent":{"type":"string"},"node":{"type":"object"}},"required":["parent","node"]}},
+  {"name":"update_node","description":"Applies a JSON patch to a node.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"patch":{"type":"object"}},"required":["id","patch"]}},
+  {"name":"remove_node","description":"Removes a node and its subtree.","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},
+  {"name":"token_set","description":"Creates or updates a design token.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"}},"required":["name","value"]}},
+  {"name":"token_remove","description":"Removes a token.","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}},
+  {"name":"list_tokens","description":"Lists tokens sorted by name.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"batch","description":"Applies a transactional batch of operations (ops or file).","inputSchema":{"type":"object","properties":{"ops":{"type":"array"},"file":{"type":"string"}}}},
+  {"name":"undo","description":"Undoes the last change.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"redo","description":"Redoes the last undone change.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"render","description":"Compiles and captures screenshots; with node or region captures only that crop.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"},"node":{"type":"string"},"region":{"type":"string"},"scale":{"type":"number"}}}},
+  {"name":"inspect","description":"Inspects boxes and layout alerts.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
+  {"name":"observe","description":"Renders and inspects in a single run.","inputSchema":{"type":"object","properties":{"page":{"type":"string"},"viewport":{"type":"string"},"out":{"type":"string"}}}},
+  {"name":"diff","description":"Semantic diff of documents or PNG pixel diff.","inputSchema":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"diff":{"type":"string"}},"required":["a","b"]}},
+  {"name":"lint","description":"Static lint: WCAG contrast, missing images and empty texts.","inputSchema":{"type":"object","properties":{}}},
+  {"name":"snapshot","description":"Saves a reference snapshot (doc, inspect and PNGs).","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"page":{"type":"string"},"viewport":{"type":"string"}},"required":["name"]}},
+  {"name":"verify","description":"Compares the current state against a snapshot.","inputSchema":{"type":"object","properties":{"name":{"type":"string"},"tolerance":{"type":"integer"}},"required":["name"]}},
+  {"name":"export_html","description":"Exports static HTML and assets to a directory.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
+  {"name":"export_pdf","description":"Exports each page as a single-page PDF.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
+  {"name":"export_svg","description":"Exports each page as native SVG with layers and text.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"}},"required":["dir"]}},
+  {"name":"export_film","description":"Exports a HyperFrames-style film (index.html + assets) with the document animations.","inputSchema":{"type":"object","properties":{"dir":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"}},"required":["dir"]}},
+  {"name":"export_video","description":"Renders the film to MP4 with bloodmotion.","inputSchema":{"type":"object","properties":{"file":{"type":"string"},"page":{"type":"string"},"duration":{"type":"integer"},"fps":{"type":"integer"},"quality":{"type":"string"}},"required":["file"]}},
+  {"name":"list_templates","description":"Lists the templates available for init.","inputSchema":{"type":"object","properties":{}}}
 ]
 """
 }
@@ -330,10 +330,10 @@ priv fn handle_line(line: str) -> Option<str> needs { std.sys.Fs, std.sys.Proces
         std.Malformed { .. } => false,
     }
     if !parse_ok {
-        return .Some(rpc_error("null", -32700, "JSON inválido"))
+        return .Some(rpc_error("null", -32700, "invalid JSON"))
     }
     if method.is_empty() {
-        if has_id { return .Some(rpc_error(id_json, -32600, "falta 'method'")) }
+        if has_id { return .Some(rpc_error(id_json, -32600, "missing 'method'")) }
         return .None
     }
     if method.starts_with("notifications/") {
@@ -384,12 +384,12 @@ priv fn handle_line(line: str) -> Option<str> needs { std.sys.Fs, std.sys.Proces
             _ => false,
         }
         if !ok || tool_name.is_empty() {
-            return .Some(rpc_error(id_json, -32602, "params inválidos para tools/call"))
+            return .Some(rpc_error(id_json, -32602, "invalid params for tools/call"))
         }
         let out = dispatch_tool(tool_name, arguments_raw)
         return .Some(tool_result(id_json, out))
     }
-    .Some(rpc_error(id_json, -32601, "método desconocido: $method"))
+    .Some(rpc_error(id_json, -32601, "unknown method: $method"))
 }
 
 /// Run the MCP server over stdin/stdout, one JSON-RPC message per line.

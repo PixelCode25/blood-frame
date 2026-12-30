@@ -23,34 +23,34 @@ priv fn emit_err(json_mode: bool, kind: str, message: str) needs { std.sys.Stdio
 }
 
 priv fn usage_text() -> str {
-    "bloodframe — editor de diseño headless
+    "bloodframe — headless design editor
 
-uso:
-  bloodframe init [dir] [--name NOMBRE] [--template NOMBRE]
+usage:
+  bloodframe init [dir] [--name NAME] [--template NAME]
   bloodframe template list
   bloodframe doc validate
   bloodframe node add <parent_id> '<json>'
   bloodframe node update <id> '<json>'
   bloodframe node remove <id>
-  bloodframe token set <nombre> <valor>
-  bloodframe token remove <nombre>
+  bloodframe token set <name> <value>
+  bloodframe token remove <name>
   bloodframe token list
-  bloodframe batch <archivo.json|->
+  bloodframe batch <file.json|->
   bloodframe undo | bloodframe redo
   bloodframe render [--page ID] [--viewport WxH] [--out DIR] [--node ID | --region X,Y,W,H] [--scale N]
   bloodframe inspect [--page ID] [--viewport WxH] [--out DIR]
   bloodframe observe [--page ID] [--viewport WxH] [--out DIR]
-  bloodframe diff <a> <b> [--diff salida.png]
+  bloodframe diff <a> <b> [--diff output.png]
   bloodframe lint
-  bloodframe snapshot <nombre> [--page ID] [--viewport WxH]
-  bloodframe verify <nombre> [--tolerance N]
+  bloodframe snapshot <name> [--page ID] [--viewport WxH]
+  bloodframe verify <name> [--tolerance N]
   bloodframe export --html|--pdf|--svg|--film <dir> [--page ID] [--duration N]
-  bloodframe export --video <archivo.mp4> [--page ID] [--duration N] [--fps N] [--quality Q]
+  bloodframe export --video <file.mp4> [--page ID] [--duration N] [--fps N] [--quality Q]
   bloodframe mcp
   bloodframe serve [--port N]
 
---json devuelve resultados en JSON.
-Para reutilizar un `blood-browser serve` ya corriendo en comandos encadenados:
+--json returns results as JSON.
+To reuse an already running `blood-browser serve` across chained commands:
   BLOODFRAME_RENDERER=http://127.0.0.1:9333 bloodframe observe --json
 "
 }
@@ -80,31 +80,31 @@ priv fn parse_opts(rest: Vec<str>) -> Opts fails { CliError } {
     while i < rest.len() {
         let a = rest[i]
         if a == "--page" {
-            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page necesita un id" } }
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page requires an id" } }
             o.page = rest[i + 1].clone()
             i += 2
         } else if a == "--viewport" {
-            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--viewport necesita WxH" } }
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--viewport requires WxH" } }
             o.viewport = rest[i + 1].clone()
             i += 2
         } else if a == "--out" {
-            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--out necesita un directorio" } }
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--out requires a directory" } }
             o.out_dir = rest[i + 1].clone()
             i += 2
         } else if a == "--node" {
-            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--node necesita un id" } }
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--node requires an id" } }
             o.node = rest[i + 1].clone()
             i += 2
         } else if a == "--region" {
-            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--region necesita X,Y,W,H" } }
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--region requires X,Y,W,H" } }
             o.region_spec = rest[i + 1].clone()
             i += 2
         } else if a == "--scale" {
-            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--scale necesita un número (0.1..8)" } }
+            if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--scale requires a number (0.1..8)" } }
             o.scale = rest[i + 1].clone()
             i += 2
         } else {
-            fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+            fail CliError { kind: "usage", message: "unknown option '$a'" }
         }
     }
     o
@@ -133,10 +133,10 @@ priv fn parse_dim(s: str) -> u64 {
 priv fn parse_viewport(vp: str, dw: u64, dh: u64) -> (u64, u64) fails { CliError } {
     if vp.is_empty() { return (dw, dh) }
     let parts = vp.split("x")
-    if parts.len() != 2 { fail CliError { kind: "usage", message: "viewport debe verse así: WxH" } }
+    if parts.len() != 2 { fail CliError { kind: "usage", message: "viewport must look like: WxH" } }
     let w = parse_dim(parts[0])
     let h = parse_dim(parts[1])
-    if w == 0 || h == 0 { fail CliError { kind: "usage", message: "viewport inválido: $vp" } }
+    if w == 0 || h == 0 { fail CliError { kind: "usage", message: "invalid viewport: $vp" } }
     (w, h)
 }
 
@@ -160,15 +160,15 @@ priv fn valid_scale(s: str) -> bool {
 
 priv fn parse_region(s: str) -> (u64, u64, u64, u64) fails { CliError } {
     let parts = s.split(",")
-    if parts.len() != 4 { fail CliError { kind: "usage", message: "--region debe verse así: X,Y,W,H" } }
+    if parts.len() != 4 { fail CliError { kind: "usage", message: "--region must look like: X,Y,W,H" } }
     for k in 0..4 {
-        if !valid_uint(parts[k]) { fail CliError { kind: "usage", message: "--region debe verse así: X,Y,W,H" } }
+        if !valid_uint(parts[k]) { fail CliError { kind: "usage", message: "--region must look like: X,Y,W,H" } }
     }
     let x = parse_dim(parts[0])
     let y = parse_dim(parts[1])
     let w = parse_dim(parts[2])
     let h = parse_dim(parts[3])
-    if w == 0 || h == 0 { fail CliError { kind: "usage", message: "la región necesita ancho y alto mayores que 0" } }
+    if w == 0 || h == 0 { fail CliError { kind: "usage", message: "region width and height must be greater than 0" } }
     (x, y, w, h)
 }
 
@@ -207,15 +207,15 @@ priv fn cmd_init(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
         while i < rest.len() {
             let a = rest[i]
             if a == "--name" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--name necesita un valor" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--name requires a value" } }
                 name = rest[i + 1].clone()
                 i += 2
             } else if a == "--template" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--template necesita un nombre" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--template requires a name" } }
                 template = rest[i + 1].clone()
                 i += 2
             } else if a.starts_with("-") {
-                fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+                fail CliError { kind: "usage", message: "unknown option '$a'" }
             } else {
                 dir = a.clone()
                 i += 1
@@ -225,11 +225,11 @@ priv fn cmd_init(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
         let doc_path = if dir == "." { "doc.json".clone() } else { "$dir/doc.json" }
         let assets_path = if dir == "." { "assets".clone() } else { "$dir/assets" }
         if std.sys.Fs.exists(doc_path)? {
-            fail CliError { kind: "exists", message: "ya existe $doc_path" }
+            fail CliError { kind: "exists", message: "$doc_path already exists" }
         }
         let tpl_doc = match bloodframe.templates.build(template.clone(), name.clone()) {
             .Some(d) => d,
-            .None => fail CliError { kind: "not_found", message: "no existe la plantilla '$template'" },
+            .None => fail CliError { kind: "not_found", message: "template '$template' does not exist" },
         }
         bloodframe.model.validate(tpl_doc)?
         std.sys.Fs.make_dir_all(assets_path)?
@@ -247,13 +247,13 @@ priv fn cmd_init(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
             out.push("}\n")
             say(out)
         } else {
-            say("Listo: creé $doc_path y $assets_path/ (plantilla $template)\n")
+            say("Done: created $doc_path and $assets_path/ (template $template)\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -262,7 +262,7 @@ priv fn cmd_init(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
 priv fn cmd_template(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Stdio } {
     let rest = strip_json_flag(args)
     if rest.len() < 2 || rest[1] != "list" {
-        emit_err(json_mode, "usage", "uso: bloodframe template list")
+        emit_err(json_mode, "usage", "usage: bloodframe template list")
         return 2
     }
     let items = bloodframe.templates.list()
@@ -277,7 +277,7 @@ priv fn cmd_template(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Stdi
         say(out)
     } else {
         for t in items {
-            say("${t.name}  [${t.kind}]  ${t.width}x${t.height}  ${t.pages} pág.  ${t.description}\n")
+            say("${t.name}  [${t.kind}]  ${t.width}x${t.height}  ${t.pages} pages  ${t.description}\n")
         }
     }
     0
@@ -295,14 +295,14 @@ priv fn cmd_validate(json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } 
             let out = "{\"ok\":true,\"valid\":true,\"file\":\"doc.json\",\"pages\":$pages,\"nodes\":$nodes,\"tokens\":$tokens}\n"
             say(out)
         } else {
-            say("ok: doc.json válido ($pages páginas, $nodes nodos, $tokens tokens)\n")
+            say("ok: doc.json valid ($pages pages, $nodes nodes, $tokens tokens)\n")
         }
         0
     } catch {
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "doc.json no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "no se pudo leer $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "doc.json is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "could not read $path"); 1 },
     }
 }
 
@@ -324,7 +324,7 @@ priv fn cmd_node_add(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, 
     try {
         let rest = strip_json_flag(args)
         if rest.len() != 4 {
-            fail CliError { kind: "usage", message: "uso: bloodframe node add <parent_id> '<json>'" }
+            fail CliError { kind: "usage", message: "usage: bloodframe node add <parent_id> '<json>'" }
         }
         let parent = rest[2].clone()
         let payload = rest[3].clone()
@@ -350,15 +350,15 @@ priv fn cmd_node_add(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, 
             out.push(",\"nodes\":$total,\"file\":\"doc.json\"}\n")
             say(out)
         } else {
-            say("ok: agregué $nid ($kind) a $parent\n")
+            say("ok: added $nid ($kind) to $parent\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "el nodo no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "node is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -366,7 +366,7 @@ priv fn cmd_node_update(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.F
     try {
         let rest = strip_json_flag(args)
         if rest.len() != 4 {
-            fail CliError { kind: "usage", message: "uso: bloodframe node update <id> '<json>'" }
+            fail CliError { kind: "usage", message: "usage: bloodframe node update <id> '<json>'" }
         }
         let id = rest[2].clone()
         let payload = rest[3].clone()
@@ -384,15 +384,15 @@ priv fn cmd_node_update(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.F
             out.push(",\"nodes\":$total,\"file\":\"doc.json\"}\n")
             say(out)
         } else {
-            say("ok: actualicé $new_id\n")
+            say("ok: updated $new_id\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "el parche no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "patch is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -400,7 +400,7 @@ priv fn cmd_node_remove(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.F
     try {
         let rest = strip_json_flag(args)
         if rest.len() != 3 {
-            fail CliError { kind: "usage", message: "uso: bloodframe node remove <id>" }
+            fail CliError { kind: "usage", message: "usage: bloodframe node remove <id>" }
         }
         let id = rest[2].clone()
         let d = read_doc()?
@@ -415,15 +415,15 @@ priv fn cmd_node_remove(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.F
             out.push(",\"nodes\":$total,\"file\":\"doc.json\"}\n")
             say(out)
         } else {
-            say("ok: quité $id\n")
+            say("ok: removed $id\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -448,21 +448,21 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
         if !o.node.is_empty() && !o.region_spec.is_empty() {
-            fail CliError { kind: "usage", message: "--node y --region no se pueden combinar" }
+            fail CliError { kind: "usage", message: "--node and --region cannot be combined" }
         }
         if !o.scale.is_empty() && !valid_scale(o.scale) {
-            fail CliError { kind: "usage", message: "escala inválida '${o.scale}' (rango 0.1..8)" }
+            fail CliError { kind: "usage", message: "invalid scale '${o.scale}' (range 0.1..8)" }
         }
         let d = read_doc()?
         if !o.page.is_empty() && !bloodframe.model.has_page(d, o.page) {
-            fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
+            fail CliError { kind: "not_found", message: "page '${o.page}' does not exist" }
         }
         if !o.node.is_empty() {
             if !bloodframe.model.node_exists(d, o.node) {
-                fail CliError { kind: "not_found", message: "no existe el nodo '${o.node}'" }
+                fail CliError { kind: "not_found", message: "node '${o.node}' does not exist" }
             }
             if !o.page.is_empty() && !bloodframe.model.page_has_node(d, o.page, o.node) {
-                fail CliError { kind: "not_found", message: "el nodo '${o.node}' no está en la página '${o.page}'" }
+                fail CliError { kind: "not_found", message: "node '${o.node}' is not on page '${o.page}'" }
             }
         }
         let def_w = bloodframe.model.default_viewport_w(d)
@@ -484,7 +484,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             let abs = std.path.join(cwd, rel)
             let sh = bloodframe.backend.screenshot(url, abs, vw, vh, false, sel, o.scale)
             if !sh.ok {
-                fail CliError { kind: "render", message: "no se pudo capturar ${o.node}.png: ${sh.message}" }
+                fail CliError { kind: "render", message: "could not capture ${o.node}.png: ${sh.message}" }
             }
             shots.push(rel)
         } else if !o.region_spec.is_empty() {
@@ -499,7 +499,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
                 bloodframe.backend.screenshot(url, base_abs, pw, vh, true, psel, o.scale)
             }
             if !s.ok {
-                fail CliError { kind: "render", message: "no se pudo capturar la base de la región: ${s.message}" }
+                fail CliError { kind: "render", message: "could not capture the region base: ${s.message}" }
             }
             let rel = std.path.join(render_dir, "region.png")
             let abs = std.path.join(cwd, rel)
@@ -509,7 +509,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
                 true
             } catch {
                 bloodframe.png.PngError { message } => { crop_err = message.clone(); false },
-                std.sys.IoError { path, .. } => { crop_err = "error de E/S al recortar: $path".clone(); false },
+                std.sys.IoError { path, .. } => { crop_err = "I/O error while cropping: $path".clone(); false },
             }
             try { std.sys.Fs.remove(base_abs)? } catch { std.sys.IoError { .. } => () }
             if !cropped_ok {
@@ -521,7 +521,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             let index_abs = std.path.join(cwd, index_rel)
             let shot = bloodframe.backend.screenshot(url, index_abs, vw, vh, true, "", "")
             if !shot.ok {
-                fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
+                fail CliError { kind: "render", message: "could not capture index.png: ${shot.message}" }
             }
             shots.push(index_rel)
             for p in d.pages {
@@ -532,7 +532,7 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
                 let abs = std.path.join(cwd, rel)
                 let s2 = bloodframe.backend.screenshot(url, abs, pw, vh, true, sel, "")
                 if !s2.ok {
-                    fail CliError { kind: "render", message: "no se pudo capturar ${p.id}.png: ${s2.message}" }
+                    fail CliError { kind: "render", message: "could not capture ${p.id}.png: ${s2.message}" }
                 }
                 shots.push(rel)
             }
@@ -553,15 +553,15 @@ priv fn cmd_render(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             out.push(",\"file\":\"doc.json\"}\n")
             say(out)
         } else {
-            say("ok: render listo en $render_dir ($count imágenes, ${vw}x${vh}, modo $mode)\n")
+            say("ok: render ready in $render_dir ($count images, ${vw}x${vh}, mode $mode)\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -570,11 +570,11 @@ priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
         if !o.node.is_empty() || !o.region_spec.is_empty() || !o.scale.is_empty() {
-            fail CliError { kind: "usage", message: "observe no acepta --node, --region ni --scale" }
+            fail CliError { kind: "usage", message: "observe does not accept --node, --region or --scale" }
         }
         let d = read_doc()?
         if !o.page.is_empty() && !bloodframe.model.has_page(d, o.page) {
-            fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
+            fail CliError { kind: "not_found", message: "page '${o.page}' does not exist" }
         }
         let def_w = bloodframe.model.default_viewport_w(d)
         let (vw, vh) = parse_viewport(o.viewport, def_w, 900)?
@@ -591,7 +591,7 @@ priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
         let index_abs = std.path.join(cwd, index_rel)
         let shot = bloodframe.backend.screenshot(url, index_abs, vw, vh, true, "", "")
         if !shot.ok {
-            fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
+            fail CliError { kind: "render", message: "could not capture index.png: ${shot.message}" }
         }
         shots.push(index_rel)
         for p in d.pages {
@@ -602,13 +602,13 @@ priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
             let abs = std.path.join(cwd, rel)
             let s2 = bloodframe.backend.screenshot(url, abs, pw, vh, true, sel, "")
             if !s2.ok {
-                fail CliError { kind: "render", message: "no se pudo capturar ${p.id}.png: ${s2.message}" }
+                fail CliError { kind: "render", message: "could not capture ${p.id}.png: ${s2.message}" }
             }
             shots.push(rel)
         }
         let res = bloodframe.backend.eval_json(url, bloodframe.backend.inspect_script(), vw, vh)
         if !res.ok {
-            fail CliError { kind: "inspect", message: "falló la inspección: ${res.message}" }
+            fail CliError { kind: "inspect", message: "inspection failed: ${res.message}" }
         }
         let inspect_path = std.path.join(o.out_dir, "inspect.json")
         let text = res.json.clone()
@@ -627,15 +627,15 @@ priv fn cmd_observe(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
             out.push("],\"inspect\":${jstr(inspect_path)},\"pages\":$pages,\"nodes\":$total_nodes,\"alerts\":$alert_count,\"viewport\":{\"w\":$vw,\"h\":$vh},\"file\":\"doc.json\"}\n")
             say(out)
         } else {
-            say("ok: observe listo ($count imágenes, $alert_count alertas, $total_nodes nodos)\n")
+            say("ok: observe ready ($count images, $alert_count alerts, $total_nodes nodes)\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -644,11 +644,11 @@ priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
         let rest = strip_json_flag(args)
         let o = parse_opts(rest)?
         if !o.node.is_empty() || !o.region_spec.is_empty() || !o.scale.is_empty() {
-            fail CliError { kind: "usage", message: "inspect no acepta --node, --region ni --scale (usá render)" }
+            fail CliError { kind: "usage", message: "inspect does not accept --node, --region or --scale (use render)" }
         }
         let d = read_doc()?
         if !o.page.is_empty() && !bloodframe.model.has_page(d, o.page) {
-            fail CliError { kind: "not_found", message: "no existe la página '${o.page}'" }
+            fail CliError { kind: "not_found", message: "page '${o.page}' does not exist" }
         }
         let def_w = bloodframe.model.default_viewport_w(d)
         let (vw, vh) = parse_viewport(o.viewport, def_w, 900)?
@@ -662,7 +662,7 @@ priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
         std.sys.write_text(html_path, html_text)?
         let res = bloodframe.backend.eval_json(url, bloodframe.backend.inspect_script(), vw, vh)
         if !res.ok {
-            fail CliError { kind: "inspect", message: "falló la inspección: ${res.message}" }
+            fail CliError { kind: "inspect", message: "inspection failed: ${res.message}" }
         }
         let inspect_path = std.path.join(o.out_dir, "inspect.json")
         let text = res.json.clone()
@@ -679,15 +679,15 @@ priv fn cmd_inspect(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, st
             out.push(",\"pages\":$pages,\"nodes\":$total_nodes,\"alerts\":$alert_count}\n")
             say(out)
         } else {
-            say("ok: inspect listo → $inspect_path ($alert_count alertas, $total_nodes nodos)\n")
+            say("ok: inspect ready → $inspect_path ($alert_count alerts, $total_nodes nodes)\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -713,7 +713,7 @@ priv fn cmd_token(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
     try {
         let rest = strip_json_flag(args)
         if rest.len() < 2 {
-            fail CliError { kind: "usage", message: "uso: bloodframe token set <nombre> <valor> | token remove <nombre> | token list" }
+            fail CliError { kind: "usage", message: "usage: bloodframe token set <name> <value> | token remove <name> | token list" }
         }
         let sub = rest[1]
         if sub == "list" {
@@ -733,7 +733,7 @@ priv fn cmd_token(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
         }
         if sub == "set" {
             if rest.len() != 4 {
-                fail CliError { kind: "usage", message: "uso: bloodframe token set <nombre> <valor>" }
+                fail CliError { kind: "usage", message: "usage: bloodframe token set <name> <value>" }
             }
             let name = rest[2].clone()
             let value = rest[3].clone()
@@ -751,7 +751,7 @@ priv fn cmd_token(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
         }
         if sub == "remove" {
             if rest.len() != 3 {
-                fail CliError { kind: "usage", message: "uso: bloodframe token remove <nombre>" }
+                fail CliError { kind: "usage", message: "usage: bloodframe token remove <name>" }
             }
             let name = rest[2].clone()
             let d = read_doc()?
@@ -762,17 +762,17 @@ priv fn cmd_token(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
             if json_mode {
                 say("{\"ok\":true,\"command\":\"token remove\",\"name\":${jstr(name)},\"tokens\":${tokens_json(d2.tokens)},\"file\":\"doc.json\"}\n")
             } else {
-                say("ok: quité el token $name\n")
+                say("ok: removed token $name\n")
             }
             return 0
         }
-        fail CliError { kind: "usage", message: "subcomando desconocido de token: $sub" }
+        fail CliError { kind: "usage", message: "unknown token subcommand: $sub" }
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -781,7 +781,7 @@ priv fn cmd_token(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
 priv fn cmd_batch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     let rest = strip_json_flag(args)
     if rest.len() != 2 {
-        emit_err(json_mode, "usage", "uso: bloodframe batch <archivo.json|->")
+        emit_err(json_mode, "usage", "usage: bloodframe batch <file.json|->")
         return 2
     }
     let src = rest[1].clone()
@@ -792,8 +792,8 @@ priv fn cmd_batch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
             std.sys.Fs.read_text(src)?
         }
     } catch {
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "no se pudo leer $path"); return 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "el lote no está en UTF-8 válido"); return 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "could not read $path"); return 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "batch is not valid UTF-8"); return 1 },
     }
     try {
         let d = read_doc()?
@@ -806,7 +806,7 @@ priv fn cmd_batch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
         if json_mode {
             say("{\"ok\":true,\"command\":\"batch\",\"ops\":${res.ops},\"nodes\":$total,\"tokens\":$tokens,\"file\":\"doc.json\"}\n")
         } else {
-            say("ok: apliqué ${res.ops} operaciones\n")
+            say("ok: applied ${res.ops} operations\n")
         }
         0
     } catch {
@@ -815,14 +815,14 @@ priv fn cmd_batch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
                 let s = "{\"ok\":false,\"error\":{\"kind\":\"batch\",\"message\":${jstr(message)},\"index\":$index,\"op\":${jstr(op)}}}\n"
                 say(s)
             } else {
-                say("error: operación #$index ($op): $message\n")
+                say("error: operation #$index ($op): $message\n")
             }
             1
         },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -845,21 +845,21 @@ priv fn cmd_history(args: Vec<str>, json_mode: bool, is_undo: bool) -> u8 needs 
                     let redo_n = bloodframe.history.redo_depth()?
                     say("{\"ok\":true,\"command\":\"$cmd\",\"nodes\":$total,\"undo\":$undo_n,\"redo\":$redo_n,\"file\":\"doc.json\"}\n")
                 } else {
-                    say("ok: $cmd listo\n")
+                    say("ok: $cmd ready\n")
                 }
                 0
             },
             .None => {
-                let what = if is_undo { "deshacer" } else { "rehacer" }
-                emit_err(json_mode, "empty", "no hay nada para $what")
+                let what = if is_undo { "undo" } else { "redo" }
+                emit_err(json_mode, "empty", "nothing to $what")
                 1
             },
         }
     } catch {
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -881,7 +881,7 @@ priv fn cmd_diff(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
         while i < rest.len() {
             let a = rest[i]
             if a == "--diff" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--diff necesita un archivo de salida" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--diff requires an output file" } }
                 diff_out = rest[i + 1].clone()
                 i += 2
             } else {
@@ -890,7 +890,7 @@ priv fn cmd_diff(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
             }
         }
         if files.len() != 2 {
-            fail CliError { kind: "usage", message: "uso: bloodframe diff <a> <b> [--diff salida.png]" }
+            fail CliError { kind: "usage", message: "usage: bloodframe diff <a> <b> [--diff output.png]" }
         }
         let a_path = files[0].clone()
         let b_path = files[1].clone()
@@ -906,9 +906,9 @@ priv fn cmd_diff(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
                 say("{\"ok\":true,\"command\":\"diff\",\"kind\":\"png\",\"width\":${st.w},\"height\":${st.h},\"pixels\":${st.pixels},\"total\":${st.total},\"has_diff\":${st.has_diff},\"bounds\":$bounds,\"diff\":$diff_field}\n")
             } else {
                 if st.has_diff {
-                    say("diff: ${st.pixels} píxeles distintos de ${st.total} (${st.w}x${st.h})\n")
+                    say("diff: ${st.pixels} differing pixels out of ${st.total} (${st.w}x${st.h})\n")
                 } else {
-                    say("ok: las imágenes son iguales (${st.w}x${st.h})\n")
+                    say("ok: images are identical (${st.w}x${st.h})\n")
                 }
             }
             return 0
@@ -921,10 +921,10 @@ priv fn cmd_diff(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
             say("{\"ok\":true,\"command\":\"diff\",\"kind\":\"doc\",\"changed\":${changed},\"count\":${out.count},\"changes\":${out.changes_json}}\n")
         } else {
             if changed {
-                say("diff: ${out.count} cambios\n")
+                say("diff: ${out.count} changes\n")
                 say("${out.changes_json}\n")
             } else {
-                say("ok: los documentos son equivalentes\n")
+                say("ok: documents are equivalent\n")
             }
         }
         0
@@ -932,9 +932,9 @@ priv fn cmd_diff(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.png.PngError { message } => { emit_err(json_mode, "diff", message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "un documento no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "a document is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -950,18 +950,18 @@ priv fn cmd_lint(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std.
             say("{\"ok\":true,\"command\":\"lint\",\"clean\":${clean},\"count\":${out.count},\"issues\":${out.json}}\n")
         } else {
             if clean {
-                say("ok: lint sin problemas\n")
+                say("ok: lint clean\n")
             } else {
-                say("lint: ${out.count} problemas\n")
+                say("lint: ${out.count} problems\n")
                 say("${out.json}\n")
             }
         }
         0
     } catch {
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -1005,48 +1005,48 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
         while i < rest.len() {
             let a = rest[i]
             if a == "--html" || a == "--pdf" || a == "--svg" || a == "--film" || a == "--video" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "$a necesita un archivo o directorio" } }
-                if !target.is_empty() { fail CliError { kind: "usage", message: "elegí un solo destino (--html, --pdf, --svg, --film o --video)" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "$a requires a file or directory" } }
+                if !target.is_empty() { fail CliError { kind: "usage", message: "choose a single target (--html, --pdf, --svg, --film or --video)" } }
                 target = a[2..].clone()
                 dir = rest[i + 1].clone()
                 i += 2
             } else if a == "--fps" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--fps necesita un número (1..120)" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--fps requires a number (1..120)" } }
                 let raw = rest[i + 1]
-                if !valid_uint(raw) { fail CliError { kind: "usage", message: "fps inválido '$raw'" } }
+                if !valid_uint(raw) { fail CliError { kind: "usage", message: "invalid fps '$raw'" } }
                 fps = parse_dim(raw)
-                if fps < 1 || fps > 120 { fail CliError { kind: "usage", message: "fps fuera de rango (1..120)" } }
+                if fps < 1 || fps > 120 { fail CliError { kind: "usage", message: "fps out of range (1..120)" } }
                 i += 2
             } else if a == "--quality" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--quality necesita un valor" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--quality requires a value" } }
                 let q = rest[i + 1]
                 if !(q == "draft" || q == "looks" || q == "standard" || q == "high" || q == "delivery") {
-                    fail CliError { kind: "usage", message: "calidad inválida '$q' (draft, looks, standard, high, delivery)" }
+                    fail CliError { kind: "usage", message: "invalid quality '$q' (draft, looks, standard, high, delivery)" }
                 }
                 quality = q.clone()
                 i += 2
             } else if a == "--page" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page necesita un id" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page requires an id" } }
                 page = rest[i + 1].clone()
                 i += 2
             } else if a == "--duration" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--duration necesita segundos" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--duration requires seconds" } }
                 let raw = rest[i + 1]
                 if !valid_uint(raw) || parse_dim(raw) == 0 {
-                    fail CliError { kind: "usage", message: "duración inválida '$raw' (segundos enteros > 0)" }
+                    fail CliError { kind: "usage", message: "invalid duration '$raw' (integer seconds > 0)" }
                 }
                 duration = parse_dim(raw)
                 i += 2
             } else {
-                fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+                fail CliError { kind: "usage", message: "unknown option '$a'" }
             }
         }
         if target.is_empty() {
-            fail CliError { kind: "usage", message: "uso: bloodframe export --html|--pdf|--svg|--film <dir> | --video <archivo.mp4> [--page ID] [--duration N] [--fps N] [--quality Q]" }
+            fail CliError { kind: "usage", message: "usage: bloodframe export --html|--pdf|--svg|--film <dir> | --video <file.mp4> [--page ID] [--duration N] [--fps N] [--quality Q]" }
         }
         let d = read_doc()?
         if !page.is_empty() && !bloodframe.model.has_page(d, page) {
-            fail CliError { kind: "not_found", message: "no existe la página '${page}'" }
+            fail CliError { kind: "not_found", message: "page '${page}' does not exist" }
         }
         if target != "video" { std.sys.Fs.make_dir_all(dir)? }
         let assets_dst = std.path.join(dir, "assets")
@@ -1063,7 +1063,7 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             if json_mode {
                 say("{\"ok\":true,\"command\":\"export\",\"dir\":${jstr(dir)},\"html\":${jstr(html_path)},\"assets\":${jstr(assets_dst)},\"page\":${jstr(page)}}\n")
             } else {
-                say("ok: export listo en $dir\n")
+                say("ok: export ready in $dir\n")
             }
             return 0
         }
@@ -1079,11 +1079,11 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             std.sys.write_text(tmp_path, probe)?
             let ev = bloodframe.backend.eval_json(url, bloodframe.backend.svg_script(), def_w, 900)
             if !ev.ok {
-                fail CliError { kind: "export", message: "no se pudo medir la página: ${ev.message}" }
+                fail CliError { kind: "export", message: "could not measure the page: ${ev.message}" }
             }
             let (fw, fh) = bloodframe.svg.page_dims(ev.json, page)?
             if fw == 0 || fh == 0 {
-                fail CliError { kind: "export", message: "no se pudo medir la página para el film" }
+                fail CliError { kind: "export", message: "could not measure the page for the film" }
             }
             let need = bloodframe.model.ceil_f64(bloodframe.model.animations_end(d.clone()))
             let eff_duration = if need > duration { need } else { duration }
@@ -1102,7 +1102,7 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
                 if json_mode {
                     say("{\"ok\":true,\"command\":\"export\",\"target\":\"film\",\"dir\":${jstr(dir)},\"html\":${jstr(html_path)},\"assets\":${jstr(assets_dst)},\"page\":${jstr(page)},\"duration\":$eff_duration,\"files\":[${jstr(html_path)}]}\n")
                 } else {
-                    say("ok: film listo en $dir\n")
+                    say("ok: film ready in $dir\n")
                 }
                 return 0
             }
@@ -1134,20 +1134,20 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             let run = try {
                 std.sys.Process.run_status(cmd)?
             } catch {
-                std.sys.IoError { .. } => fail CliError { kind: "export", message: "no se pudo lanzar bloodmotion (¿está instalado?)" },
+                std.sys.IoError { .. } => fail CliError { kind: "export", message: "could not launch bloodmotion (is it installed?)" },
             }
             let ok_cmd = match run.status { .Code { code } => code == 0, _ => false }
             if !ok_cmd || run.timed_out {
                 let e = run.stderr.trim()
                 let o = run.stdout.trim()
-                let detail = if !e.is_empty() { e.clone() } else if !o.is_empty() { o.clone() } else { "bloodmotion falló" }
-                fail CliError { kind: "export", message: "no se pudo renderizar el video: $detail" }
+                let detail = if !e.is_empty() { e.clone() } else if !o.is_empty() { o.clone() } else { "bloodmotion failed" }
+                fail CliError { kind: "export", message: "could not render the video: $detail" }
             }
             try { std.sys.Fs.remove_tree(film_dir)? } catch { std.sys.IoError { .. } => () }
             if json_mode {
                 say("{\"ok\":true,\"command\":\"export\",\"target\":\"video\",\"file\":${jstr(dir)},\"page\":${jstr(page)},\"duration\":$eff_duration,\"fps\":$fps,\"quality\":${jstr(quality)},\"width\":$fw,\"height\":$fh}\n")
             } else {
-                say("ok: video listo en $dir\n")
+                say("ok: video ready in $dir\n")
             }
             return 0
         }
@@ -1155,7 +1155,7 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
         std.sys.write_text(tmp_path, full_html)?
         let ev = bloodframe.backend.eval_json(url, bloodframe.backend.svg_script(), def_w, 900)
         if !ev.ok {
-            fail CliError { kind: "export", message: "no se pudo medir el documento: ${ev.message}" }
+            fail CliError { kind: "export", message: "could not measure the document: ${ev.message}" }
         }
         if target == "svg" {
             for p in d.pages {
@@ -1178,12 +1178,12 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
                 std.sys.write_text(tmp_path, phtml)?
                 let (pw, ph) = bloodframe.svg.page_dims(ev.json.clone(), p.id.clone())?
                 if pw == 0 || ph == 0 {
-                    fail CliError { kind: "export", message: "no se pudo medir la página '${p.id}'" }
+                    fail CliError { kind: "export", message: "could not measure page '${p.id}'" }
                 }
                 let abs_pdf = std.path.join(cwd, std.path.join(dir, "${p.id}.pdf"))
                 let res = bloodframe.backend.pdf(url, abs_pdf, pw, ph)
                 if !res.ok {
-                    fail CliError { kind: "export", message: "no se pudo generar ${p.id}.pdf: ${res.message}" }
+                    fail CliError { kind: "export", message: "could not generate ${p.id}.pdf: ${res.message}" }
                 }
                 files.push(std.path.join(dir, "${p.id}.pdf"))
             }
@@ -1198,15 +1198,15 @@ priv fn cmd_export(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             out.push("]}\n")
             say(out)
         } else {
-            say("ok: export listo en $dir (${files.len()} archivos)\n")
+            say("ok: export ready in $dir (${files.len()} files)\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -1229,18 +1229,18 @@ priv fn cmd_serve(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
         let a = args[i]
         if a == "--port" {
             if i + 1 >= args.len() {
-                emit_err(json_mode, "usage", "uso: bloodframe serve [--port N]")
+                emit_err(json_mode, "usage", "usage: bloodframe serve [--port N]")
                 return 2
             }
             let n = parse_dim(args[i + 1])
             if n == 0 || n > 65535 {
-                emit_err(json_mode, "usage", "puerto inválido: ${args[i + 1]}")
+                emit_err(json_mode, "usage", "invalid port: ${args[i + 1]}")
                 return 2
             }
             port = n
             i += 2
         } else {
-            emit_err(json_mode, "usage", "opción desconocida '$a'")
+            emit_err(json_mode, "usage", "unknown option '$a'")
             return 2
         }
     }
@@ -1252,7 +1252,7 @@ priv fn cmd_serve(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Fs, std
         _ => false,
     }
     if !doc_ok {
-        emit_err(json_mode, "invalid", "doc.json no existe o no es válido en este directorio")
+        emit_err(json_mode, "invalid", "doc.json does not exist or is not valid in this directory")
         return 1
     }
     if json_mode {
@@ -1300,7 +1300,7 @@ priv fn render_bundle(d: bloodframe.model.Doc, dir: str, assets_prefix: str, vw:
     let index_png = std.path.join(dir, "index.png")
     let shot = bloodframe.backend.screenshot(url, index_png, vw, vh, true, "", "")
     if !shot.ok {
-        fail CliError { kind: "render", message: "no se pudo capturar index.png: ${shot.message}" }
+        fail CliError { kind: "render", message: "could not capture index.png: ${shot.message}" }
     }
     files.push("index.png".clone())
     for p in d.pages {
@@ -1311,13 +1311,13 @@ priv fn render_bundle(d: bloodframe.model.Doc, dir: str, assets_prefix: str, vw:
         let abs = std.path.join(dir, name.clone())
         let s2 = bloodframe.backend.screenshot(url, abs, pw, vh, true, sel, "")
         if !s2.ok {
-            fail CliError { kind: "render", message: "no se pudo capturar $name: ${s2.message}" }
+            fail CliError { kind: "render", message: "could not capture $name: ${s2.message}" }
         }
         files.push(name)
     }
     let res = bloodframe.backend.eval_json(url, bloodframe.backend.inspect_script(), vw, vh)
     if !res.ok {
-        fail CliError { kind: "inspect", message: "falló la inspección: ${res.message}" }
+        fail CliError { kind: "inspect", message: "inspection failed: ${res.message}" }
     }
     let inspect_path = std.path.join(dir, "inspect.json")
     let text = replace_all(res.json.clone(), assets_prefix, "assets/")
@@ -1331,11 +1331,11 @@ priv fn cmd_snapshot(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, s
     try {
         let rest = strip_json_flag(args)
         if rest.len() < 2 {
-            fail CliError { kind: "usage", message: "uso: bloodframe snapshot <nombre> [--page ID] [--viewport WxH]" }
+            fail CliError { kind: "usage", message: "usage: bloodframe snapshot <name> [--page ID] [--viewport WxH]" }
         }
         let name = rest[1].clone()
         if !valid_snapshot_name(name) {
-            fail CliError { kind: "usage", message: "nombre de snapshot inválido '$name' (usá letras, números, '.', '_' o '-')" }
+            fail CliError { kind: "usage", message: "invalid snapshot name '$name' (use letters, numbers, '.', '_' or '-')" }
         }
         let page = ""
         let vp = ""
@@ -1343,20 +1343,20 @@ priv fn cmd_snapshot(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, s
         while i < rest.len() {
             let a = rest[i]
             if a == "--page" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page necesita un id" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--page requires an id" } }
                 page = rest[i + 1].clone()
                 i += 2
             } else if a == "--viewport" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--viewport necesita WxH" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--viewport requires WxH" } }
                 vp = rest[i + 1].clone()
                 i += 2
             } else {
-                fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+                fail CliError { kind: "usage", message: "unknown option '$a'" }
             }
         }
         let d = read_doc()?
         if !page.is_empty() && !bloodframe.model.has_page(d, page) {
-            fail CliError { kind: "not_found", message: "no existe la página '${page}'" }
+            fail CliError { kind: "not_found", message: "page '${page}' does not exist" }
         }
         let def_w = bloodframe.model.default_viewport_w(d)
         let (vw, vh) = parse_viewport(vp, def_w, 900)?
@@ -1375,15 +1375,15 @@ priv fn cmd_snapshot(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, s
             let page_field = if page.is_empty() { "null" } else { jstr(page) }
             say("{\"ok\":true,\"command\":\"snapshot\",\"name\":${jstr(name)},\"dir\":${jstr(dir)},\"page\":$page_field,\"viewport\":{\"w\":$vw,\"h\":$vh},\"alerts\":$alert_count,\"files\":$arr,\"count\":$count}\n")
         } else {
-            say("ok: snapshot '$name' guardado en $dir\n")
+            say("ok: snapshot '$name' saved in $dir\n")
         }
         0
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "doc.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 
@@ -1391,7 +1391,7 @@ priv fn cmd_verify(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
     try {
         let rest = strip_json_flag(args)
         if rest.len() < 2 {
-            fail CliError { kind: "usage", message: "uso: bloodframe verify <nombre> [--tolerance N]" }
+            fail CliError { kind: "usage", message: "usage: bloodframe verify <name> [--tolerance N]" }
         }
         let name = rest[1].clone()
         let tolerance: u64 = 0
@@ -1399,22 +1399,22 @@ priv fn cmd_verify(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
         while i < rest.len() {
             let a = rest[i]
             if a == "--tolerance" {
-                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--tolerance necesita un número" } }
+                if i + 1 >= rest.len() { fail CliError { kind: "usage", message: "--tolerance requires a number" } }
                 let v = parse_dim(rest[i + 1])
-                if v == 0 && rest[i + 1] != "0" { fail CliError { kind: "usage", message: "tolerancia inválida: ${rest[i + 1]}" } }
+                if v == 0 && rest[i + 1] != "0" { fail CliError { kind: "usage", message: "invalid tolerance: ${rest[i + 1]}" } }
                 tolerance = v
                 i += 2
             } else {
-                fail CliError { kind: "usage", message: "opción desconocida '$a'" }
+                fail CliError { kind: "usage", message: "unknown option '$a'" }
             }
         }
         if !valid_snapshot_name(name) {
-            fail CliError { kind: "usage", message: "nombre de snapshot inválido '$name'" }
+            fail CliError { kind: "usage", message: "invalid snapshot name '$name'" }
         }
         let dir = "out/snapshots/${name}"
         let meta_path = std.path.join(dir, "snapshot.json")
         if !std.sys.Fs.exists(meta_path)? {
-            fail CliError { kind: "not_found", message: "no existe el snapshot '$name'" }
+            fail CliError { kind: "not_found", message: "snapshot '$name' does not exist" }
         }
         let meta_text = std.sys.Fs.read_text(meta_path)?
         let mc = std.json.Cursor.new(std.bytes.of_str(meta_text))
@@ -1478,18 +1478,18 @@ priv fn cmd_verify(args: Vec<str>, json_mode: bool) -> u8 needs {std.sys.Fs, std
             say("{\"ok\":true,\"command\":\"verify\",\"name\":${jstr(name)},\"match\":${match_all},\"doc_changes\":$doc_changes,\"inspect_match\":${inspect_match},\"images\":$arr,\"differing_pixels\":$total_pixels,\"tolerance\":$tolerance,\"mismatches\":$mismatches}\n")
         } else {
             if match_all {
-                say("ok: '$name' coincide con el estado actual\n")
+                say("ok: '$name' matches the current state\n")
             } else {
-                say("verify: '$name' difiere ($mismatches problemas, $total_pixels píxeles distintos)\n")
+                say("verify: '$name' differs ($mismatches problems, $total_pixels differing pixels)\n")
             }
         }
         if match_all { 0 } else { 1 }
     } catch {
         CliError { kind, message } => { emit_err(json_mode, kind, message); 1 },
         bloodframe.model.Invalid { message } => { emit_err(json_mode, "invalid", message); 1 },
-        std.json.Bad { .. } => { emit_err(json_mode, "json", "snapshot.json no es JSON válido"); 1 },
-        std.Malformed { .. } => { emit_err(json_mode, "io", "archivo no está en UTF-8 válido"); 1 },
-        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "error de E/S: $path"); 1 },
+        std.json.Bad { .. } => { emit_err(json_mode, "json", "snapshot.json is not valid JSON"); 1 },
+        std.Malformed { .. } => { emit_err(json_mode, "io", "file is not valid UTF-8"); 1 },
+        std.sys.IoError { path, .. } => { emit_err(json_mode, "io", "I/O error: $path"); 1 },
     }
 }
 // ---------- dispatch / main ----------
@@ -1500,19 +1500,19 @@ priv fn dispatch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Env, std
     if cmd == "template" { return cmd_template(args, json_mode) }
     if cmd == "doc" {
         if args.len() >= 2 && args[1] == "validate" { return cmd_validate(json_mode) }
-        emit_err(json_mode, "usage", "uso: bloodframe doc validate")
+        emit_err(json_mode, "usage", "usage: bloodframe doc validate")
         return 2
     }
     if cmd == "node" {
         if args.len() < 2 {
-            emit_err(json_mode, "usage", "falta subcomando de node (add, update, remove)")
+            emit_err(json_mode, "usage", "missing node subcommand (add, update, remove)")
             return 2
         }
         let sub = args[1]
         if sub == "add" { return cmd_node_add(args, json_mode) }
         if sub == "update" { return cmd_node_update(args, json_mode) }
         if sub == "remove" { return cmd_node_remove(args, json_mode) }
-        emit_err(json_mode, "usage", "subcomando desconocido de node: $sub")
+        emit_err(json_mode, "usage", "unknown node subcommand: $sub")
         return 2
     }
     if cmd == "render" { return cmd_render(args, json_mode) }
@@ -1537,7 +1537,7 @@ priv fn dispatch(args: Vec<str>, json_mode: bool) -> u8 needs { std.sys.Env, std
         say(usage_text())
         return 0
     }
-    emit_err(json_mode, "usage", "comando desconocido: $cmd")
+    emit_err(json_mode, "usage", "unknown command: $cmd")
     2
 }
 
@@ -1547,7 +1547,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Proc
     let clean = strip_json_flag(args)
     if clean.is_empty() {
         if json_mode {
-            emit_err(true, "usage", "falta un comando")
+            emit_err(true, "usage", "missing a command")
         } else {
             say(usage_text())
         }

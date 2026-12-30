@@ -102,14 +102,14 @@ body { padding-right: 320px; }
 body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select: none !important; }
 </style>
 <div id="bf-panel">
-  <div class="bf-head"><h1>Blood Frame</h1><span id="bf-status">listo</span></div>
-  <div class="bf-actions"><button id="bf-undo" type="button" disabled>Deshacer</button><button id="bf-redo" type="button" disabled>Rehacer</button></div>
-  <div class="bf-sep">Capas</div>
-  <div class="bf-actions"><button id="bf-up" type="button" title="Subir" disabled>Subir</button><button id="bf-down" type="button" title="Bajar" disabled>Bajar</button></div>
-  <div class="bf-actions"><button id="bf-dup" type="button" disabled>Duplicar</button><button id="bf-del" type="button" disabled>Borrar</button></div>
-  <div id="bf-layers"><div class="bf-layer bf-layer-page" style="padding-left:8px">Cargando...</div></div>
-  <div class="bf-sep">Propiedades</div>
-  <div id="bf-meta">Elegí un elemento del diseño</div>
+  <div class="bf-head"><h1>Blood Frame</h1><span id="bf-status">ready</span></div>
+  <div class="bf-actions"><button id="bf-undo" type="button" disabled>Undo</button><button id="bf-redo" type="button" disabled>Redo</button></div>
+  <div class="bf-sep">Layers</div>
+  <div class="bf-actions"><button id="bf-up" type="button" title="Move up" disabled>Move up</button><button id="bf-down" type="button" title="Move down" disabled>Move down</button></div>
+  <div class="bf-actions"><button id="bf-dup" type="button" disabled>Duplicate</button><button id="bf-del" type="button" disabled>Delete</button></div>
+  <div id="bf-layers"><div class="bf-layer bf-layer-page" style="padding-left:8px">Loading...</div></div>
+  <div class="bf-sep">Properties</div>
+  <div id="bf-meta">Select an element from the design</div>
   <div id="bf-fields"></div>
 </div>
 <script>
@@ -188,7 +188,7 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     if (!doc || !doc.pages || !doc.pages.length) {
       var empty = document.createElement('div');
       empty.className = 'bf-layer bf-layer-page';
-      empty.textContent = 'Sin páginas';
+      empty.textContent = 'No pages';
       layersEl.appendChild(empty);
     } else {
       function walk(list, depth) {
@@ -216,19 +216,19 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
   }
   function reloadSoon() { setTimeout(function () { location.reload(); }, 60); }
   function applyOps(ops, okText) {
-    setStatus('guardando...');
+    setStatus('saving...');
     return fetch('/__edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: ops }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j.ok) {
-          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'no se pudo guardar';
+          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'could not save';
           setStatus('error: ' + msg);
           return false;
         }
-        setStatus(okText || 'guardado');
+        setStatus(okText || 'saved');
         return true;
       })
-      .catch(function () { setStatus('error de red'); return false; });
+      .catch(function () { setStatus('network error'); return false; });
   }
   function mark() {
     var old = document.querySelectorAll('[data-bf-selected]');
@@ -242,19 +242,19 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     var patch = {};
     patch[key] = value;
     var body = JSON.stringify({ ops: [{ op: 'update', id: sel, patch: patch }] });
-    setStatus('guardando...');
+    setStatus('saving...');
     fetch('/__edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j.ok) {
-          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'no se pudo guardar';
+          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'could not save';
           setStatus('error: ' + msg);
           return;
         }
-        setStatus('guardado');
+        setStatus('saved');
         return getDoc().then(function (d) { doc = d; renderPanel(); renderLayers(); });
       })
-      .catch(function () { setStatus('error de red'); });
+      .catch(function () { setStatus('network error'); });
   }
   function addField(label, key, value, type, options) {
     var row = document.createElement('label');
@@ -286,7 +286,7 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
       var v = el.value;
       if (el.type === 'number') {
         v = parseFloat(v);
-        if (isNaN(v)) { setStatus('número inválido'); return; }
+        if (isNaN(v)) { setStatus('invalid number'); return; }
       } else if (el.type === 'checkbox') {
         v = el.checked;
       }
@@ -306,8 +306,8 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
   function renderLayout(n) {
     var lay = n.layout || {};
     var mode = lay.mode || 'none';
-    sep('Auto-layout');
-    var modeEl = addField('Modo', 'layout', mode, 'select', ['none', 'stack', 'grid']);
+    sep('Auto layout');
+    var modeEl = addField('Mode', 'layout', mode, 'select', ['none', 'stack', 'grid']);
     modeEl.onchange = function () {
       var next = Object.assign({}, lay);
       next.mode = modeEl.value;
@@ -315,7 +315,7 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     };
     if (mode === 'stack' || mode === 'grid') {
       if (mode === 'stack') {
-        var dirEl = addField('Dirección', 'layout.dir', lay.dir || 'col', 'select', ['col', 'row']);
+        var dirEl = addField('Direction', 'layout.dir', lay.dir || 'col', 'select', ['col', 'row']);
         dirEl.onchange = function () {
           var next = Object.assign({}, lay);
           next.mode = mode;
@@ -324,10 +324,10 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
         };
       }
       if (mode === 'grid') {
-        var colsEl = addField('Columnas', 'layout.cols', lay.cols || 1, 'number');
+        var colsEl = addField('Columns', 'layout.cols', lay.cols || 1, 'number');
         colsEl.onchange = function () {
           var v = parseFloat(colsEl.value);
-          if (isNaN(v) || v < 1) { setStatus('columnas inválidas'); return; }
+          if (isNaN(v) || v < 1) { setStatus('invalid columns'); return; }
           var next = Object.assign({}, lay);
           next.mode = mode;
           next.cols = Math.round(v);
@@ -338,7 +338,7 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
         var el = addField(k, 'layout.' + k, lay[k] || 0, 'number');
         el.onchange = function () {
           var v = parseFloat(el.value);
-          if (isNaN(v)) { setStatus('número inválido'); return; }
+          if (isNaN(v)) { setStatus('invalid number'); return; }
           var next = Object.assign({}, lay);
           next.mode = mode;
           next[k] = v;
@@ -368,47 +368,47 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     fields.innerHTML = '';
     var n = findNode(sel);
     if (!n) {
-      meta.textContent = sel ? ('Elemento no encontrado: ' + sel) : 'Elegí un elemento del diseño';
+      meta.textContent = sel ? ('Element not found: ' + sel) : 'Select an element from the design';
       return;
     }
     var kind = n.type || '?';
     meta.textContent = n.id + ' · ' + kind + (n.name ? ' · ' + n.name : '');
-    sep('Básico');
-    addField('Nombre', 'name', n.name || '', 'text');
-    addField('Ancho (0 = auto)', 'w', n.w === undefined ? 0 : n.w, 'number');
-    addField('Alto (0 = auto)', 'h', n.h === undefined ? 0 : n.h, 'number');
+    sep('Basic');
+    addField('Name', 'name', n.name || '', 'text');
+    addField('Width (0 = auto)', 'w', n.w === undefined ? 0 : n.w, 'number');
+    addField('Height (0 = auto)', 'h', n.h === undefined ? 0 : n.h, 'number');
     if (kind === 'text') {
-      sep('Texto');
-      addField('Contenido', 'text', n.text || '', 'textarea');
-      addField('Fuente', 'font', n.font || '', 'text');
-      addField('Tamaño', 'size', n.size || 0, 'number');
-      addField('Peso', 'weight', n.weight || 0, 'number');
+      sep('Text');
+      addField('Content', 'text', n.text || '', 'textarea');
+      addField('Font', 'font', n.font || '', 'text');
+      addField('Size', 'size', n.size || 0, 'number');
+      addField('Weight', 'weight', n.weight || 0, 'number');
       addField('Color', 'color', n.color || '', 'text');
-      addField('Interlineado', 'line_height', n.line_height || 0, 'number');
+      addField('Line height', 'line_height', n.line_height || 0, 'number');
       addField('Letter spacing', 'letter_spacing', n.letter_spacing || 0, 'number');
-      addField('Alinear', 'align', n.align || 'left', 'select', ['left', 'center', 'right']);
-      addField('Itálica', 'italic', !!n.italic, 'checkbox');
+      addField('Align', 'align', n.align || 'left', 'select', ['left', 'center', 'right']);
+      addField('Italic', 'italic', !!n.italic, 'checkbox');
     } else if (kind === 'image' || kind === 'icon') {
-      sep('Recurso');
-      addField('Archivo (src)', 'src', n.src || '', 'text');
+      sep('Asset');
+      addField('File (src)', 'src', n.src || '', 'text');
       if (kind === 'image') {
-        addField('Ajuste', 'fit', n.fit || 'cover', 'select', ['cover', 'contain', 'fill']);
+        addField('Fit', 'fit', n.fit || 'cover', 'select', ['cover', 'contain', 'fill']);
       } else {
         addField('Color', 'fill', n.fill || '', 'text');
       }
     } else if (kind === 'path') {
-      sep('Forma');
+      sep('Shape');
       addField('Path (d)', 'd', n.d || '', 'textarea');
-      addField('Relleno', 'fill', n.fill || '', 'text');
-      addField('Borde', 'stroke', n.stroke || '', 'text');
-      addField('Grosor borde', 'stroke_w', n.stroke_w || 0, 'number');
+      addField('Fill', 'fill', n.fill || '', 'text');
+      addField('Stroke', 'stroke', n.stroke || '', 'text');
+      addField('Stroke width', 'stroke_w', n.stroke_w || 0, 'number');
     } else {
-      sep('Estilo');
-      addField('Relleno', 'fill', n.fill || '', 'text');
-      if (kind !== 'ellipse') { addField('Radio', 'radius', n.radius || 0, 'number'); }
-      addField('Borde', 'stroke', n.stroke || '', 'text');
-      addField('Grosor borde', 'stroke_w', n.stroke_w || 0, 'number');
-      addField('Sombra', 'shadow', n.shadow || '', 'text');
+      sep('Style');
+      addField('Fill', 'fill', n.fill || '', 'text');
+      if (kind !== 'ellipse') { addField('Radius', 'radius', n.radius || 0, 'number'); }
+      addField('Stroke', 'stroke', n.stroke || '', 'text');
+      addField('Stroke width', 'stroke_w', n.stroke_w || 0, 'number');
+      addField('Shadow', 'shadow', n.shadow || '', 'text');
     }
     if (kind === 'frame' || kind === 'group' || kind === 'rect' || kind === 'ellipse') {
       renderLayout(n);
@@ -419,23 +419,23 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     try { sessionStorage.setItem('bf_sel', id); } catch (e) {}
     mark();
     renderLayers();
-    setStatus('seleccionado');
+    setStatus('selected');
     renderPanel();
   }
   function doAction(path) {
-    setStatus('procesando...');
+    setStatus('processing...');
     fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j.ok) {
-          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'no se pudo';
+          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'failed';
           setStatus('error: ' + msg);
           return;
         }
-        setStatus('listo');
+        setStatus('ready');
         setTimeout(function () { location.reload(); }, 60);
       })
-      .catch(function () { setStatus('error de red'); });
+      .catch(function () { setStatus('network error'); });
   }
   function setHistory(u, r) {
     undoBtn.disabled = !(u > 0);
@@ -449,20 +449,20 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
   upBtn.addEventListener('click', function () {
     var loc = locate(sel);
     if (!loc || loc.index <= 0) { return; }
-    applyOps([{ op: 'move', id: sel, parent: loc.parent, index: loc.index - 1 }], 'movido').then(function (ok) { if (ok) { reloadSoon(); } });
+    applyOps([{ op: 'move', id: sel, parent: loc.parent, index: loc.index - 1 }], 'moved').then(function (ok) { if (ok) { reloadSoon(); } });
   });
   downBtn.addEventListener('click', function () {
     var loc = locate(sel);
     if (!loc || loc.index >= loc.total - 1) { return; }
-    applyOps([{ op: 'move', id: sel, parent: loc.parent, index: loc.index + 1 }], 'movido').then(function (ok) { if (ok) { reloadSoon(); } });
+    applyOps([{ op: 'move', id: sel, parent: loc.parent, index: loc.index + 1 }], 'moved').then(function (ok) { if (ok) { reloadSoon(); } });
   });
   dupBtn.addEventListener('click', function () {
     if (!sel) { return; }
-    applyOps([{ op: 'duplicate', id: sel }], 'duplicado').then(function (ok) { if (ok) { reloadSoon(); } });
+    applyOps([{ op: 'duplicate', id: sel }], 'duplicated').then(function (ok) { if (ok) { reloadSoon(); } });
   });
   delBtn.addEventListener('click', function () {
     if (!sel) { return; }
-    applyOps([{ op: 'remove', id: sel }], 'borrado').then(function (ok) {
+    applyOps([{ op: 'remove', id: sel }], 'deleted').then(function (ok) {
       if (!ok) { return; }
       sel = null;
       try { sessionStorage.removeItem('bf_sel'); } catch (e) {}
@@ -499,24 +499,24 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     select(st.id);
     var x = Math.round(st.ox + (e.clientX - st.sx));
     var y = Math.round(st.oy + (e.clientY - st.sy));
-    setStatus('guardando...');
+    setStatus('saving...');
     fetch('/__edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: [{ op: 'update', id: st.id, patch: { pos: { x: x, y: y } } }] }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j.ok) {
           st.el.style.transform = '';
           st.el.style.zIndex = '';
-          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'no se pudo guardar';
+          var msg = res.j && res.j.error && res.j.error.message ? res.j.error.message : 'could not save';
           setStatus('error: ' + msg);
           return;
         }
-        setStatus('guardado');
+        setStatus('saved');
         reloadSoon();
       })
       .catch(function () {
         st.el.style.transform = '';
         st.el.style.zIndex = '';
-        setStatus('error de red');
+        setStatus('network error');
       });
   }, true);
   document.addEventListener('pointercancel', function () {
@@ -553,7 +553,7 @@ body.bf-dragging, body.bf-dragging * { cursor: grabbing !important; user-select:
     mark();
     renderPanel();
     renderLayers();
-  }).catch(function () { setStatus('sin documento'); });
+  }).catch(function () { setStatus('no document'); });
   function tick() {
     fetch('/__state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
       if (rev === null) { rev = s.rev; }
@@ -634,7 +634,7 @@ priv fn serve_file(fd_raw: i32, file: str, ctype_path: str) needs { std.sys.Fs, 
     }
     match loaded {
         .Some(data) => respond(fd_raw, "200 OK", content_type(ctype_path), data),
-        .None => respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("no encontrado\n")),
+        .None => respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("not found\n")),
     }
 }
 
@@ -671,10 +671,10 @@ priv fn handle_edit(body: str) -> (str, str) needs { std.sys.Fs } {
         ("200 OK", "{\"ok\":true,\"ops\":${res.ops}}\n")
     } catch {
         bloodframe.batch.BatchError { message, .. } => ("400 Bad Request", err_json("batch", message)),
-        std.json.Bad { .. } => ("400 Bad Request", err_json("json", "el cuerpo no es JSON válido")),
+        std.json.Bad { .. } => ("400 Bad Request", err_json("json", "request body is not valid JSON")),
         bloodframe.model.Invalid { message } => ("400 Bad Request", err_json("invalid", message)),
-        std.Malformed { .. } => ("400 Bad Request", err_json("io", "el cuerpo no está en UTF-8 válido")),
-        std.sys.IoError { path, .. } => ("500 Internal Server Error", err_json("io", "error de E/S: $path")),
+        std.Malformed { .. } => ("400 Bad Request", err_json("io", "request body is not valid UTF-8")),
+        std.sys.IoError { path, .. } => ("500 Internal Server Error", err_json("io", "I/O error: $path")),
     }
 }
 
@@ -693,15 +693,15 @@ priv fn handle_history(is_undo: bool) -> (str, str) needs { std.sys.Fs } {
                 ("200 OK", "{\"ok\":true,\"undo\":$u,\"redo\":$r}\n")
             },
             .None => {
-                let msg = if is_undo { "no hay nada para deshacer" } else { "no hay nada para rehacer" }
+                let msg = if is_undo { "nothing to undo" } else { "nothing to redo" }
                 ("409 Conflict", err_json("empty", msg))
             },
         }
     } catch {
         bloodframe.model.Invalid { message } => ("400 Bad Request", err_json("invalid", message)),
-        std.json.Bad { .. } => ("400 Bad Request", err_json("json", "doc.json no es JSON válido")),
-        std.Malformed { .. } => ("400 Bad Request", err_json("io", "archivo no está en UTF-8 válido")),
-        std.sys.IoError { path, .. } => ("500 Internal Server Error", err_json("io", "error de E/S: $path")),
+        std.json.Bad { .. } => ("400 Bad Request", err_json("json", "doc.json is not valid JSON")),
+        std.Malformed { .. } => ("400 Bad Request", err_json("io", "file is not valid UTF-8")),
+        std.sys.IoError { path, .. } => ("500 Internal Server Error", err_json("io", "I/O error: $path")),
     }
 }
 
@@ -722,19 +722,19 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
     if req.len() == 0 { return }
     let (method, target) = parse_request(req)
     if method.is_empty() {
-        respond(fd_raw, "400 Bad Request", "text/plain; charset=utf-8", text_body("pedido inválido\n"))
+        respond(fd_raw, "400 Bad Request", "text/plain; charset=utf-8", text_body("invalid request\n"))
         return
     }
     let path = strip_query(target)
     if method == "POST" {
         if hend == 0 {
-            respond(fd_raw, "400 Bad Request", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"http\",\"message\":\"pedido incompleto\"}}\n"))
+            respond(fd_raw, "400 Bad Request", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"http\",\"message\":\"incomplete request\"}}\n"))
             return
         }
         let head = try { std.bytes.to_str(req.view_of()[0..hend])? } catch { _ => "" }
         let need = content_length(head)
         if need > 1_048_576 {
-            respond(fd_raw, "413 Payload Too Large", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"http\",\"message\":\"cuerpo demasiado grande\"}}\n"))
+            respond(fd_raw, "413 Payload Too Large", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"http\",\"message\":\"body too large\"}}\n"))
             return
         }
         while req.len() < hend + need && req.len() < hend + 1_048_576 {
@@ -748,7 +748,7 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
             if got == 0 { break }
         }
         if req.len() < hend + need {
-            respond(fd_raw, "400 Bad Request", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"http\",\"message\":\"falta el cuerpo\"}}\n"))
+            respond(fd_raw, "400 Bad Request", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"http\",\"message\":\"missing body\"}}\n"))
             return
         }
         let body = try { std.bytes.to_str(req.view_of()[hend..hend + need])? } catch { _ => "" }
@@ -767,11 +767,11 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
             respond(fd_raw, st, "application/json; charset=utf-8", std.bytes.of_str(out))
             return
         }
-        respond(fd_raw, "404 Not Found", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"not_found\",\"message\":\"no existe\"}}\n"))
+        respond(fd_raw, "404 Not Found", "application/json; charset=utf-8", text_body("{\"ok\":false,\"error\":{\"kind\":\"not_found\",\"message\":\"not found\"}}\n"))
         return
     }
     if method != "GET" {
-        respond(fd_raw, "405 Method Not Allowed", "text/plain; charset=utf-8", text_body("método no permitido\n"))
+        respond(fd_raw, "405 Method Not Allowed", "text/plain; charset=utf-8", text_body("method not allowed\n"))
         return
     }
     if path == "/" || path == "/index.html" {
@@ -783,7 +783,7 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
                 html.push(editor_overlay())
                 respond(fd_raw, "200 OK", "text/html; charset=utf-8", std.bytes.of_str(html))
             },
-            .None => respond(fd_raw, "500 Internal Server Error", "text/plain; charset=utf-8", text_body("doc.json no existe o no es válido\n")),
+            .None => respond(fd_raw, "500 Internal Server Error", "text/plain; charset=utf-8", text_body("doc.json does not exist or is not valid\n")),
         }
         return
     }
@@ -808,7 +808,7 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
     if path.starts_with("/assets/") {
         let rest = path[8..].clone()
         if !safe_rel(rest) {
-            respond(fd_raw, "403 Forbidden", "text/plain; charset=utf-8", text_body("ruta no permitida\n"))
+            respond(fd_raw, "403 Forbidden", "text/plain; charset=utf-8", text_body("path not allowed\n"))
             return
         }
         let file = std.path.join("assets", rest)
@@ -818,14 +818,14 @@ priv fn handle_conn(fd_raw: i32) needs { std.sys.Fs, std.sys.Net } {
     if path.starts_with("/render/") {
         let rest = path[8..].clone()
         if !safe_rel(rest) {
-            respond(fd_raw, "403 Forbidden", "text/plain; charset=utf-8", text_body("ruta no permitida\n"))
+            respond(fd_raw, "403 Forbidden", "text/plain; charset=utf-8", text_body("path not allowed\n"))
             return
         }
         let file = std.path.join("out/render", rest)
         serve_file(fd_raw, file, rest)
         return
     }
-    respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("no encontrado\n"))
+    respond(fd_raw, "404 Not Found", "text/plain; charset=utf-8", text_body("not found\n"))
 }
 
 /// Serve the current directory's Blood Frame project over HTTP until interrupted.
@@ -834,7 +834,7 @@ pub fn run(port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net } {
         std.sys.Net.listen(std.sys.SocketAddr.localhost(port), std.sys.ListenOptions {})?
     } catch {
         std.sys.IoError { .. } => {
-            std.sys.Stdio.eprintln("bloodframe serve: no se pudo escuchar en el puerto $port")
+            std.sys.Stdio.eprintln("bloodframe serve: could not listen on port $port")
             return 1
         },
     }
@@ -849,7 +849,7 @@ pub fn run(port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net } {
         let _ = std.os.into_raw(move l)
         match client {
             .None => {
-                std.sys.Stdio.eprintln("bloodframe serve: terminó el accept")
+                std.sys.Stdio.eprintln("bloodframe serve: accept ended")
                 break
             },
             .Some(cfd) => {
@@ -863,14 +863,14 @@ pub fn run(port: u16) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net } {
     0
 }
 
-test "fnv1a y hex64 son deterministas" {
+test "fnv1a and hex64 are deterministic" {
     assert hex64(0u64) == "0000000000000000"
     assert hex64(255u64) == "00000000000000ff"
     assert fnv1a("") == 14695981039346656037u64
     assert fnv1a("a") == fnv1a("a")
 }
 
-test "safe_rel rechaza escapes" {
+test "safe_rel rejects escapes" {
     assert safe_rel("logo.png") == true
     assert safe_rel("../doc.json") == false
     assert safe_rel("/etc/passwd") == false

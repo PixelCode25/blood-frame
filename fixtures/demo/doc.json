@@ -9,7 +9,7 @@
   "pages": [
     {
       "id": "p_1",
-      "name": "Pagina 1",
+      "name": "Page 1",
       "children": [
         {
           "id": "f_home",
@@ -28,8 +28,8 @@
             {
               "id": "t_title",
               "type": "text",
-              "name": "Titulo",
-              "text": "Diseño headless en Blood",
+              "name": "Title",
+              "text": "Headless design in Blood",
               "font": "$font.body",
               "size": 48,
               "weight": 700,
@@ -38,8 +38,8 @@
             {
               "id": "t_sub",
               "type": "text",
-              "name": "Bajada",
-              "text": "Documento JSON, render liviano e inspect determinista.",
+              "name": "Subtitle",
+              "text": "JSON document, lightweight render and deterministic inspect.",
               "font": "$font.body",
               "size": 20,
               "color": "#444444"
@@ -56,7 +56,7 @@
             {
               "id": "r_bar",
               "type": "rect",
-              "name": "Barra",
+              "name": "Bar",
               "w": 240,
               "h": 8,
               "fill": "#ff3366",
@@ -83,8 +83,8 @@
             {
               "id": "t_mobile",
               "type": "text",
-              "name": "Mobile titulo",
-              "text": "Hola desde 360",
+              "name": "Mobile title",
+              "text": "Hello from 360",
               "font": "$font.body",
               "size": 24,
               "weight": 600,
@@ -93,7 +93,7 @@
             {
               "id": "i_logo_small",
               "type": "image",
-              "name": "Logo chico",
+              "name": "Small logo",
               "w": 48,
               "h": 48,
               "src": "logo.png"

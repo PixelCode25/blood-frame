@@ -92,11 +92,11 @@ priv fn walk(n: bloodframe.model.Node, page_id: str, tokens: Vec<bloodframe.mode
     }
     if n.kind == "text" {
         if !n.font.is_empty() && !n.font.starts_with("$") && !n.font.contains(",") && !fonts.is_empty() && !family_declared(fonts.clone(), n.font) {
-            let msg = "la fuente '${n.font}' no está declarada en fonts"
+            let msg = "font '${n.font}' is not declared in fonts"
             push_issue(mut items, "font_missing", n.id.clone(), page_id.clone(), msg)
         }
         if n.text.trim().is_empty() {
-            push_issue(mut items, "empty_text", n.id.clone(), page_id.clone(), "el nodo de texto está vacío")
+            push_issue(mut items, "empty_text", n.id.clone(), page_id.clone(), "text node is empty")
         } else {
             let cv = if n.color.is_empty() { "#000000".clone() } else { resolve_color(n.color, tokens.clone()) }
             match parse_hex(cv) {
@@ -105,7 +105,7 @@ priv fn walk(n: bloodframe.model.Node, page_id: str, tokens: Vec<bloodframe.mode
                     let large = n.size >= 24.0 || (n.size >= 19.0 && n.weight >= 700)
                     let min_ratio = if large { 3.0 } else { 4.5 }
                     if ratio < min_ratio {
-                        let msg = "contraste ${fmt2(ratio)}:1 menor a ${fmt2(min_ratio)}:1"
+                        let msg = "contrast ${fmt2(ratio)}:1 is below ${fmt2(min_ratio)}:1"
                         push_issue(mut items, "contrast", n.id.clone(), page_id.clone(), msg)
                     }
                 },
@@ -115,21 +115,21 @@ priv fn walk(n: bloodframe.model.Node, page_id: str, tokens: Vec<bloodframe.mode
     }
     if n.kind == "image" {
         if n.src.is_empty() {
-            push_issue(mut items, "image_missing", n.id.clone(), page_id.clone(), "la imagen no tiene src")
+            push_issue(mut items, "image_missing", n.id.clone(), page_id.clone(), "image has no src")
         } else {
             let path = "assets/${n.src}"
             if !std.sys.Fs.exists(path)? {
-                push_issue(mut items, "image_missing", n.id.clone(), page_id.clone(), "no existe $path")
+                push_issue(mut items, "image_missing", n.id.clone(), page_id.clone(), "missing $path")
             }
         }
     }
     if n.kind == "icon" {
         if n.src.is_empty() {
-            push_issue(mut items, "icon_missing", n.id.clone(), page_id.clone(), "el icono no tiene src")
+            push_issue(mut items, "icon_missing", n.id.clone(), page_id.clone(), "icon has no src")
         } else {
             let path = "assets/${n.src}"
             if !std.sys.Fs.exists(path)? {
-                push_issue(mut items, "icon_missing", n.id.clone(), page_id.clone(), "no existe $path")
+                push_issue(mut items, "icon_missing", n.id.clone(), page_id.clone(), "missing $path")
             }
         }
     }

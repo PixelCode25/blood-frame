@@ -19,27 +19,27 @@ test "parses fields in any order and nested children" {
     {
       "children": [
         { "type": "frame", "id": "f_a", "w": 400, "h": 300, "layout": { "pad": 16, "mode": "stack", "gap": 8, "dir": "row" }, "children": [
-          { "type": "text", "id": "t_a", "text": "Hola mundo", "size": 32, "color": "#111111", "font": "Inter" }
+          { "type": "text", "id": "t_a", "text": "Hello world", "size": 32, "color": "#111111", "font": "Inter" }
         ] }
       ],
       "id": "p_a",
       "name": "Home"
     }
   ],
-  "name": "Otro",
+  "name": "Other",
   "version": 1,
   "tokens": { "color.brand": "#ff0000" }
 }
 """
     let d = bloodframe.model.parse(text)?
     bloodframe.model.validate(d)?
-    assert d.name == "Otro"
+    assert d.name == "Other"
     assert d.pages[0].id == "p_a"
     let f = d.pages[0].children[0]
     assert f.kind == "frame" && f.w == 400.0 && f.h == 300.0
     assert f.layout.mode == "stack" && f.layout.dir == "row" && f.layout.gap == 8.0 && f.layout.pad == 16.0
     assert f.children[0].kind == "text"
-    assert f.children[0].text == "Hola mundo"
+    assert f.children[0].text == "Hello world"
     assert d.tokens.len() == 1 && d.tokens[0].name == "color.brand"
     let canon = bloodframe.model.to_json(d)
     assert canon.contains("\"gap\": 8")
@@ -67,12 +67,12 @@ test "wrong version and bad json fail cleanly" {
 }
 
 test "handles utf8 names and tokens" {
-    let d = bloodframe.model.blank("Diseño")
+    let d = bloodframe.model.blank("Design")
     let text = bloodframe.model.to_json(d)
-    assert text.contains("Diseño")
+    assert text.contains("Design")
     let d2 = bloodframe.model.parse(text)?
-    assert d2.name == "Diseño"
-    assert bloodframe.model.escape("ñandú") == "ñandú"
+    assert d2.name == "Design"
+    assert bloodframe.model.escape("naïve") == "naïve"
 }
 
 test "html escapes attributes keeping utf8" {
@@ -97,7 +97,7 @@ test "rejects bad token names and values" {
 }
 
 test "v1 documents parse and save as v4" {
-    let text = "{ \"version\": 1, \"name\": \"Viejo\", \"pages\": [ { \"id\": \"p_1\" } ] }"
+    let text = "{ \"version\": 1, \"name\": \"Old\", \"pages\": [ { \"id\": \"p_1\" } ] }"
     let d = bloodframe.model.parse(text)?
     assert d.version == 4
     bloodframe.model.validate(d)?
@@ -176,7 +176,7 @@ test "v2 styles, fonts, grid and geometry round trip and resolve" {
         {
           "id": "t",
           "type": "text",
-          "text": "Hola",
+          "text": "Hello",
           "style": "$$label",
           "size": 14,
           "italic": true
@@ -274,7 +274,7 @@ test "v2 parses to v4 and round-trips ellipse, icon and letter_spacing" {
         { "id": "dot", "type": "ellipse", "w": 24, "h": 24, "fill": "$$color.accent" },
         { "id": "wa", "type": "icon", "w": 24, "h": 24, "src": "icons/wa.svg", "fill": "$$color.ink" },
         { "id": "k", "type": "text", "text": "Kicker", "style": "kicker" },
-        { "id": "t", "type": "text", "text": "Hola", "font": "Inter", "size": 16, "color": "#111111", "letter_spacing": -30 }
+        { "id": "t", "type": "text", "text": "Hello", "font": "Inter", "size": 16, "color": "#111111", "letter_spacing": -30 }
       ]
     }
   ]
@@ -353,7 +353,7 @@ test "v4 decimals, gradient, path and animations round trip" {
           "id": "card", "type": "frame", "w": 320.5, "h": 180.25, "radius": 12.5,
           "fill": "$$grad.warm",
           "children": [
-            { "id": "title", "type": "text", "text": "Hola", "font": "Inter", "size": 12.5, "line_height": 16.5, "color": "$$color.ink" },
+            { "id": "title", "type": "text", "text": "Hello", "font": "Inter", "size": 12.5, "line_height": 16.5, "color": "$$color.ink" },
             { "id": "curve", "type": "path", "w": 100.5, "h": 50.25, "d": "M 0 50 C 25 0, 75 0, 100 50 Z", "fill": "$$color.ink", "stroke": "$$color.ink", "stroke_w": 1.5 }
           ]
         }

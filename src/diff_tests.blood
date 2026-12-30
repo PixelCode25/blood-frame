@@ -4,7 +4,7 @@ test "semantic diff detects tokens nodes and fields" {
     let a = bloodframe.model.blank("Demo")
     let b = bloodframe.model.set_token(a, "color.bg", "#000000")?
     let b2 = bloodframe.model.patch_node(b, "f_1", "{\"fill\":\"#111111\",\"w\":800}")?
-    let text = bloodframe.model.parse_node_json("{\"id\":\"t_1\",\"type\":\"text\",\"text\":\"Hola\",\"size\":32,\"color\":\"#fff\"}")?
+    let text = bloodframe.model.parse_node_json("{\"id\":\"t_1\",\"type\":\"text\",\"text\":\"Hello\",\"size\":32,\"color\":\"#fff\"}")?
     let b3 = bloodframe.model.add_node(b2, "f_1", text)?
     let out = bloodframe.diff.doc_diff(a, b3)
     assert out.count == 3

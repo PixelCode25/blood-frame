@@ -1,93 +1,95 @@
-# Plan de trabajo — Blood Frame
+# Work plan — Blood Frame
 
-> Estado al 2026-12-28: **F0 ejecutado** (`docs/notas/F0-spike.md`), **F1**, **F2**, **F3 completo (MCP + visor + export + observe + render parcial)**, **F4 (esquema v2 + fixture terrenos + fidelidad)**, **F5 (esquema v3 + export SVG/PDF/film + plantillas + iconos)**, **F6 (esquema v4 + decimales/gradientes/curvas + timeline + video + renderer compartido)** y **F7 (alcance general + catálogo de plantillas por formato)** implementados.
+> Status as of 2026-12-28: **F0 executed** (`docs/notes/F0-spike.md`), **F1**, **F2**, **F3 complete (MCP + viewer + export + observe + partial render)**, **F4 (v2 schema + terrenos fixture + fidelity)**, **F5 (v3 schema + SVG/PDF/film export + templates + icons)**, **F6 (v4 schema + decimals/gradients/curves + timeline + video + shared renderer)** and **F7 (general scope + template catalog by format)** implemented.
 
-## F0 — Spike de validación (primero de todo)
+## F0 — Validation spike (first of all)
 
-Objetivo: saber si Blood + Blood Browser sirven para el render y con cuánta fidelidad, peso y velocidad.
+Goal: find out whether Blood + Blood Browser work for rendering and with how much fidelity, weight and speed.
 
-1. Pedir permiso al usuario para instalar Blood y Blood Browser (no se instaló nada aún).
-2. Instalar: Blood (`https://blood-lang.org/install.sh`) y Blood Browser (`npx -y @context-dot-dev/blood-browser` o su `install.sh`). Anotar versiones.
-3. Probar con un diseño real: usar una página HTML real del proyecto o una página mínima de prueba con stack, grid, sombras, gradientes, `border-radius`, fuentes propias (`@font-face`), imágenes webp y texto largo.
-4. Medir: `blood-browser screenshot` a 1440 y 390; tiempo de arranque y de captura; pico de RAM; tamaño en disco; `blood-browser eval` con `getBoundingClientRect` y `scrollHeight`; comparar la captura con la que ya existe hecha con Brave (`/tmp/opencode/review2/pub_1440.png` puede servir de referencia si sigue en el equipo).
-5. Probar también un «hola mundo» en Blood con `blood new`, `blood check`, `blood run` para confirmar que compila en este equipo (Linux x86-64, revisar requisitos: glibc, Clang 16+).
-6. Entregable: nota `docs/notas/F0-spike.md` con versiones, mediciones, capturas y recomendación: subproceso vs. embebido, fidelidad aceptable o no.
+1. Ask the user for permission to install Blood and Blood Browser (nothing installed yet).
+2. Install: Blood (`https://blood-lang.org/install.sh`) and Blood Browser (`npx -y @context-dot-dev/blood-browser` or its `install.sh`). Record versions.
+3. Test with a real design: use a real HTML page from the project or a minimal test page with stack, grid, shadows, gradients, `border-radius`, own fonts (`@font-face`), webp images and long text.
+4. Measure: `blood-browser screenshot` at 1440 and 390; startup and capture time; RAM peak; disk size; `blood-browser eval` with `getBoundingClientRect` and `scrollHeight`; compare the capture with the existing one made with Brave (`/tmp/opencode/review2/pub_1440.png` may serve as a reference if it is still on the machine).
+5. Also test a "hello world" in Blood with `blood new`, `blood check`, `blood run` to confirm it compiles on this machine (Linux x86-64, check requirements: glibc, Clang 16+).
+6. Deliverable: note `docs/notes/F0-spike.md` with versions, measurements, captures and recommendation: subprocess vs. embedded, acceptable fidelity or not.
 
-**Criterio de salida:** captura legible, fiel al diseño de prueba (diferencias anotadas) y consumo bajo (idealmente < 100 MB de RAM y < 100 ms por captura en página liviana).
+**Exit criterion:** readable capture, faithful to the test design (deviations noted) and low consumption (ideally < 100 MB RAM and < 100 ms per capture on a light page).
 
-**Estado: HECHO (2026-12-28).** Blood 0.0.25 y Blood Browser 0.1.10 instalados. Mini página: ~45 ms y ~29 MB. Terrenos viewport 1440: 0,35 s y 64 MB; full-page: 1,9 s y 99,5 MB. Fidelidad: 0,42 % de píxeles distintos a 1440 y 0,12 % a 390, sin fallas de layout. Recomendación: Blood Browser como subproceso. Detalle en `docs/notas/F0-spike.md`.
+**Status: DONE (2026-12-28).** Blood 0.0.25 and Blood Browser 0.1.10 installed. Mini page: ~45 ms and ~29 MB. Terrenos viewport 1440: 0.35 s and 64 MB; full-page: 1.9 s and 99.5 MB. Fidelity: 0.42% differing pixels at 1440 and 0.12% at 390, no layout failures. Recommendation: Blood Browser as a subprocess. Detail in `docs/notes/F0-spike.md`.
 
-## F1 — Documento + render + inspect
+## F1 — Document + render + inspect
 
-- Esquema v1 del documento (frame, rect, text, image, group; stack layout; tokens; assets).
+- v1 schema of the document (frame, rect, text, image, group; stack layout; tokens; assets).
 - CLI `init`, `doc validate`, `node add/update/remove`, `render`.
-- Compilador documento → HTML/CSS.
-- `inspect` básico: cajas, desbordes, estilos computados, imágenes faltantes.
-- Test mínimo: documento de ejemplo de 2 frames renderiza y el JSON de inspect coincide con las cajas esperadas.
+- Document → HTML/CSS compiler.
+- Basic `inspect`: boxes, overflows, computed styles, missing images.
+- Minimum test: a 2-frame example document renders and the inspect JSON matches the expected boxes.
 
-**Estado: HECHO (2026-12-28).** Implementado en `src/{model,html,backend,cli}.blood`, fixture en `fixtures/demo/` (1 página, 2 frames, 8 nodos, 0 alertas), tests unitarios y `tests/integration.sh`. Detalle del esquema y formatos en `docs/ARQUITECTURA.md`.
+**Status: DONE (2026-12-28).** Implemented in `src/{model,html,backend,cli}.blood`, fixture in `fixtures/demo/` (1 page, 2 frames, 8 nodes, 0 alerts), unit tests and `tests/integration.sh`. Schema and format detail in `docs/ARCHITECTURE.md`.
 
-## F2 — Edición por lotes, diff y snapshots
+## F2 — Batch editing, diff and snapshots
 
-- `batch` transaccional con rollback; historial/undo.
-- `diff` semántico y de píxeles; `snapshot`/`verify`.
-- `lint` básico (desbordes, solapamientos, contraste, fuentes).
-- Formato canónico del JSON y tests de determinismo (mismo hash).
+- Transactional `batch` with rollback; history/undo.
+- Semantic and pixel `diff`; `snapshot`/`verify`.
+- Basic `lint` (overflows, overlaps, contrast, fonts).
+- Canonical JSON format and determinism tests (same hash).
 
-**Estado: HECHO (2026-12-28).** Implementado en `src/{batch,history,lint,png,diff}.blood` + CLI y tests (`batch_tests`, `png_tests`, `diff_tests`, `model_tests`). `batch` es transaccional con error `{kind:"batch",index,op}` (index base 1); `undo`/`redo` en `.bloodframe/history`; `diff` de docs y de PNG (con `--diff`); `snapshot`/`verify` en `out/snapshots/<name>/` y `out/verify/` con tolerancia de píxeles; `lint` estático detecta contraste WCAG, texto vacío e imagen faltante (los desbordes siguen en `inspect`); `export --html` autocontenido; determinismo del JSON canónico verificado en integración. Tests: 17 unitarios y `tests/integration.sh` completo.
+**Status: DONE (2026-12-28).** Implemented in `src/{batch,history,lint,png,diff}.blood` + CLI and tests (`batch_tests`, `png_tests`, `diff_tests`, `model_tests`). `batch` is transactional with error `{kind:"batch",index,op}` (1-based index); `undo`/`redo` in `.bloodframe/history`; `diff` of docs and PNG (with `--diff`); `snapshot`/`verify` in `out/snapshots/<name>/` and `out/verify/` with pixel tolerance; static `lint` detects WCAG contrast, empty text and missing image (overflows remain in `inspect`); self-contained `export --html`; canonical JSON determinism verified in integration. Tests: 17 unit tests and full `tests/integration.sh`.
 
-## F3 — Agentes y visor
+## F3 — Agents and viewer
 
-- Servidor MCP (stdio) con las herramientas de `docs/ARQUITECTURA.md`.
-- `render` por nodo/región/escala; `observe` (render + inspect juntos).
-- Visor local `serve` con auto-recarga; `export --html` estático.
+- MCP server (stdio) with the tools in `docs/ARCHITECTURE.md`.
+- `render` by node/region/scale; `observe` (render + inspect together).
+- Local `serve` viewer with auto-reload; static `export --html`.
 
-**Estado: HECHO (2026-12-28).** Implementado: `src/mcp.blood` (JSON-RPC 2.0 por stdio, 19 herramientas que reutilizan la CLI), `src/serve.blood` (visor HTTP local con `/`, `/__state`, `/assets/*`, `/render/*`, auto-recarga por polling cada 600 ms, guard de rutas), `export --html`, `observe` (render + inspect en una pasada) y `render --node/--region/--scale` con sus equivalentes MCP. Integración cubre handshake MCP, tools/call, errores JSON-RPC, observe, node/region/scale, serve con assets/render/auto-recarga y bloqueo de `..`.
+**Status: DONE (2026-12-28).** Implemented: `src/mcp.blood` (JSON-RPC 2.0 over stdio, 19 tools reusing the CLI), `src/serve.blood` (local HTTP viewer with `/`, `/__state`, `/assets/*`, `/render/*`, auto-reload by polling every 600 ms, path guard), `export --html`, `observe` (render + inspect in one pass) and `render --node/--region/--scale` with their MCP equivalents. Integration covers MCP handshake, tools/call, JSON-RPC errors, observe, node/region/scale, serve with assets/render/auto-reload and `..` blocking.
 
-## F4 — Fidelidad y caso real
+## F4 — Fidelity and real case
 
-- Grid y restricciones; estilos reutilizables y tokens completos.
-- Fuentes propias (Fraunces/Inter) y fallback.
-- Armar como fixture una parte de un diseño real y comparar contra vistas previas de referencia.
-- Tests dorados por fixture.
+- Grid and constraints; reusable styles and complete tokens.
+- Own fonts (Fraunces/Inter) and fallback.
+- Assemble part of a real design as a fixture and compare against reference previews.
+- Golden tests per fixture.
 
-**Estado: HECHO (2026-12-28).** Esquema **v2** (parse lee v1 y normaliza a 2): `fonts` (@font-face con weight/rango y style), `styles` con resolución (`merge_style`/`resolve_tree`), layout `grid` + `cols`, `pad_x/pad_y`, y campos de nodo `stroke/stroke_w`, `shadow`, `italic`, `min/max`, `pos` y `style`. Compilador con `@font-face`, grid, borde, sombra, min/max, posición absoluta, itálica y `font-optical-sizing: none`. Lint suma `font_missing`; diff suma versión, fuentes y estilos; `paeth` corregido a i64. Fixture `fixtures/terrenos/` (header + hero + cinta, 1440×950, 56 nodos, 3 fuentes variables reales, 6 estilos, assets) con **golden** (`index.html`, `inspect.json`, `p_desktop.png`, determinista byte a byte); lint = 26 `contrast` 3.92:1 reales de la paleta (tolerados en la integración), inspect = 1 alerta esperada `overflow_x` en `cinta`. Fidelidad contra el preview de Lunacy y desvíos (sin ícono WhatsApp, sin letter-spacing, decimales redondeados, flechas como texto) en `docs/notas/F4-terrenos.md`. Tests: 21 unitarios; `tests/integration.sh` verde completo (F1–F4). Medido: binario ≈ 1,45 MiB, `validate` ≈ 1,3 ms, `lint` ≈ 1,4 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB, `serve` ocioso ≈ 3,3 MB RSS.
+**Status: DONE (2026-12-28).** **v2** schema (parse reads v1 and normalizes to 2): `fonts` (@font-face with weight/range and style), `styles` with resolution (`merge_style`/`resolve_tree`), `grid` layout + `cols`, `pad_x/pad_y`, and node fields `stroke/stroke_w`, `shadow`, `italic`, `min/max`, `pos` and `style`. Compiler with `@font-face`, grid, border, shadow, min/max, absolute positioning, italic and `font-optical-sizing: none`. Lint adds `font_missing`; diff adds version, fonts and styles; `paeth` fixed to i64. Fixture `fixtures/terrenos/` (header + hero + ribbon, 1440×950, 56 nodes, 3 real variable fonts, 6 styles, assets) with **golden** (`index.html`, `inspect.json`, `p_desktop.png`, byte-for-byte deterministic); lint = 26 `contrast` 3.92:1 real palette findings (tolerated in integration), inspect = 1 expected `overflow_x` alert on `cinta`. Fidelity against the Lunacy preview and deviations (no WhatsApp icon, no letter-spacing, rounded decimals, arrows as text) in `docs/notes/F4-fixture.md`. Tests: 21 unit tests; full `tests/integration.sh` green (F1–F4). Measured: binary ≈ 1.45 MiB, `validate` ≈ 1.3 ms, `lint` ≈ 1.4 ms, `inspect` ≈ 29 ms / 31 MB, `render` ≈ 155 ms / 40 MB, idle `serve` ≈ 3.3 MB RSS.
 
 ## F5 — Extras
 
-- Export SVG y PDF; iconos/SVG; más tipos de nodo; plantillas; integración con el flujo de trabajo del usuario (por ejemplo, alimentar `bloodmotion` con el HTML generado).
+- SVG and PDF export; icons/SVG; more node types; templates; integration with the user's workflow (for example, feeding `bloodmotion` with the generated HTML).
 
-**Estado: HECHO (2026-12-28).** Esquema **v3** (parse lee v1/v2/v3 y normaliza a 3, validate exige 3): nodos `icon` (SVG en `assets/`, tintado con `fill` vía máscara CSS) y `ellipse`, `letter_spacing` (texto/estilos, milésimas de em, -200..1000), lint `icon_missing`, diff de `letter_spacing`. `export` suma `--svg` (SVG nativo por página, iconos inline, clips y sombras), `--pdf` (Blood Browser PDF) y `--film` (composición HyperFrames-style con un clip por página y `--duration`); mantiene `--html`. Plantillas `blank`/`landing`/`slide` con `template list` e `init --template`. MCP con 23 herramientas (suma `export_pdf`, `export_svg`, `export_film`, `list_templates`). Fixture terrenos migrado a v3 con iconos Material Icons (Apache 2.0, `NOTICE.md` + licencia): 57 nodos, 24 `contrast`, golden regenerado. Tests: 23 unitarios; `tests/integration.sh` verde completo (F1–F5). Medido: binario 1.678.568 B (≈ 1,68 MB), `validate`/`lint`/`template list` ≈ 1 ms, `init --template` ≈ 4 ms, `export --svg/--pdf/--film` del fixture ≈ 34/68/40 ms con pico ≈ 31–33 MB; SVG 22 KB, PDF 218 KB, film HTML 24 KB. Detalle en `docs/notas/F5-export.md`.
-
-
-## F6 — Fidelidad, animación y video
-
-- Medidas decimales (f64) en nodos, textos y layout; gradientes CSS en `fill`; nodo `path` para curvas SVG con fill/borde.
-- Timeline de animaciones en el documento (`animations`: opacity/x/y/scale/rotate, keys, start, duration, ease) y film animado determinista sin GSAP.
-- Export `--film` con animaciones y duración extendida si hace falta; `export --video <mp4>` integrado con `bloodmotion` (`--fps`, `--quality`).
-- Renderer compartido opcional: `BLOODFRAME_RENDERER=http://127.0.0.1:PORT` reutiliza `blood-browser serve` con assets inlineados; medido contra el modo subproceso.
-- Plantilla `poster` (1080×1350) con gradiente, curva, decimales y timeline; MCP `export_video` (24 herramientas).
-
-**Estado: HECHO (2026-12-28).** Esquema **v4** (parse v1–v4→4, validate exige 4). `src/pool.blood` nuevo; `html`/`svg`/`backend`/`cli`/`mcp`/`diff`/`templates` ampliados. Plantilla poster validada y `bloodmotion check` limpio; video MP4 verificado con fotogramas distintos; renderer compartido con PNG e inspect idénticos byte a byte. Tests: 25 unitarios; integración F1–F6 en verde. Binario 1.865.520 B (≈ 1,87 MB); demo con renderer compartido 39 ms en `render`/11,7 ms en `inspect` (subproceso 57/24 ms), terrenos pierde por assets pesados (192 vs 159 ms en `render`). Detalle en `docs/notas/F6-fidelidad-animacion.md`.
+**Status: DONE (2026-12-28).** **v3** schema (parse reads v1/v2/v3 and normalizes to 3, validate requires 3): `icon` (SVG in `assets/`, tinted with `fill` via CSS mask) and `ellipse` nodes, `letter_spacing` (text/styles, thousandths of em, -200..1000), `icon_missing` lint, `letter_spacing` diff. `export` adds `--svg` (native per-page SVG, inline icons, clips and shadows), `--pdf` (Blood Browser PDF) and `--film` (HyperFrames-style composition with one clip per page and `--duration`); keeps `--html`. `blank`/`landing`/`slide` templates with `template list` and `init --template`. MCP with 23 tools (adds `export_pdf`, `export_svg`, `export_film`, `list_templates`). Terrenos fixture migrated to v3 with Material Icons icons (Apache 2.0, `NOTICE.md` + license): 57 nodes, 24 `contrast`, regenerated golden. Tests: 23 unit tests; full `tests/integration.sh` green (F1–F5). Measured: binary 1,678,568 B (≈ 1.68 MB), `validate`/`lint`/`template list` ≈ 1 ms, `init --template` ≈ 4 ms, fixture `export --svg/--pdf/--film` ≈ 34/68/40 ms with peak ≈ 31–33 MB; SVG 22 KB, PDF 218 KB, film HTML 24 KB. Detail in `docs/notes/F5-export.md`.
 
 
-## F7 — Alcance general y catálogo de plantillas
+## F6 — Fidelity, animation and video
 
-- Alcance oficial: web/apps, presentaciones, carteles, redes e impresión con el mismo documento (sin cambios de esquema).
-- `template list` con `kind` (`base`, `web`, `presentacion`, `cartel`) y `pages`; orden estable.
-- Plantillas nuevas: `deck` (presentación de 3 páginas 1920×1080), `social` (1080×1080) y `a4` (1240×1754, 150 ppp).
-- Documentación del alcance y salidas recomendadas por formato.
+- Decimal measures (f64) in nodes, texts and layout; CSS gradients in `fill`; `path` node for SVG curves with fill/border.
+- Animation timeline in the document (`animations`: opacity/x/y/scale/rotate, keys, start, duration, ease) and deterministic animated film without GSAP.
+- `export --film` with animations and extended duration if needed; `export --video <mp4>` integrated with `bloodmotion` (`--fps`, `--quality`).
+- Optional shared renderer: `BLOODFRAME_RENDERER=http://127.0.0.1:PORT` reuses `blood-browser serve` with inlined assets; measured against subprocess mode.
+- `poster` template (1080×1350) with gradient, curve, decimals and timeline; MCP `export_video` (24 tools).
 
-**Estado: HECHO (2026-12-28).** Esquema sigue en **v4**; fixtures sin cambios. `src/templates.blood` y `src/cli.blood` actualizados; 7 plantillas validan con `lint` limpio e `inspect` sin alertas. Integración F7: deck exporta SVG/PDF/film de 3 clips, social y a4 exportan SVG/PDF con dimensiones correctas. Tests: 25 unitarios; integración F1–F7 en verde. Binario 1.917.104 B (≈ 1,92 MB; +51,6 KB vs F6). Detalle en `docs/notas/F7-formatos.md`.
+**Status: DONE (2026-12-28).** **v4** schema (parse v1–v4→4, validate requires 4). New `src/pool.blood`; `html`/`svg`/`backend`/`cli`/`mcp`/`diff`/`templates` expanded. Poster template validated and clean `bloodmotion check`; MP4 video verified with distinct frames; shared renderer with byte-for-byte identical PNG and inspect. Tests: 25 unit tests; F1–F6 integration green. Binary 1,865,520 B (≈ 1.87 MB); demo with shared renderer 39 ms in `render`/11.7 ms in `inspect` (subprocess 57/24 ms), terrenos loses due to heavy assets (192 vs 159 ms in `render`). Detail in `docs/notes/F6-fidelity-animation.md`.
 
-## Riesgos y mitigaciones
 
-| Riesgo | Impacto | Mitigación |
+## F7 — General scope and template catalog
+
+- Official scope: web/apps, presentations, posters, social media and print with the same document (no schema changes).
+- `template list` with `kind` (`base`, `web`, `presentation`, `print`) and `pages`; stable order.
+- New templates: `deck` (3-page 1920×1080 presentation), `social` (1080×1080) and `a4` (1240×1754, 150 ppi).
+- Documentation of the scope and recommended outputs per format.
+
+**Status: DONE (2026-12-28).** Schema still **v4**; fixtures unchanged. `src/templates.blood` and `src/cli.blood` updated; 7 templates validate with clean `lint` and `inspect` with no alerts. F7 integration: deck exports SVG/PDF/3-clip film, social and a4 export SVG/PDF at correct dimensions. Tests: 25 unit tests; F1–F7 integration green. Binary 1,917,104 B (≈ 1.92 MB; +51.6 KB vs F6). Detail in `docs/notes/F7-formats.md`.
+
+**Update 2026-12-30 — template redesign:** the six templates (`landing`, `slide`, `deck`, `poster`, `social`, `a4`) debut their own Blood Frame editorial visual system (ink/cream/blood, Inter Display, italic C059 and Fira Code, grid and crop marks). No schema, name, order, `kind`, size or page changes; only content, `list()` descriptions and integration asserts change (slide 29 nodes, poster 67 nodes, deck 108 nodes). `docs/preview.png` and `docs/demo.gif` regenerated with the 6 templates and no terrenos captures. The whole repository and documentation were translated to English, `kind` values became `presentation`/`print`, and template copy is now English. Tests: 27 unit tests and F1–F7 integration green. Binary 2,209,136 B (≈ 2.11 MB; +251.8 KB vs 0.2.0).
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
 |---|---|---|
-| Blood está en pre-alpha y cambia sin compatibilidad | Alto | Fijar versión en `package.blood`/`package.lock`; cambios pequeños; `blood check`/`blood test` frecuentes. |
-| Fidelidad de Blood Browser «no igual a Chrome» | Alto | Medir en F0; si no alcanza: embeber paquetes del motor, aportar al proyecto o usar otro backend tras la interfaz. |
-| Faltan librerías de fuentes/JSON/HTTP maduras en Blood | Medio | `http`, `image`, `svg`, `diff`, `mcp` (early) ya existen; lo que falte, paquete propio chico o FFI. |
-| Acoplamiento al renderizador | Medio | Interfaz `RenderBackend`; el HTML/CSS generado es entregable por sí mismo. |
-| Tiempo de desarrollo por aprender Blood | Medio | `blood guide`, `blood map`, skill oficial; empezar por F1 acotado. |
-| Peso (objetivo «liviano») | Medio | Medir en cada fase: tamaño del binario, RAM pico, tiempo por comando. Al cerrar F7: binario ≈ 1,92 MB (1.917.104 B), `serve` ocioso ≈ 3,3 MB RSS, `validate`/`lint` ≈ 1 ms, `inspect` terrenos ≈ 24 ms, `render` terrenos ≈ 128 ms, `export --svg/--pdf/--film` terrenos ≈ 28/64/28 ms, `init --template` ≈ 1–1,4 ms; video 2 s/10 fps ≈ 0,46 s; `render` deck/social/a4 ≈ 172/80/87 ms. El modo `BLOODFRAME_RENDERER` conviene con docs livianos (demo) y no con assets pesados (terrenos). |
-| Windows sin soporte completo | Bajo | Desarrollo y uso en Linux (este equipo); revisar después. |
+| Blood is pre-alpha and changes without compatibility | High | Pin the version in `package.blood`/`package.lock`; small changes; frequent `blood check`/`blood test`. |
+| Blood Browser fidelity "not the same as Chrome" | High | Measure in F0; if not enough: embed engine packages, contribute to the project or use another backend behind the interface. |
+| Mature font/JSON/HTTP libraries are missing in Blood | Medium | `http`, `image`, `svg`, `diff`, `mcp` (early) already exist; whatever is missing, a small own package or FFI. |
+| Coupling to the renderer | Medium | `RenderBackend` interface; the generated HTML/CSS is a deliverable by itself. |
+| Development time learning Blood | Medium | `blood guide`, `blood map`, official skill; start with a scoped F1. |
+| Weight ("lightweight" goal) | Medium | Measure in every phase: binary size, peak RAM, time per command. At F7 close: binary ≈ 1.92 MB (1,917,104 B), idle `serve` ≈ 3.3 MB RSS, `validate`/`lint` ≈ 1 ms, terrenos `inspect` ≈ 24 ms, terrenos `render` ≈ 128 ms, terrenos `export --svg/--pdf/--film` ≈ 28/64/28 ms, `init --template` ≈ 1–1.4 ms; 2 s/10 fps video ≈ 0.46 s; `render` deck/social/a4 ≈ 172/80/87 ms. `BLOODFRAME_RENDERER` mode is convenient with light docs (demo) and not with heavy assets (terrenos). |
+| Windows without full support | Low | Development and use on Linux (this machine); review later. |
